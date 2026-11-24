@@ -1,0 +1,138 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query
+from sqlmodel import Session, select
+
+from ..db import get_session
+from ..models import Card, Commitment, DeliberationMessage, Meenoe, User
+from ..runtime import Runtime
+from ..schemas.api import DecideIn, DecisionCreate, MessageIn, SignoffIn
+from ..services import cards as cards_svc
+from ..services import decisions as svc
+from ..services import messages as msg_svc
+from ..services import meenoes as meenoe_svc
+from ..services.errors import NotFound
+from ..util import iso
+from .deps import current_user, runtime
+
+router = APIRouter(prefix="/api", tags=["decisions"])
+
+
+def message_out(m: DeliberationMessage, names: dict[str, str]) -> dict:
+    who = m.actor_id.removeprefix("agent:")
+    return {"id": m.id, "seq": m.seq, "meenoe_id": m.meenoe_id, "decision_id": m.decision_id, "actor_id": m.actor_id,
+            "actor_kind": m.actor_kind, "actor_name": "Meenoe" if m.actor_kind == "system" else names.get(who, who),
+            "iteration": m.iteration, "round": m.round, "kind": m.kind, "content": m.content, "metadata": m.meta,
+            "created_at": iso(m.created_at)}
+
+
+def _names(s: Session, ids: set[str]) -> dict[str, str]:
+    return {u.id: u.name for u in s.exec(select(User).where(User.id.in_(ids))).all()} if ids else {}
+
+
+def _check_access(s: Session, decision_id: str, user: User):
+    d = svc.get_decision(s, decision_id)
+    if meenoe_svc.get_mandate_or_none(s, d.meenoe_id, user.id) is None:
+        raise NotFound("Decision not found")
+    return d
+
+
+@router.get("/meenoes/{meenoe_id}/decisions")
+def list_decisions(meenoe_id: str, user: User = Depends(current_user), s: Session = Depends(get_session)):
+    meenoe_svc.get_mandate(s, meenoe_id, user.id)
+    from ..models import Decision
+
+    rows = s.exec(select(Decision).where(Decision.meenoe_id == meenoe_id).order_by(Decision.created_at)).all()
+    return [meenoe_svc.decision_out(s, d) for d in rows]
+
+
+@router.post("/meenoes/{meenoe_id}/decisions", status_code=201)
+async def create_decision(meenoe_id: str, body: DecisionCreate, user: User = Depends(current_user),
+                          rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
+    meenoe = svc.get_meenoe(s, meenoe_id)
+    meenoe_svc.get_mandate(s, meenoe_id, user.id)
+    d = svc.create_decision(s, meenoe, user.id, **body.model_dump())
+    if meenoe.status == "running":
+        await rt.orchestrator.start_decision(d.id)
+    return meenoe_svc.decision_out(s, d)
+
+
+@router.get("/decisions/{decision_id}")
+def get_decision(decision_id: str, user: User = Depends(current_user), s: Session = Depends(get_session)):
+    d = _check_access(s, decision_id, user)
+    out = meenoe_svc.decision_out(s, d)
+    out["commitment"] = None
+    c = s.exec(select(Commitment).where(Commitment.decision_id == d.id)).first()
+    if c:
+        out["commitment"] = {"id": c.id, "option_id": c.option_id, "summary": c.summary,
+                             "committed_by": c.committed_by, "created_at": iso(c.created_at)}
+    out["cards"] = [cards_svc.view(s, c) for c in s.exec(
+        select(Card).where(Card.decision_id == d.id).order_by(Card.shown_at)).all()]
+    return out
+
+
+@router.get("/decisions/{decision_id}/messages")
+def list_messages(decision_id: str, after_seq: int = Query(0, ge=0), user: User = Depends(current_user),
+                  s: Session = Depends(get_session)):
+    _check_access(s, decision_id, user)
+    rows = [m for m in msg_svc.list_messages(s, decision_id) if m.seq > after_seq]
+    names = _names(s, {m.actor_id.removeprefix("agent:") for m in rows})
+    return [message_out(m, names) for m in rows]
+
+
+@router.get("/meenoes/{meenoe_id}/messages")
+def channel_messages(meenoe_id: str, after_seq: int = Query(0, ge=0), user: User = Depends(current_user),
+                     s: Session = Depends(get_session)):
+    """The whole channel (all decision threads), oldest first. Useful for replay."""
+    meenoe_svc.get_mandate(s, meenoe_id, user.id)
+    rows = s.exec(select(DeliberationMessage).where(
+        DeliberationMessage.meenoe_id == meenoe_id, DeliberationMessage.visible == True,  # noqa: E712
+        DeliberationMessage.seq > after_seq).order_by(DeliberationMessage.seq)).all()
+    names = _names(s, {m.actor_id.removeprefix("agent:") for m in rows})
+    return [message_out(m, names) for m in rows]
+
+
+@router.post("/decisions/{decision_id}/messages", status_code=201)
+async def post_message(decision_id: str, body: MessageIn, user: User = Depends(current_user),
+                       rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
+    d = _check_access(s, decision_id, user)
+    if d.status in svc.FINAL:
+        from ..services.errors import Conflict
+
+        raise Conflict(f"Decision already {d.status}")
+    msg = await msg_svc.post_human(rt, user_id=user.id, decision_id=decision_id, content=body.content, kind=body.kind)
+    return message_out(msg, {user.id: user.name})
+
+
+@router.post("/decisions/{decision_id}/takeover")
+async def takeover(decision_id: str, user: User = Depends(current_user), rt: Runtime = Depends(runtime),
+                   s: Session = Depends(get_session)):
+    _check_access(s, decision_id, user)
+    d = await svc.takeover(rt, decision_id, user.id)
+    return meenoe_svc.decision_out(s, d)
+
+
+@router.post("/decisions/{decision_id}/resume")
+async def resume(decision_id: str, user: User = Depends(current_user), rt: Runtime = Depends(runtime),
+                 s: Session = Depends(get_session)):
+    _check_access(s, decision_id, user)
+    d = await svc.resume(rt, decision_id, user.id)
+    return meenoe_svc.decision_out(s, d)
+
+
+@router.post("/decisions/{decision_id}/decide")
+async def decide(decision_id: str, body: DecideIn, user: User = Depends(current_user), rt: Runtime = Depends(runtime),
+                 s: Session = Depends(get_session)):
+    """Direct decision by the decider (used after a takeover). Same checks as a card approval."""
+    _check_access(s, decision_id, user)
+    d = await svc.commit(rt, decision_id=decision_id, user_id=user.id, option_id=body.option_id, note=body.note,
+                         via="direct")
+    return meenoe_svc.decision_out(s, d)
+
+
+@router.post("/decisions/{decision_id}/signoffs", status_code=201)
+async def signoff(decision_id: str, body: SignoffIn, user: User = Depends(current_user),
+                  rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
+    _check_access(s, decision_id, user)
+    row = await svc.signoff(rt, decision_id, user.id, body.role, body.note)
+    return {"id": row.id, "role": row.role, "user_id": row.user_id, "note": row.note}

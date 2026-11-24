@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import time
+from datetime import datetime, timedelta, timezone
+
+import logging
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import db
+from app.config import Settings
+from app.demo_data import MANDATES, USERS, meenoe_payload
+from app.main import app
+from app.runtime import build_runtime, set_runtime
+
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+@pytest.fixture
+def settings(tmp_path) -> Settings:
+    return Settings(db_url=f"sqlite:///{(tmp_path / 'test.db').as_posix()}", llm_provider="mock", bus="local",
+                    step_delay_seconds=0, scheduler_interval_seconds=0.05, _env_file=None)
+
+
+@pytest.fixture
+def client(settings):
+    db.configure(settings.db_url)
+    set_runtime(build_runtime(settings=settings))
+    with TestClient(app) as c:
+        yield c
+    set_runtime(None)
+    db.get_engine().dispose()
+
+
+def h(user: str) -> dict:
+    return {"X-User-Id": user}
+
+
+def wait_for(fn, timeout: float = 20.0, interval: float = 0.05, what: str = "condition"):
+    end = time.time() + timeout
+    last = None
+    while time.time() < end:
+        last = fn()
+        if last:
+            return last
+        time.sleep(interval)
+    raise AssertionError(f"timed out waiting for {what} (last={last!r})")
+
+
+def pending_cards(client: TestClient, user: str) -> list[dict]:
+    return client.get("/api/cards", params={"status": "pending"}, headers=h(user)).json()
+
+
+def wait_card(client: TestClient, user: str, decision_id: str | None = None, count: int = 1) -> dict:
+    def find():
+        cards = [c for c in pending_cards(client, user) if decision_id in (None, c["decision_id"])]
+        return cards[0] if len(cards) >= count else None
+
+    return wait_for(find, what=f"a pending card for {user}")
+
+
+@pytest.fixture
+def people(client):
+    for u in USERS:
+        assert client.post("/api/users", json=u).status_code == 201
+    return {u["id"]: u for u in USERS}
+
+
+@pytest.fixture
+def demo(client, people):
+    """Q4 Vendor Consolidation, created by Alice, everyone's mandate configured but NOT locked."""
+    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    r = client.post("/api/meenoes", json=meenoe_payload(start), headers=h("alice"))
+    assert r.status_code == 201, r.text
+    m = r.json()
+    for uid, mandate in MANDATES.items():
+        assert client.put(f"/api/meenoes/{m['id']}/mandates/me", json=mandate, headers=h(uid)).status_code == 200
+    decisions = client.get(f"/api/meenoes/{m['id']}/decisions", headers=h("alice")).json()
+    return {"meenoe": m, "id": m["id"], "decisions": {d["title"]: d for d in decisions}}
+
+
+def lock_everyone_and_start(client: TestClient, meenoe_id: str) -> None:
+    for uid in ("alice", "bob", "carol"):
+        assert client.post(f"/api/meenoes/{meenoe_id}/mandates/me/lock", headers=h(uid)).status_code == 200
+    assert client.get(f"/api/meenoes/{meenoe_id}", headers=h("alice")).json()["status"] == "locked"
+    r = client.post(f"/api/meenoes/{meenoe_id}/start", headers=h("alice"))
+    assert r.status_code == 200, r.text

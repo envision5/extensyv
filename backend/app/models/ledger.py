@@ -1,0 +1,34 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import event
+from sqlmodel import Field, SQLModel
+
+from ..util import new_id, next_seq
+from .base import created_field, json_field
+
+
+class LedgerEvent(SQLModel, table=True):
+    """Append-only. Each row hashes its predecessor, so edits and deletions are detectable."""
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    seq: int = Field(default_factory=next_seq, index=True)
+    meenoe_id: str = Field(index=True)
+    decision_id: str | None = Field(default=None, index=True)
+    event_type: str = Field(index=True)
+    actor_id: str
+    payload: dict = json_field(dict)
+    created_at: datetime = created_field()
+    prev_hash: str = ""
+    hash: str = ""
+
+
+@event.listens_for(LedgerEvent, "before_update")
+def _no_update(*_):  # noqa: ANN002
+    raise RuntimeError("The ledger is append-only: events cannot be updated.")
+
+
+@event.listens_for(LedgerEvent, "before_delete")
+def _no_delete(*_):  # noqa: ANN002
+    raise RuntimeError("The ledger is append-only: events cannot be deleted.")

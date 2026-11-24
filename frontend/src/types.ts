@@ -1,0 +1,221 @@
+export type MeenoeStatus = 'setup' | 'locked' | 'running' | 'closed'
+export type DecisionStatus = 'open' | 'converging' | 'escalated' | 'decided' | 'failed'
+export type DecisionPhase = 'idle' | 'running' | 'awaiting_human' | 'takeover'
+export type Authority = 'decider' | 'consulted' | 'informed'
+
+export interface User {
+  id: string
+  name: string
+  title: string
+  roles: string[]
+}
+
+export type ConstraintKind = 'max_amount' | 'max_term_months' | 'approval_above' | 'required_signoff'
+
+export interface Constraint {
+  id?: string
+  kind: ConstraintKind
+  label: string
+  params: Record<string, unknown>
+}
+
+export interface Participant {
+  id: string
+  user_id: string
+  name: string
+  title: string
+  roles: string[]
+  authority_level: Authority
+  configured: boolean
+  locked: boolean
+  locked_at: string | null
+  agent_state: 'active' | 'frozen'
+  // only present for the viewer's own mandate
+  preferences?: MandatePreferences
+  rules?: string[]
+  escalation_thresholds?: { stakes_above?: number }
+}
+
+export interface MandatePreferences {
+  priorities?: string[]
+  red_lines?: string[]
+  notes?: string
+  [k: string]: unknown
+}
+
+export interface MandateInput {
+  preferences: MandatePreferences
+  rules: string[]
+  escalation_thresholds: { stakes_above?: number }
+}
+
+export interface DecisionSummary {
+  id: string
+  title: string
+  status: DecisionStatus
+  phase: DecisionPhase
+  decider_id: string
+}
+
+export interface Meenoe {
+  id: string
+  title: string
+  objective: string
+  agenda: string[]
+  constraints: Constraint[]
+  owner_id: string
+  start_time: string
+  duration_minutes: number
+  status: MeenoeStatus
+  channel_id: string | null
+  created_at: string
+  participants: Participant[]
+  decision_summaries: DecisionSummary[]
+}
+
+export interface Option {
+  id: string
+  label: string
+  detail?: string
+  amount?: number
+  term_months?: number
+  reversible?: boolean
+  exit_clause?: boolean
+  amended?: boolean
+  parent_id?: string
+}
+
+export interface Decision {
+  id: string
+  meenoe_id: string
+  title: string
+  description: string
+  decision_type: string
+  options: Option[]
+  decider_id: string
+  deadline: string
+  status: DecisionStatus
+  phase: DecisionPhase
+  iteration: number
+  takeover_by: string | null
+  chosen_option_id: string | null
+  created_at: string
+  signoffs: string[]
+  commitment?: { id: string; option_id: string; summary: string; committed_by: string; created_at: string } | null
+  cards?: CardView[]
+}
+
+export type MessageKind =
+  | 'position' | 'proposal' | 'evidence' | 'objection' | 'revision' | 'directive' | 'convergence' | 'system'
+
+export interface Message {
+  id: string
+  seq: number
+  meenoe_id: string
+  decision_id: string
+  actor_id: string
+  actor_kind: 'agent' | 'human' | 'system'
+  actor_name: string
+  iteration: number
+  round: number
+  kind: MessageKind
+  content: string
+  metadata: Record<string, unknown>
+  created_at: string
+}
+
+export interface CardAction {
+  id: 'approve' | 'object' | 'takeover'
+  label: string
+  option_id?: string
+}
+
+export interface CardPayload {
+  decision_id: string
+  title: string
+  card_type: 'recommendation' | 'disagreement'
+  summary: string
+  recommendation: string
+  recommended_option_id: string | null
+  confidence: number
+  strongest_objection: string
+  objection_severity?: number
+  stakes: 'low' | 'medium' | 'high'
+  reversible: boolean
+  deadline: string
+  options: CardAction[]
+  options_shown: Option[]
+  factions: { option_id: string; label: string; agents: string[]; summary: string }[]
+  escalations: { user_id: string; name: string; threshold: number; note: string }[]
+  convergence: { score: number; reason: string; converged: boolean }
+  iteration: number
+}
+
+export interface CardView {
+  id: string
+  decision_id: string
+  meenoe_id: string
+  meenoe_title: string
+  decision_title: string
+  user_id: string
+  card_type: 'recommendation' | 'disagreement'
+  status: 'pending' | 'answered' | 'superseded'
+  iteration: number
+  shown_at: string
+  viewed_at: string | null
+  response: 'approve' | 'object' | 'takeover' | null
+  response_option_id: string | null
+  response_at: string | null
+  user_note: string | null
+  payload: CardPayload
+  blockers: Record<string, string[]>
+  decision_status: DecisionStatus
+}
+
+export interface LedgerEvent {
+  id: string
+  seq: number
+  meenoe_id: string
+  decision_id: string | null
+  event_type: string
+  actor_id: string
+  actor_name: string
+  payload: Record<string, any>
+  created_at: string
+  hash: string
+  prev_hash: string
+}
+
+export interface SystemInfo {
+  llm: { provider: string; model?: string; base_url?: string }
+  bus: { bus: string; connected: boolean; detail: string }
+  step_delay_seconds: number
+  version: string
+}
+
+export interface Violation {
+  constraint_id: string
+  kind: string
+  label: string
+  reason: string
+}
+
+export interface MeenoeCreateInput {
+  title: string
+  objective: string
+  agenda: string[]
+  constraints: Constraint[]
+  start_time: string
+  duration_minutes: number
+  invitees: { user_id: string; authority_level: Authority }[]
+  decisions: DecisionInput[]
+}
+
+export interface DecisionInput {
+  title: string
+  description: string
+  decision_type: string
+  options: Partial<Option>[]
+  decider_id?: string | null
+  deadline?: string | null
+}

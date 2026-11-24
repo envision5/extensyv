@@ -1,0 +1,86 @@
+<#
+.SYNOPSIS
+  Start Meenoe locally on Windows: SwarmChat (message bus), the backend API and the frontend.
+
+.EXAMPLE
+  .\scripts\dev.ps1            # start everything, leave it running
+  .\scripts\dev.ps1 -Demo      # fresh database, start everything, seed the demo, open the browser
+  .\scripts\dev.ps1 -Stop      # stop what this script started
+  .\scripts\dev.ps1 -NoSwarmChat   # SQLite only, no SwarmChat
+#>
+param(
+  [switch]$Demo,
+  [switch]$Stop,
+  [switch]$NoSwarmChat
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$backend = Join-Path $root 'backend'
+$frontend = Join-Path $root 'frontend'
+$swarm = Join-Path $root 'swarmchat'
+$data = Join-Path $root '.data'
+$logs = Join-Path $data 'logs'
+$pids = Join-Path $data 'pids.txt'
+$py = Join-Path $backend '.venv\Scripts\python.exe'
+
+function Stop-All {
+  if (Test-Path $pids) {
+    Get-Content $pids | ForEach-Object {
+      if ($_ -match '^\d+$') { Stop-Process -Id ([int]$_) -Force -ErrorAction SilentlyContinue }
+    }
+    Remove-Item $pids -Force
+    Write-Host 'Stopped.'
+  } else { Write-Host 'Nothing to stop.' }
+}
+
+function Wait-Url($url, $seconds = 40) {
+  $end = (Get-Date).AddSeconds($seconds)
+  while ((Get-Date) -lt $end) {
+    try { if ((Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) { return $true } } catch { Start-Sleep -Milliseconds 400 }
+  }
+  return $false
+}
+
+function Start-Bg($name, $file, $arguments, $cwd, $envs = @{}) {
+  foreach ($k in $envs.Keys) { Set-Item "env:$k" $envs[$k] }
+  $p = Start-Process -FilePath $file -ArgumentList $arguments -WorkingDirectory $cwd -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput (Join-Path $logs "$name.out.log") -RedirectStandardError (Join-Path $logs "$name.err.log")
+  Add-Content $pids $p.Id
+  Write-Host ("  started {0} (pid {1})" -f $name, $p.Id)
+}
+
+if ($Stop) { Stop-All; return }
+
+if (-not (Test-Path $py)) { throw "Backend venv missing. Run .\scripts\setup.ps1 first." }
+if (-not (Test-Path (Join-Path $frontend 'node_modules'))) { throw "Frontend dependencies missing. Run .\scripts\setup.ps1 first." }
+New-Item -ItemType Directory -Force $logs | Out-Null
+Stop-All
+if ($Demo) { Get-ChildItem $backend -Filter 'meenoe.db*' | Remove-Item -Force -ErrorAction SilentlyContinue }
+
+Write-Host 'Starting Meenoe...'
+if (-not $NoSwarmChat) {
+  $sw = Join-Path $data 'swarmchat'
+  if ($Demo -and (Test-Path $sw)) { Remove-Item $sw -Recurse -Force }
+  New-Item -ItemType Directory -Force $sw | Out-Null
+  Start-Bg 'swarmchat' $py "-m swarmchat serve --data `"$sw`" --port 8484" $swarm @{ PYTHONPATH = $swarm; PYTHONIOENCODING = 'utf-8' }
+  if (-not (Wait-Url 'http://127.0.0.1:8484/v1/health')) { Write-Warning 'SwarmChat did not come up; continuing with the local bus.' }
+  $env:BUS = 'auto'
+} else { $env:BUS = 'local' }
+
+Start-Bg 'backend' $py '-m uvicorn app.main:app --port 8000' $backend @{ SWARMCHAT_DATA_DIR = (Join-Path $data 'swarmchat') }
+if (-not (Wait-Url 'http://127.0.0.1:8000/health')) { throw "Backend failed to start. See $logs\backend.err.log" }
+
+Start-Bg 'frontend' 'cmd.exe' '/c npm run dev' $frontend
+if (-not (Wait-Url 'http://localhost:5173')) { throw "Frontend failed to start. See $logs\frontend.err.log" }
+
+if ($Demo) {
+  & $py (Join-Path $backend 'scripts\seed_demo.py')
+  Start-Process 'http://localhost:5173'
+}
+
+Write-Host ''
+Write-Host 'Meenoe:     http://localhost:5173'
+Write-Host 'API docs:   http://127.0.0.1:8000/docs'
+if (-not $NoSwarmChat) { Write-Host 'SwarmChat:  http://127.0.0.1:8484/view   (needs the view token in .data\swarmchat\view.token)' }
+Write-Host 'Stop with:  .\scripts\dev.ps1 -Stop'

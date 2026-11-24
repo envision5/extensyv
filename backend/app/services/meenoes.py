@@ -1,0 +1,224 @@
+"""Meenoe lifecycle: create -> invitees set mandates -> lock -> start -> (deliberate) -> closed."""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+from sqlmodel import Session, select
+
+from ..db import session_scope
+from ..events import hub
+from ..models import Decision, Mandate, Meenoe, User
+from ..orchestrator import constraints
+from ..orchestrator.authority import AuthorityError
+from ..util import iso, to_utc, utcnow
+from . import decisions, ledger
+from .errors import Conflict, Invalid, NotFound
+
+if TYPE_CHECKING:  # pragma: no cover
+    from ..runtime import Runtime
+
+AUTHORITY_LEVELS = {"decider", "consulted", "informed"}
+
+
+def get_mandate(s: Session, meenoe_id: str, user_id: str) -> Mandate:
+    m = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id, Mandate.user_id == user_id)).first()
+    if not m:
+        raise NotFound("You are not a participant of this Meenoe")
+    return m
+
+
+def get_mandate_or_none(s: Session, meenoe_id: str, user_id: str) -> Mandate | None:
+    return s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id, Mandate.user_id == user_id)).first()
+
+
+def _require_user(s: Session, user_id: str) -> User:
+    u = s.get(User, user_id)
+    if not u:
+        raise Invalid(f"Unknown user {user_id}")
+    return u
+
+
+def create_meenoe(s: Session, owner_id: str, *, title: str, objective: str = "", agenda: list[str] | None = None,
+                  constraint_list: list[dict] | None = None, start_time: datetime, duration_minutes: int = 30,
+                  invitees: list[dict] | None = None, decision_specs: list[dict] | None = None) -> Meenoe:
+    _require_user(s, owner_id)
+    try:
+        cons = [c.model_dump() for c in constraints.parse(constraint_list or [])]
+    except ValueError as e:
+        raise Invalid(f"Invalid constraint: {e}") from e
+    meenoe = Meenoe(title=title.strip(), objective=objective.strip(), agenda=[a for a in (agenda or []) if a.strip()],
+                    constraints=cons, owner_id=owner_id, start_time=to_utc(start_time),
+                    duration_minutes=duration_minutes)
+    s.add(meenoe)
+    s.add(Mandate(meenoe_id=meenoe.id, user_id=owner_id, authority_level="decider"))
+    seen = {owner_id}
+    for inv in invitees or []:
+        uid, level = inv["user_id"], inv.get("authority_level", "consulted")
+        if uid in seen:
+            continue
+        _require_user(s, uid)
+        if level not in AUTHORITY_LEVELS:
+            raise Invalid(f"authority_level must be one of {sorted(AUTHORITY_LEVELS)}")
+        s.add(Mandate(meenoe_id=meenoe.id, user_id=uid, authority_level=level))
+        seen.add(uid)
+    s.commit()
+    ledger.record(meenoe.id, "meenoe_created", owner_id,
+                  {"title": meenoe.title, "objective": meenoe.objective, "constraints": cons,
+                   "start_time": iso(meenoe.start_time), "participants": sorted(seen)})
+    for spec in decision_specs or []:
+        decisions.create_decision(s, meenoe, owner_id, **spec)
+    return meenoe
+
+
+def invite(s: Session, meenoe: Meenoe, actor_id: str, user_id: str, level: str = "consulted") -> Mandate:
+    if actor_id != meenoe.owner_id:
+        raise AuthorityError(actor_id, "invite", "only the owner can invite")
+    if meenoe.status != "setup":
+        raise Conflict("Invitations are closed once mandates are locked")
+    if level not in AUTHORITY_LEVELS:
+        raise Invalid(f"authority_level must be one of {sorted(AUTHORITY_LEVELS)}")
+    _require_user(s, user_id)
+    existing = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe.id, Mandate.user_id == user_id)).first()
+    if existing:
+        existing.authority_level = level
+        s.add(existing)
+        s.commit()
+        return existing
+    m = Mandate(meenoe_id=meenoe.id, user_id=user_id, authority_level=level)
+    s.add(m)
+    s.commit()
+    ledger.record(meenoe.id, "participant_invited", actor_id, {"user_id": user_id, "authority_level": level})
+    hub.publish({"type": "meenoe_updated"}, meenoe.id)
+    return m
+
+
+def set_mandate(s: Session, meenoe_id: str, user_id: str, *, preferences: dict, rules: list[str],
+                escalation_thresholds: dict) -> Mandate:
+    m = get_mandate(s, meenoe_id, user_id)
+    meenoe = decisions.get_meenoe(s, meenoe_id)
+    if m.locked or meenoe.status != "setup":
+        raise Conflict("The mandate is locked")
+    m.preferences, m.rules, m.escalation_thresholds = preferences, [r for r in rules if r.strip()], escalation_thresholds
+    m.configured = True
+    s.add(m)
+    s.commit()
+    hub.publish({"type": "meenoe_updated"}, meenoe_id)
+    return m
+
+
+async def lock_mandate(rt: "Runtime", meenoe_id: str, user_id: str) -> Mandate:
+    with session_scope() as s:
+        m = get_mandate(s, meenoe_id, user_id)
+        meenoe = decisions.get_meenoe(s, meenoe_id)
+        if meenoe.status != "setup":
+            raise Conflict("Mandates are already locked")
+        if not m.locked:
+            m.locked, m.locked_at = True, utcnow()
+            s.add(m)
+            s.commit()
+            newly = True
+        else:
+            newly = False
+        all_locked = all(x.locked for x in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all())
+    if newly:
+        ledger.record(meenoe_id, "mandate_locked", user_id, {"configured": m.configured})
+        hub.publish({"type": "meenoe_updated"}, meenoe_id)
+    if all_locked:
+        await _lock_meenoe(rt, meenoe_id, "system")
+    return m
+
+
+async def lock_all(rt: "Runtime", meenoe_id: str, actor_id: str) -> Meenoe:
+    """Owner locks everyone's mandate (unconfigured agents run on defaults) and the Meenoe with it."""
+    with session_scope() as s:
+        meenoe = decisions.get_meenoe(s, meenoe_id)
+        if actor_id != meenoe.owner_id:
+            raise AuthorityError(actor_id, "lock", "only the owner can lock all mandates")
+        if meenoe.status != "setup":
+            raise Conflict("Mandates are already locked")
+    await _lock_meenoe(rt, meenoe_id, actor_id)
+    with session_scope() as s:
+        return decisions.get_meenoe(s, meenoe_id)
+
+
+async def _lock_meenoe(rt: "Runtime", meenoe_id: str, actor_id: str, autostart: bool = True) -> None:
+    newly: list[str] = []
+    with session_scope() as s:
+        meenoe = decisions.get_meenoe(s, meenoe_id)
+        if meenoe.status != "setup":
+            return
+        for m in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all():
+            if not m.locked:
+                m.locked, m.locked_at = True, utcnow()
+                s.add(m)
+                newly.append(m.user_id)
+        meenoe.status = "locked"
+        s.add(meenoe)
+        s.commit()
+        start_time = meenoe.start_time
+    for uid in newly:
+        ledger.record(meenoe_id, "mandate_locked", actor_id, {"user_id": uid, "forced": actor_id != "system"})
+    ledger.record(meenoe_id, "meenoe_locked", actor_id, {})
+    hub.publish({"type": "meenoe_updated"}, meenoe_id)
+    if autostart and to_utc(start_time) <= utcnow():
+        await start(rt, meenoe_id, "system")
+
+
+async def lock_all_at_start(rt: "Runtime", meenoe_id: str) -> None:
+    """The scheduler's path: start time arrived while mandates were still open. Lock them as they are."""
+    await _lock_meenoe(rt, meenoe_id, "system")
+
+
+async def start(rt: "Runtime", meenoe_id: str, actor_id: str) -> Meenoe:
+    """Begin deliberation. The owner can call this ('run now'); the scheduler calls it at start_time."""
+    with session_scope() as s:
+        meenoe = decisions.get_meenoe(s, meenoe_id)
+        if actor_id not in ("system", meenoe.owner_id):
+            raise AuthorityError(actor_id, "start", "only the owner can start the Meenoe")
+        status = meenoe.status
+    if status == "setup":
+        await _lock_meenoe(rt, meenoe_id, actor_id, autostart=False)
+    elif status != "locked":
+        raise Conflict(f"Cannot start a Meenoe that is {status}")
+    await rt.orchestrator.start_meenoe(meenoe_id, actor_id)
+    with session_scope() as s:
+        return decisions.get_meenoe(s, meenoe_id)
+
+
+# ----------------------------------------------------------------------------------------------- serialisation
+def mandate_out(m: Mandate, full: bool) -> dict[str, Any]:
+    base = {"id": m.id, "meenoe_id": m.meenoe_id, "user_id": m.user_id, "authority_level": m.authority_level,
+            "configured": m.configured, "locked": m.locked, "locked_at": iso(m.locked_at),
+            "agent_state": m.agent_state}
+    if full:  # a mandate's content is private to its principal
+        base.update(preferences=m.preferences, rules=m.rules, escalation_thresholds=m.escalation_thresholds)
+    return base
+
+
+def meenoe_out(s: Session, meenoe: Meenoe, viewer_id: str) -> dict[str, Any]:
+    mandates = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe.id).order_by(Mandate.created_at)).all()
+    users = {u.id: u for u in s.exec(select(User).where(User.id.in_([m.user_id for m in mandates]))).all()}
+    decs = s.exec(select(Decision).where(Decision.meenoe_id == meenoe.id).order_by(Decision.created_at)).all()
+    return {
+        "id": meenoe.id, "title": meenoe.title, "objective": meenoe.objective, "agenda": meenoe.agenda,
+        "constraints": meenoe.constraints, "owner_id": meenoe.owner_id, "start_time": iso(meenoe.start_time),
+        "duration_minutes": meenoe.duration_minutes, "status": meenoe.status, "channel_id": meenoe.channel_id,
+        "created_at": iso(meenoe.created_at),
+        "participants": [{**mandate_out(m, full=(m.user_id == viewer_id)),
+                          "name": users[m.user_id].name if m.user_id in users else m.user_id,
+                          "title": users[m.user_id].title if m.user_id in users else "",
+                          "roles": users[m.user_id].roles if m.user_id in users else []} for m in mandates],
+        "decision_summaries": [{"id": d.id, "title": d.title, "status": d.status, "phase": d.phase,
+                                "decider_id": d.decider_id} for d in decs],
+    }
+
+
+def decision_out(s: Session, d: Decision) -> dict[str, Any]:
+    return {
+        "id": d.id, "meenoe_id": d.meenoe_id, "title": d.title, "description": d.description,
+        "decision_type": d.decision_type, "options": d.options, "decider_id": d.decider_id,
+        "deadline": iso(d.deadline), "status": d.status, "phase": d.phase, "iteration": d.iteration,
+        "takeover_by": d.takeover_by, "chosen_option_id": d.chosen_option_id, "created_at": iso(d.created_at),
+        "signoffs": sorted(decisions.signoff_roles(s, d.id)),
+    }

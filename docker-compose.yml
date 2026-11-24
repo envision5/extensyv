@@ -1,0 +1,49 @@
+# Optional. Local development without Docker is described in the README.
+#   docker compose up --build                 # SwarmChat + backend + frontend, mock LLM
+#   docker compose --profile ollama up        # also start Ollama (then set LLM_PROVIDER=ollama in backend/.env)
+services:
+  swarmchat:
+    image: python:3.12-slim
+    working_dir: /src
+    volumes:
+      - ./swarmchat:/src:ro
+      - swarmchat-data:/data
+    environment:
+      PYTHONPATH: /src
+    command: python -m swarmchat serve --host 0.0.0.0 --port 8484 --data /data
+    ports: ["8484:8484"]
+
+  backend:
+    build: ./backend
+    depends_on: [swarmchat]
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DB_URL: sqlite:////data/meenoe.db
+      BUS: auto
+      SWARMCHAT_URL: http://swarmchat:8484
+      SWARMCHAT_DATA_DIR: /swarmchat-data
+      OLLAMA_HOST: http://ollama:11434
+    volumes:
+      - meenoe-data:/data
+      - swarmchat-data:/swarmchat-data:ro
+    ports: ["8000:8000"]
+
+  frontend:
+    build: ./frontend
+    depends_on: [backend]
+    environment:
+      VITE_API_URL: http://backend:8000
+    ports: ["5173:5173"]
+
+  ollama:
+    image: ollama/ollama
+    profiles: [ollama]
+    volumes: [ollama:/root/.ollama]
+    ports: ["11434:11434"]
+
+volumes:
+  swarmchat-data:
+  meenoe-data:
+  ollama:

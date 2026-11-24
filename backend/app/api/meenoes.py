@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+from sqlmodel import Session, select
+
+from ..db import get_session
+from ..models import Mandate, Meenoe, User
+from ..orchestrator.authority import AuthorityError
+from ..schemas.api import InviteIn, MeenoeCreate
+from ..services import decisions as decisions_svc
+from ..services import ledger, meenoes as svc
+from ..services.errors import NotFound
+from ..runtime import Runtime
+from .deps import current_user, runtime
+
+router = APIRouter(prefix="/api/meenoes", tags=["meenoes"])
+
+
+def _visible(s: Session, meenoe_id: str, user: User) -> Meenoe:
+    m = s.get(Meenoe, meenoe_id)
+    if not m or svc.get_mandate_or_none(s, meenoe_id, user.id) is None:
+        raise NotFound("Meenoe not found")
+    return m
+
+
+@router.get("")
+def list_meenoes(user: User = Depends(current_user), s: Session = Depends(get_session)):
+    ids = s.exec(select(Mandate.meenoe_id).where(Mandate.user_id == user.id)).all()
+    rows = s.exec(select(Meenoe).where(Meenoe.id.in_(ids)).order_by(Meenoe.created_at.desc())).all() if ids else []
+    return [svc.meenoe_out(s, m, user.id) for m in rows]
+
+
+@router.post("", status_code=201)
+def create(body: MeenoeCreate, user: User = Depends(current_user), s: Session = Depends(get_session)):
+    m = svc.create_meenoe(
+        s, user.id, title=body.title, objective=body.objective, agenda=body.agenda,
+        constraint_list=body.constraints, start_time=body.start_time, duration_minutes=body.duration_minutes,
+        invitees=[i.model_dump() for i in body.invitees],
+        decision_specs=[d.model_dump() for d in body.decisions])
+    return svc.meenoe_out(s, m, user.id)
+
+
+@router.get("/{meenoe_id}")
+def get(meenoe_id: str, user: User = Depends(current_user), s: Session = Depends(get_session)):
+    return svc.meenoe_out(s, _visible(s, meenoe_id, user), user.id)
+
+
+@router.post("/{meenoe_id}/invite")
+def invite(meenoe_id: str, body: InviteIn, user: User = Depends(current_user), s: Session = Depends(get_session)):
+    m = _visible(s, meenoe_id, user)
+    svc.invite(s, m, user.id, body.user_id, body.authority_level)
+    return svc.meenoe_out(s, m, user.id)
+
+
+@router.post("/{meenoe_id}/lock")
+async def lock_all(meenoe_id: str, user: User = Depends(current_user), rt: Runtime = Depends(runtime),
+                   s: Session = Depends(get_session)):
+    _visible(s, meenoe_id, user)
+    await svc.lock_all(rt, meenoe_id, user.id)
+    s.expire_all()
+    return svc.meenoe_out(s, s.get(Meenoe, meenoe_id), user.id)
+
+
+@router.post("/{meenoe_id}/start")
+async def start(meenoe_id: str, user: User = Depends(current_user), rt: Runtime = Depends(runtime),
+                s: Session = Depends(get_session)):
+    _visible(s, meenoe_id, user)
+    await svc.start(rt, meenoe_id, user.id)
+    s.expire_all()
+    return svc.meenoe_out(s, s.get(Meenoe, meenoe_id), user.id)
+
+
+@router.post("/{meenoe_id}/agents/{target_id}/freeze")
+async def freeze(meenoe_id: str, target_id: str, user: User = Depends(current_user),
+                 rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
+    return await _set_agent_state(rt, s, meenoe_id, target_id, user, "frozen")
+
+
+@router.post("/{meenoe_id}/agents/{target_id}/unfreeze")
+async def unfreeze(meenoe_id: str, target_id: str, user: User = Depends(current_user),
+                   rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
+    return await _set_agent_state(rt, s, meenoe_id, target_id, user, "active")
+
+
+async def _set_agent_state(rt: Runtime, s: Session, meenoe_id: str, target_id: str, user: User, state: str):
+    from ..events import hub
+    from ..orchestrator import authority
+    from ..services import messages
+
+    m = _visible(s, meenoe_id, user)
+    try:
+        authority.check_freeze(user.id, m, target_id)
+    except AuthorityError as e:
+        ledger.record(meenoe_id, "authority_denied", user.id, {"action": e.action, "reason": e.reason})
+        raise
+    mandate = svc.get_mandate(s, meenoe_id, target_id)
+    mandate.agent_state = state
+    s.add(mandate)
+    s.commit()
+    ledger.record(meenoe_id, "agent_frozen" if state == "frozen" else "agent_unfrozen", user.id,
+                  {"target": target_id})
+    target = s.get(User, target_id)
+    for d in s.exec(select(decisions_svc.Decision).where(decisions_svc.Decision.meenoe_id == meenoe_id)).all():
+        if d.status not in decisions_svc.FINAL and d.phase == "running":
+            await messages.post_system(
+                rt, d.id, f"{target.name if target else target_id}'s agent was "
+                          f"{'frozen' if state == 'frozen' else 'unfrozen'} by {user.name}.", {"agent_state": state})
+    hub.publish({"type": "meenoe_updated"}, meenoe_id)
+    return svc.meenoe_out(s, m, user.id)

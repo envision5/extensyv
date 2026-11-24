@@ -1,0 +1,86 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import Card from './Card'
+import type { CardView } from '../types'
+
+const base: CardView = {
+  id: 'c1', decision_id: 'd1', meenoe_id: 'm1', meenoe_title: 'Q4', decision_title: 'Acme renewal', user_id: 'alice',
+  card_type: 'recommendation', status: 'pending', iteration: 1, shown_at: '2026-01-01T10:00:00Z', viewed_at: null,
+  response: null, response_option_id: null, response_at: null, user_note: null, decision_status: 'converging',
+  blockers: { a: [] },
+  payload: {
+    decision_id: 'd1', title: 'Acme renewal', card_type: 'recommendation', summary: 'Approve Acme at $240k.',
+    recommendation: 'Approve', recommended_option_id: 'a', confidence: 0.82,
+    strongest_objection: 'Locks you in for 18 months; you said optionality matters.', stakes: 'medium', reversible: false,
+    deadline: '2026-11-25T17:00:00Z',
+    options: [
+      { id: 'approve', label: 'Approve Acme', option_id: 'a' },
+      { id: 'object', label: 'Object' }, { id: 'takeover', label: 'Take over' },
+    ],
+    options_shown: [{ id: 'a', label: 'Acme', amount: 240000 }], factions: [], escalations: [],
+    convergence: { score: 0.9, reason: 'ok', converged: true }, iteration: 1,
+  },
+}
+
+describe('Card', () => {
+  it('always shows the strongest objection next to the recommendation', () => {
+    render(<Card card={base} onRespond={() => {}} />)
+    expect(screen.getByTestId('card-objection')).toHaveTextContent('Locks you in for 18 months')
+    expect(screen.getByTestId('card-recommendation')).toHaveTextContent('Approve')
+    expect(screen.getByText(/82%/)).toBeInTheDocument()
+    expect(screen.getByText('Hard to reverse')).toBeInTheDocument()
+  })
+
+  it('offers exactly approve, object and take over', async () => {
+    const onRespond = vi.fn()
+    render(<Card card={base} onRespond={onRespond} />)
+    await userEvent.click(screen.getByTestId('card-approve-a'))
+    expect(onRespond).toHaveBeenCalledWith('approve', 'a')
+    expect(screen.getByTestId('card-object')).toBeInTheDocument()
+    expect(screen.getByTestId('card-takeover')).toBeInTheDocument()
+  })
+
+  it('requires a reason to object', async () => {
+    const onRespond = vi.fn()
+    render(<Card card={base} onRespond={onRespond} />)
+    await userEvent.click(screen.getByTestId('card-object'))
+    expect(screen.getByTestId('card-submit')).toBeDisabled()
+    await userEvent.type(screen.getByTestId('card-note'), '12 months or walk.')
+    await userEvent.click(screen.getByTestId('card-submit'))
+    expect(onRespond).toHaveBeenCalledWith('object', undefined, '12 months or walk.')
+  })
+
+  it('disables approval and says why while a constraint blocks it', () => {
+    render(<Card card={{ ...base, blockers: { a: ['Waiting for legal sign-off'] } }} onRespond={() => {}} />)
+    expect(screen.getByTestId('card-approve-a')).toBeDisabled()
+    expect(screen.getByTestId('card-blocker')).toHaveTextContent('legal sign-off')
+  })
+
+  it('shows the factions on a disagreement card, with one approve button per faction', () => {
+    const card: CardView = {
+      ...base, card_type: 'disagreement',
+      payload: {
+        ...base.payload, card_type: 'disagreement', recommendation: 'No consensus', recommended_option_id: null,
+        factions: [
+          { option_id: 'a', label: 'Acme', agents: ['Alice'], summary: 'Cheapest.' },
+          { option_id: 'b', label: 'Beta', agents: ['Bob'], summary: 'Shorter term.' },
+        ],
+        options: [
+          { id: 'approve', label: 'Go with Acme', option_id: 'a' }, { id: 'approve', label: 'Go with Beta', option_id: 'b' },
+          { id: 'object', label: 'Object' }, { id: 'takeover', label: 'Take over' },
+        ],
+      },
+      blockers: { a: [], b: [] },
+    }
+    render(<Card card={card} onRespond={() => {}} />)
+    expect(screen.getByTestId('card-factions')).toHaveTextContent('Shorter term.')
+    expect(screen.getByTestId('card-approve-a')).toBeEnabled()
+    expect(screen.getByTestId('card-approve-b')).toBeEnabled()
+  })
+
+  it('is inert when read-only (the card as it sits in the ledger)', () => {
+    render(<Card card={{ ...base, status: 'answered', response: 'approve' }} readOnly />)
+    expect(screen.queryByTestId('card-approve-a')).not.toBeInTheDocument()
+    expect(screen.getByTestId('card-objection')).toBeInTheDocument()
+  })
+})

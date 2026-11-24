@@ -70,6 +70,11 @@ def init_db() -> None:
     from . import models  # noqa: F401  (register tables)
 
     engine = get_engine()
+    from sqlalchemy import inspect
+    insp = inspect(engine)
+    if insp.has_table("users") and "email" not in {c["name"] for c in insp.get_columns("users")}:
+        raise RuntimeError(f"The database at {engine.url} was created by Meenoe v0.1 (no accounts or organizations). "
+                           "Delete it (development data only) or start with `scripts/dev.ps1 -Demo` / `make demo`.")
     if get_settings().env != "production":
         SQLModel.metadata.create_all(engine)
     with engine.begin() as conn:

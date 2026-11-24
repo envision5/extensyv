@@ -20,6 +20,8 @@ Prerequisites: Python 3.11+, Node 20+. SwarmChat is expected at `./swarmchat` (a
 
 Without `-Demo`, `dev.ps1` keeps your data. `-NoSwarmChat` runs on SQLite only. Logs are in `.data/logs/`.
 
+Local runs use **development sign-in**: the login page lists the seeded people of *Acme Corp* (Alice, owner; Bob; Carol, legal; Dana, auditor) and signs you in with one click. It is switched on by `DEV_LOGIN_ENABLED=true` and refused in production, where sign-in is single sign-on only (see [Enterprise deployment](#enterprise-deployment)). A database created by v0.1 has no accounts: start once with `-Demo` (or delete `backend/meenoe.db`).
+
 | What | Where |
 |---|---|
 | App | http://localhost:5173 |
@@ -46,7 +48,7 @@ Each station asks the model for JSON matching a pydantic schema, validates it, a
 `.\scripts\dev.ps1 -Demo` creates **Q4 Vendor Consolidation**: Alice (owner, decider), Bob (procurement), Carol (legal). Owner constraints: no commitment above $50k without Alice, contracts need legal sign-off, no term over 24 months. Alice's and Carol's mandates are locked; Bob's is filled in but not locked.
 
 1. **Home / Meenoe**: show the constraints. They are enforced by the runtime, not by prompt.
-2. **Bob** (switch with *Acting as*): *Set my mandate*, see "never approve >12 month terms", **Lock mandate**.
+2. **Bob** (sign out from the user menu and sign in as Bob): *Set my mandate*, see "never approve >12 month terms", **Lock mandate**.
 3. **Alice**: **Start now** (or wait for the start time), open the **Room**. Agents reveal sealed positions together, then evidence, objections, revisions. Bob's agent blocks the 18-month Acme option on his red line.
 4. **Alice → Inbox**: the agents split, so she gets a *disagreement card* with both factions and the strongest objection. **Take over**, write "Push for 12 months + exit clause, not 18.", then in the Room **Hand back to agents**.
 5. The agents deliberate again. Alice's agent drafts an amended option from her words (the runtime checks it against the owner constraints before admitting it) and the others converge. The new card recommends it, and the strongest objection says what is *not* yet true: the amendment is not a quote. **Approve is disabled: "Waiting for legal sign-off"**.
@@ -88,16 +90,46 @@ frontend/         Vite + React + TS + Tailwind, TanStack Query, WebSocket
 - **Mandates are private**: you see only your own mandate's content. Others see authority and lock status.
 - **Scheduler**: at `start_time` it locks any mandate still open (agents run on defaults) and starts the Meenoe. Decisions past their deadline become `failed`.
 
+## Enterprise deployment
+
+Meenoe 1.0 is a multi-tenant SaaS: organizations with owners, admins, members and auditors; single sign-on through
+any OpenID Connect provider (the reference stack uses Keycloak Organizations, which federates each customer's own
+SAML or OIDC IdP); SCIM 2.0 provisioning; a hash-chained security audit log next to the decision ledger; erasure,
+export and retention; per-organization LLM budgets; PostgreSQL with Alembic migrations; stateless API replicas and
+worker replicas coordinated through database leases and Redis.
+
+| Document | Contents |
+|---|---|
+| [docs/ENTERPRISE_PLAN.md](docs/ENTERPRISE_PLAN.md) | each decision, the alternatives, sources |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | topology, first deployment, customers, releases, backups, monitoring, runbook |
+| [docs/SECURITY.md](docs/SECURITY.md) | identity, sessions, tenancy, provisioning, data protection, headers, supply chain |
+
+```sh
+cp deploy/.env.example deploy/.env       # fill in
+docker compose -f docker-compose.prod.yml --env-file deploy/.env up -d --build
+python deploy/smoke_test.py --app https://<your app> --email <user> --password <...> --deliberate
+```
+
 ## Tests
 
 ```powershell
-cd backend;  .\.venv\Scripts\python.exe -m pytest        # 46 tests, includes a real SwarmChat server
-cd frontend; npm run typecheck; npm test                  # 14 unit tests
-cd frontend; npx playwright test                          # the full demo, headless, own servers on 8100/5273
+cd backend;  .\.venv\Scripts\python.exe -m pytest        # SQLite; includes a real SwarmChat server and a fake OIDC provider
+cd frontend; npm run typecheck; npm test                  # unit tests
+cd frontend; npx playwright test                          # the full demo + admin flows, headless, own servers on 8100/5273
+make test-pg                                              # the backend suite again on PostgreSQL + Redis (Docker)
 ```
+
+On Windows, the PostgreSQL run is: start `postgres:17-alpine` and `redis:7-alpine` containers, then set
+`MEENOE_TEST_DB_URL=postgresql://...` and `MEENOE_TEST_REDIS_URL=redis://...` before `pytest`. Those runs add
+concurrency tests (parallel ledger appends, competing job claims) and cross-replica WebSocket fan-out.
+CI (`.github/workflows/ci.yml`) runs all of it plus migration drift checks, dependency audits and an image scan.
 
 The Playwright run needs `npx playwright install chromium` once, uses its own database, the mock LLM and no SwarmChat, and writes the screenshots in `docs/screenshots/`.
 
-## Limits of v0.1
+## Limits of 1.0
 
-Single tenant, a "pick who you are" session instead of auth (anyone can add a person), no Slack/email integrations, a linear authority model, and no calibration or outcome tracking. `docker-compose.yml` is provided but was only syntax-checked, not built.
+- Tenant isolation is enforced in the application (one access check, covered by tests); PostgreSQL row-level
+  security as a second layer is not in place yet.
+- Erasure anonymises people everywhere except inside ledger payloads, which are kept as business records.
+- One LLM provider per deployment (no per-organization keys yet); e-mail is the only notification channel (no
+  Slack/Teams); a linear authority model; no calibration or outcome tracking.

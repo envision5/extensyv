@@ -219,3 +219,98 @@ export interface DecisionInput {
   decider_id?: string | null
   deadline?: string | null
 }
+
+// ---- identity, organizations, administration
+export type OrgRole = 'owner' | 'admin' | 'member' | 'auditor'
+export interface DirectoryUser extends User {
+  email: string | null
+}
+export interface Me {
+  user: { id: string; name: string; title: string; email: string | null; status: string }
+  org: { id: string; name: string; slug: string }
+  membership: { role: OrgRole; functional_roles: string[] }
+  orgs: { id: string; name: string; slug: string; role: OrgRole }[]
+  csrf_token: string
+  session: { method: string; expires_at: string; idle_minutes: number }
+}
+export interface AuthConfig {
+  sso: boolean
+  dev_login: boolean
+}
+export interface DevUser {
+  email: string
+  name: string
+  title: string
+  orgs: string[]
+}
+export interface SessionInfo {
+  id: string
+  current: boolean
+  method: string
+  ip: string | null
+  user_agent: string | null
+  created_at: string
+  last_seen_at: string | null
+}
+export interface OrgSettings {
+  retention_days?: number | null
+  llm_monthly_call_budget?: number | null
+  jit_provisioning?: boolean
+  jit_default_role?: 'member' | 'auditor'
+}
+export interface Org {
+  id: string
+  name: string
+  slug: string
+  status: string
+  created_at: string
+  settings?: OrgSettings
+  external_id?: string | null
+}
+export interface Member {
+  user_id: string
+  name: string
+  title: string
+  email: string | null
+  user_status: string
+  role: OrgRole
+  functional_roles: string[]
+  status: 'invited' | 'active' | 'deactivated'
+  source: string
+  created_at: string
+  last_login_at: string | null
+}
+export interface ScimToken {
+  id: string
+  name: string
+  created_by: string
+  created_at: string
+  last_used_at: string | null
+  revoked_at: string | null
+}
+export interface NewScimToken extends ScimToken {
+  token: string
+  scim_base_url: string
+}
+export interface AuditEvent {
+  id: string
+  seq: number
+  event_type: string
+  actor_id: string
+  actor_name: string
+  target_id: string | null
+  target_name: string | null
+  payload: Record<string, unknown>
+  ip: string | null
+  created_at: string
+  hash: string
+}
+export interface ChainCheck {
+  ok: boolean
+  events: number
+  broken_at: string | null
+}
+export interface Usage {
+  budget: number | null
+  months: { month: string; calls: number; prompt_tokens: number; completion_tokens: number; by_station: Record<string, number> }[]
+}

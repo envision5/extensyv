@@ -64,7 +64,10 @@ class OIDCProvider:
 
     async def metadata(self) -> dict[str, Any]:
         if self._meta is None or time.monotonic() - self._meta_at > CACHE_SECONDS:
-            r = await self._get(self.issuer + "/.well-known/openid-configuration")
+            url = self.settings.oidc_discovery_url or (self.issuer + "/.well-known/openid-configuration")
+            if not url.endswith("/.well-known/openid-configuration"):
+                url = url.rstrip("/") + "/.well-known/openid-configuration"
+            r = await self._get(url)
             if r.status_code != 200:
                 raise OIDCError(f"discovery failed: HTTP {r.status_code}")
             meta = r.json()

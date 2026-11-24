@@ -68,16 +68,18 @@ if (-not $NoSwarmChat) {
   $env:BUS = 'auto'
 } else { $env:BUS = 'local' }
 
+# Development sign-in (one click per seeded person). Never enable it in production: the app refuses to start.
+$env:DEV_LOGIN_ENABLED = 'true'
+Push-Location $backend
+if ($Demo) { & $py -m app.cli seed-demo } else { & $py -m app.cli seed-demo --people-only }
+Pop-Location
 Start-Bg 'backend' $py '-m uvicorn app.main:app --port 8000' $backend @{ SWARMCHAT_DATA_DIR = (Join-Path $data 'swarmchat') }
 if (-not (Wait-Url 'http://127.0.0.1:8000/health')) { throw "Backend failed to start. See $logs\backend.err.log" }
 
 Start-Bg 'frontend' 'cmd.exe' '/c npm run dev' $frontend
 if (-not (Wait-Url 'http://localhost:5173')) { throw "Frontend failed to start. See $logs\frontend.err.log" }
 
-if ($Demo) {
-  & $py (Join-Path $backend 'scripts\seed_demo.py')
-  Start-Process 'http://localhost:5173'
-}
+if ($Demo) { Start-Process 'http://localhost:5173/login' }
 
 Write-Host ''
 Write-Host 'Meenoe:     http://localhost:5173'

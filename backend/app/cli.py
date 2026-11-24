@@ -71,9 +71,9 @@ def seed_demo(a: argparse.Namespace) -> None:
             row = s.exec(select(Mandate).where(Mandate.meenoe_id == m.id, Mandate.user_id == uid)).first()
             row.locked, row.locked_at = True, utcnow()
             s.add(row)
+            s.commit()  # release the write lock before the ledger opens its own transaction
             ledger.record(m.id, "mandate_locked", uid, {"configured": True})
-        s.commit()
-        print(f"Seeded '{m.title}' ({m.id}) in {org.name}. Sign in as alice@acme.example, bob@…, carol@…, dana@…")
+        print(f"Seeded '{m.title}' ({m.id}) in {org.name}. Sign in as alice@acme.example, bob@, carol@, dana@ (acme.example)")
 
 
 def verify_ledgers(_: argparse.Namespace) -> None:

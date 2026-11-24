@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { api, useUserId } from '../api/client'
+import { api, useMyId } from '../api/client'
 import { Badge, Button, ErrorNote, Field, Input, Panel, Select, Textarea, cn } from '../components/ui'
 import { constraintLabel } from '../lib/format'
 import type { Authority, Constraint, ConstraintKind, DecisionInput, Option } from '../types'
@@ -21,7 +21,7 @@ const blankDecision = (decider: string): DecisionRow => ({
 })
 
 export default function Setup() {
-  const me = useUserId()!
+  const me = useMyId()
   const nav = useNavigate()
   const qc = useQueryClient()
   const users = useQuery({ queryKey: ['users'], queryFn: api.users })

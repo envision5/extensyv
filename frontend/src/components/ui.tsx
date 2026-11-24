@@ -12,22 +12,19 @@ const VARIANTS: Record<Variant, string> = {
   ghost: 'text-slate-600 hover:bg-slate-100 disabled:text-slate-300',
 }
 
+/** Button styling, also for links that should look like buttons (e.g. file downloads). */
+export const buttonClass = (variant: Variant = 'secondary', size: 'sm' | 'md' | 'lg' = 'md', className?: string) => cn(
+  'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
+  size === 'sm' && 'px-2.5 py-1 text-xs',
+  size === 'md' && 'px-3.5 py-2 text-sm',
+  size === 'lg' && 'px-5 py-3 text-base',
+  VARIANTS[variant],
+  className,
+)
 export function Button({
   variant = 'secondary', size = 'md', className, ...p
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'md' | 'lg' }) {
-  return (
-    <button
-      {...p}
-      className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500',
-        size === 'sm' && 'px-2.5 py-1 text-xs',
-        size === 'md' && 'px-3.5 py-2 text-sm',
-        size === 'lg' && 'px-5 py-3 text-base',
-        VARIANTS[variant],
-        className,
-      )}
-    />
-  )
+  return <button {...p} className={buttonClass(variant, size, className)} />
 }
 
 const TONES: Record<Tone, string> = {

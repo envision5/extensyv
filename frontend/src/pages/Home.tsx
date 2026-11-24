@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { api, useUserId } from '../api/client'
+import { api, useMe } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
 import { Avatar, Badge, Button, Empty, Panel } from '../components/ui'
 import People from '../components/People'
 import { decisionState, meenoeTone, when } from '../lib/format'
 
 export default function Home() {
-  const userId = useUserId()
+  const me = useMe().data
+  const userId = me?.user.id
   const poll = usePollWhenOffline()
   const { data, isLoading } = useQuery({ queryKey: ['meenoes', userId], queryFn: api.meenoes, refetchInterval: poll })
 
@@ -18,13 +19,15 @@ export default function Home() {
           <h1 className="text-2xl font-semibold text-slate-900">Meenoes</h1>
           <p className="text-sm text-slate-500">Meetings where your agent does the talking and you make the decisions.</p>
         </div>
-        <Link to="/meenoes/new"><Button variant="primary" data-testid="new-meenoe">New Meenoe</Button></Link>
+        {me?.membership.role !== 'auditor' && (
+          <Link to="/meenoes/new"><Button variant="primary" data-testid="new-meenoe">New Meenoe</Button></Link>
+        )}
       </div>
 
       {isLoading && <p className="text-sm text-slate-500">Loading…</p>}
       {data && data.length === 0 && (
         <Empty>
-          No Meenoes yet. Create one, or run <code className="rounded bg-slate-100 px-1">python scripts/seed_demo.py</code> in
+          No Meenoes yet. Create one, or run <code className="rounded bg-slate-100 px-1">python -m app.cli seed-demo</code> in
           <code className="ml-1 rounded bg-slate-100 px-1">backend/</code> for the demo.
         </Empty>
       )}
@@ -60,7 +63,7 @@ export default function Home() {
       </ul>
 
       <Panel title="People">
-        <p className="text-sm text-slate-500">Everyone you can invite. Each person has one advocate agent.</p>
+        <p className="text-sm text-slate-500">Everyone in {me?.org.name ?? 'your organization'} you can invite. Each person has one advocate agent.</p>
         <People />
       </Panel>
     </div>

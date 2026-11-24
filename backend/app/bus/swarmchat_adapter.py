@@ -16,7 +16,6 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 
 import httpx
-from sqlmodel import select
 
 from ..config import Settings, get_settings
 from ..db import session_scope

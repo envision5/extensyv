@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
-import { api, useUserId } from '../api/client'
+import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
 import { Avatar, Badge, Button, ErrorNote, Panel, Select } from '../components/ui'
 import { decisionState, meenoeTone, when } from '../lib/format'
@@ -11,7 +11,7 @@ const STAGES = ['setup', 'locked', 'running', 'closed'] as const
 
 export default function MeenoePage() {
   const { id = '' } = useParams()
-  const me = useUserId()!
+  const me = useMyId()
   const qc = useQueryClient()
   const poll = usePollWhenOffline()
   const { data: m, error } = useQuery({ queryKey: ['meenoe', id], queryFn: () => api.meenoe(id), refetchInterval: poll })

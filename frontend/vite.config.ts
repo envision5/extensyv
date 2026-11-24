@@ -11,6 +11,8 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': api,
+      '/auth': api,
+      '/scim': api,
       '/health': api,
       '/ws': { target: api.replace(/^http/, 'ws'), ws: true },
     },

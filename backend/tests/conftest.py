@@ -7,9 +7,19 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
-from app import db
+# Hermetic settings: the process-wide get_settings() must not pick up the developer's shell or backend/.env
+# (environment variables win over .env in pydantic-settings).
+os.environ.update({"ENV": "test", "DEV_LOGIN_ENABLED": "false", "PUBLIC_URL": "http://localhost:5173",
+                   "REDIS_URL": "", "OIDC_ISSUER": "", "OIDC_CLIENT_ID": "", "OIDC_DISCOVERY_URL": "",
+                   "CORS_ORIGINS": "", "COOKIE_SECURE": "", "SESSION_COOKIE_NAME": "", "EMAIL_BACKEND": "console",
+                   "LLM_PROVIDER": "mock", "RUN_WORKER": "true", "METRICS_TOKEN": "", "DOCS_ENABLED": ""})
+for _k in ("COOKIE_SECURE", "SESSION_COOKIE_NAME", "DOCS_ENABLED"):
+    os.environ.pop(_k)
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app import db  # noqa: E402
 from app.config import Settings
 from app.demo_data import MANDATES, meenoe_payload
 from app.devtools import seed_demo_people, session_headers

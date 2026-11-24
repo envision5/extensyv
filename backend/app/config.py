@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 
     # --- identity (OpenID Connect relying party; Keycloak, Entra ID, Okta, Auth0, WorkOS, ...)
     oidc_issuer: str = ""
+    # Optional internal URL of the discovery document (e.g. http://keycloak:8080/realms/meenoe) when the backend
+    # reaches the provider over a private network. The document must still name OIDC_ISSUER as its issuer.
+    oidc_discovery_url: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
     oidc_scopes: str = "openid email profile"

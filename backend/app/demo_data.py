@@ -1,4 +1,4 @@
-"""The 'Q4 Vendor Consolidation' demo scenario. Used by scripts/seed_demo.py and by the tests."""
+"""The 'Q4 Vendor Consolidation' demo scenario. Used by python -m app.cli seed-demo and by the tests."""
 from __future__ import annotations
 
 from datetime import datetime

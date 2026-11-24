@@ -1,0 +1,70 @@
+# Security model
+
+What a security reviewer usually asks, and where the answer lives in the code.
+
+## Identity and sessions
+
+- **No passwords in Meenoe.** Sign-in is OpenID Connect authorization code flow with PKCE (S256), state and
+  nonce, against one configured issuer (`app/auth/oidc.py`). ID tokens are verified against the provider's JWKS:
+  signature (asymmetric algorithms only), issuer, audience, `azp`, expiry, nonce. Keys are re-fetched once on an
+  unknown `kid` (rotation).
+- **Login CSRF.** The `state` is single use, expires after 10 minutes, and is bound to the browser that started the
+  login with an HttpOnly cookie; a callback opened in another browser fails.
+- **Account linking.** A new external identity is linked to an existing account by e-mail only when the provider
+  says the address is verified (`OIDC_REQUIRE_VERIFIED_EMAIL`).
+- **Sessions** (`app/services/sessions.py`): 256-bit random token in an `HttpOnly; Secure; SameSite=Lax` cookie with
+  the `__Host-` prefix; only its SHA-256 is stored. Idle timeout 2 h, absolute 12 h (configurable). Revoked on
+  logout, on deactivation, on SCIM de-provisioning and on erasure; users can end their other sessions.
+  Logout also returns the provider's end-session URL.
+- **CSRF** (`app/api/deps.py`): every state-changing request needs the per-session `X-CSRF-Token` header and, when
+  the browser sends `Origin`/`Referer`, one of our origins. WebSockets check the cookie and `Origin`, and re-check
+  the session every 30 s and on every message.
+- **Open redirects**: `return_to` accepts only same-site relative paths.
+- **Development sign-in** exists only with `DEV_LOGIN_ENABLED=true` and is refused in production.
+
+## Authorization and tenancy
+
+- Every request runs in the session's active organization. Meenoe access goes through one check
+  (`require_participant` / `require_reader` in `app/api/deps.py`): same organization and a participant, or an
+  admin/auditor for read-only records. Participants must be active members of the same organization.
+- Organization roles: owner, admin (manage members, settings, SCIM), member, auditor (read-only ledger and audit
+  log). Only owners change owners; the last owner cannot be removed; nobody deactivates themselves.
+- Decision authority (decider, consulted, informed, sign-off roles) is enforced in `app/orchestrator/authority.py`
+  and the constraint engine, independent of any model output. Sign-off roles come from the membership
+  (admin- or SCIM-managed), never from the user.
+- Tests that prove the boundaries: `tests/test_enterprise.py::test_tenants_cannot_see_each_other`,
+  `test_auditors_read_the_org_ledger_but_cannot_act`, `test_member_lifecycle_is_admin_only_and_audited`.
+- Defense in depth still to add: PostgreSQL row-level security on `org_id` (see `ENTERPRISE_PLAN.md` §4).
+
+## Provisioning
+
+SCIM 2.0 at `/scim/v2` with a per-organization bearer token (random, 256-bit, stored hashed, shown once, revocable,
+rate limited). A token can only see and change its own organization's memberships.
+
+## Data protection
+
+- Decision ledger and security audit log are append-only, SHA-256 hash-chained (per Meenoe and per organization),
+  with appends serialised across replicas by PostgreSQL advisory locks. The ORM refuses updates and deletes; any
+  raw edit is detected by `verify`. `python -m app.cli verify-ledgers` checks every chain.
+- User ids are opaque; names and e-mails are only in `users` and resolved at read time, so erasure removes them
+  from every screen and export. Ledger payloads (decision content, notes) are retained as business records.
+- Mandates are private to their owner in the API. They are sent to the configured LLM provider as prompt input;
+  choose a provider whose data-processing terms fit your customers, and set per-organization call budgets.
+- Prompt injection: models only propose. Constraints, authority and commits are checked in code
+  (`app/orchestrator/constraints.py`), so a manipulated model output cannot close a decision or exceed a limit.
+
+## Transport and headers
+
+TLS at the load balancer, HSTS. API responses: `Cache-Control: no-store`, `default-src 'none'` CSP, `nosniff`,
+`X-Frame-Options: DENY`, strict referrer policy. SPA: a strict CSP without inline scripts (`frontend/security-headers.inc`).
+Request bodies are capped at 1 MB. Rate limits (Redis-backed, shared by replicas) on sign-in, the API and SCIM.
+Errors never include stack traces.
+
+## Supply chain and runtime
+
+Containers run as non-root with a read-only root filesystem, all capabilities dropped and `no-new-privileges`.
+CI runs `pip-audit`, `npm audit` and a Trivy image scan, plus the test suites on SQLite and PostgreSQL.
+
+## Reporting
+
+Report vulnerabilities privately to the maintainers; do not open public issues for them.

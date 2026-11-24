@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
-import { api, useUserId } from '../api/client'
+import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
 import Card from '../components/Card'
-import { Badge, Button, Empty, Select } from '../components/ui'
+import { Badge, Button, Empty, Select, buttonClass } from '../components/ui'
 import { when } from '../lib/format'
 import type { CardView, LedgerEvent } from '../types'
 import type { Tone } from '../lib/format'
@@ -76,7 +76,7 @@ function shownCard(e: LedgerEvent, answered?: LedgerEvent): CardView {
 
 export default function Ledger() {
   const { id } = useParams()
-  const me = useUserId()
+  const me = useMyId()
   const poll = usePollWhenOffline()
   const { data = [] } = useQuery({ queryKey: ['ledger', id ?? 'all', me], queryFn: () => api.ledger(id), refetchInterval: poll })
   const verify = useMutation({ mutationFn: (mid: string) => api.verifyLedger(mid) })
@@ -104,7 +104,11 @@ export default function Ledger() {
             {types.map((t) => <option key={t} value={t}>{TYPES[t]?.label ?? t}</option>)}
           </Select>
           {id && (
-            <Button onClick={() => verify.mutate(id)} disabled={verify.isPending} data-testid="verify">Verify chain</Button>
+            <>
+              <Button onClick={() => verify.mutate(id)} disabled={verify.isPending} data-testid="verify">Verify chain</Button>
+              <a href={api.ledgerExportUrl(id)} download className={buttonClass()} data-testid="export-ledger"
+                title="Download the full chain as JSON">Export</a>
+            </>
           )}
         </div>
       </div>

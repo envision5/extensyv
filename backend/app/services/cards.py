@@ -18,7 +18,7 @@ from ..orchestrator.protocol import Halted
 from ..util import iso, utcnow
 from . import notify
 from . import decisions, ledger, messages
-from .errors import Blocked, Conflict, Invalid, NotFound
+from .errors import Conflict, Invalid, NotFound
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime

@@ -1,5 +1,5 @@
-# Optional. Local development without Docker is described in the README.
-#   docker compose up --build                 # SwarmChat + backend + frontend, mock LLM
+# Development stack with Docker. Production uses docker-compose.prod.yml.
+#   docker compose up --build                 # SwarmChat + backend + frontend, mock LLM, development sign-in
 #   docker compose --profile ollama up        # also start Ollama (then set LLM_PROVIDER=ollama in backend/.env)
 services:
   swarmchat:
@@ -12,37 +12,42 @@ services:
       PYTHONPATH: /src
     command: python -m swarmchat serve --host 0.0.0.0 --port 8484 --data /data
     ports: ["8484:8484"]
-
   backend:
     build: ./backend
     depends_on: [swarmchat]
     env_file:
       - path: ./backend/.env
         required: false
+    user: "0:0"  # the dev volume below is root-owned
     environment:
+      ENV: development
+      RUN_WORKER: "true"
+      DEV_LOGIN_ENABLED: "true"
+      PUBLIC_URL: http://localhost:5173
       DB_URL: sqlite:////data/meenoe.db
       BUS: auto
       SWARMCHAT_URL: http://swarmchat:8484
       SWARMCHAT_DATA_DIR: /swarmchat-data
       OLLAMA_HOST: http://ollama:11434
+    command: ["sh", "-c", "python -m app.cli seed-demo --people-only && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    read_only: false
     volumes:
       - meenoe-data:/data
       - swarmchat-data:/swarmchat-data:ro
     ports: ["8000:8000"]
-
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
     depends_on: [backend]
     environment:
       VITE_API_URL: http://backend:8000
     ports: ["5173:5173"]
-
   ollama:
     image: ollama/ollama
     profiles: [ollama]
     volumes: [ollama:/root/.ollama]
     ports: ["11434:11434"]
-
 volumes:
   swarmchat-data:
   meenoe-data:

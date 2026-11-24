@@ -277,7 +277,6 @@ def offline_objection(inp: ObjectionInput, ctx: DeliberationContext) -> Objectio
     prof = profile(m)
     target = ctx.option(inp.target_option_id)
     card = inp.purpose == "card"
-    you = "you" if card else m.name
     your = "your" if card else f"{m.name}'s"
     cands: list[tuple[float, str]] = []
 

@@ -1,4 +1,4 @@
-import type { Constraint, DecisionStatus, DecisionPhase, MeenoeStatus, Message } from '../types'
+import type { Constraint, DecisionStatus, DecisionPhase, MeenoeStatus, Message, OrgRole } from '../types'
 
 export const money = (v?: number | null): string => {
   if (v == null) return '—'
@@ -83,3 +83,4 @@ export function constraintLabel(c: Constraint): string {
     case 'required_signoff': return `Requires ${p.role} sign-off`
   }
 }
+export const ROLE_TONE: Record<OrgRole, Tone> = { owner: 'violet', admin: 'indigo', member: 'slate', auditor: 'amber' }

@@ -31,13 +31,17 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `"${python}" -m uvicorn app.main:app --port 8100`,
+      // Seed Acme Corp (Alice, Bob, Carol, Dana) and the demo Meenoe into the fresh database, then serve.
+      // (The spec still creates the Meenoe through the API if it is missing.)
+      command: `"${python}" -m app.cli seed-demo && "${python}" -m uvicorn app.main:app --port 8100`,
       cwd: backend,
       url: 'http://127.0.0.1:8100/health',
-      timeout: 60_000,
+      timeout: 90_000,
       env: {
         DB_URL: `sqlite:///${db}`, LLM_PROVIDER: 'mock', BUS: 'local',
         STEP_DELAY_SECONDS: '0.05', SCHEDULER_INTERVAL_SECONDS: '0.2',
+        // one-click sign-in on the login page; the browser reaches the app through Vite on 5273
+        DEV_LOGIN_ENABLED: 'true', PUBLIC_URL: 'http://localhost:5273',
       },
     },
     {

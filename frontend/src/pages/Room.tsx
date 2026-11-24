@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { api, useUserId } from '../api/client'
+import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
 import ChannelMessage from '../components/ChannelMessage'
 import RoundHeader from '../components/RoundHeader'
@@ -69,7 +69,7 @@ function Controls({ decision, meenoe, me }: { decision: Decision; meenoe: Meenoe
 
 export default function Room() {
   const { id = '' } = useParams()
-  const me = useUserId()!
+  const me = useMyId()
   const qc = useQueryClient()
   const poll = usePollWhenOffline()
   const [params, setParams] = useSearchParams()

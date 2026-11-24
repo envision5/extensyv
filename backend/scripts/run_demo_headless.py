@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app import db  # noqa: E402
 from app.config import Settings  # noqa: E402
-from app.demo_data import MANDATES, USERS, meenoe_payload  # noqa: E402
+from app.demo_data import MANDATES, meenoe_payload  # noqa: E402
 from app.main import app  # noqa: E402
 from app.runtime import build_runtime, set_runtime  # noqa: E402
 
@@ -28,8 +28,14 @@ from app.runtime import build_runtime, set_runtime  # noqa: E402
 logging.getLogger('httpx').setLevel(logging.WARNING)
 
 
+_headers: dict[str, dict] = {}
+
+
 def h(u: str) -> dict:
-    return {"X-User-Id": u}
+    from app.devtools import session_headers
+    if u not in _headers:
+        _headers[u] = session_headers(u)
+    return _headers[u]
 
 
 def wait(fn, what: str, timeout: float = 240):
@@ -72,8 +78,8 @@ def main() -> int:
     db.configure(s.db_url)
     set_runtime(build_runtime(settings=s))
     with TestClient(app) as c:
-        for u in USERS:
-            c.post("/api/users", json=u)
+        from app.devtools import seed_demo_people
+        seed_demo_people()
         m = c.post("/api/meenoes", json=meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=1)),
                    headers=h("alice")).json()
         for uid, mandate in MANDATES.items():

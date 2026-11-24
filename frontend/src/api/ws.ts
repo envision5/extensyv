@@ -9,11 +9,12 @@ export interface LiveEvent {
 
 export type LiveStatus = 'connecting' | 'open' | 'closed'
 
-/** A WebSocket that reconnects with backoff. Returns a function that closes it for good. */
+/** A WebSocket (authenticated by the session cookie) that reconnects with backoff while the session lasts.
+ * Returns a function that closes it for good. Close code 4401 means the session ended: no more retries. */
 export function connectLive(
-  userId: string,
   onEvent: (e: LiveEvent) => void,
   onStatus: (s: LiveStatus) => void,
+  onUnauthorized?: () => void,
 ): () => void {
   let ws: WebSocket | null = null
   let stopped = false
@@ -24,7 +25,7 @@ export function connectLive(
     if (stopped) return
     onStatus('connecting')
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-    ws = new WebSocket(`${proto}://${location.host}/ws?user_id=${encodeURIComponent(userId)}`)
+    ws = new WebSocket(`${proto}://${location.host}/ws`)
     ws.onopen = () => {
       attempt = 0
       onStatus('open')
@@ -37,9 +38,14 @@ export function connectLive(
         /* ignore malformed frames */
       }
     }
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       onStatus('closed')
       if (stopped) return
+      if (ev.code === 4401) {
+        stopped = true
+        onUnauthorized?.()
+        return
+      }
       timer = setTimeout(open, Math.min(500 * 2 ** attempt++, 8000))
     }
     ws.onerror = () => ws?.close()

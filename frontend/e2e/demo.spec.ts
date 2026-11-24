@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, request, test, type APIRequestContext, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,20 +7,40 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 
 const API = 'http://127.0.0.1:8100'
 const SHOTS = path.resolve(here, '../../docs/screenshots')
+// The people come from `python -m app.cli seed-demo` (see playwright.config.ts). The "Q4 Vendor Consolidation" Meenoe is the
+// seed-demo one: Alice's and Carol's mandates are locked, Bob's is configured but not locked.
+const EMAIL = { alice: 'alice@acme.example', bob: 'bob@acme.example', carol: 'carol@acme.example' }
+type Person = keyof typeof EMAIL
 
-const USERS = [
-  { id: 'alice', name: 'Alice Chen', title: 'VP Operations', roles: [] },
-  { id: 'bob', name: 'Bob Rivera', title: 'Head of Procurement', roles: [] },
-  { id: 'carol', name: 'Carol Okafor', title: 'General Counsel', roles: ['legal'] },
-]
+/** Sign in through the login page's development buttons and come back to `returnTo`. */
+async function signIn(page: Page, who: Person, returnTo = '/') {
+  await page.goto(`/login?return_to=${encodeURIComponent(returnTo)}`)
+  await page.getByTestId(`dev-login-${EMAIL[who]}`).click()
+  await expect(page.getByTestId('current-user')).toBeVisible()
+  await expect(page).toHaveURL((u) => u.pathname + u.search === returnTo)
+}
+async function signOut(page: Page) {
+  await page.getByTestId('user-menu').click()
+  await page.getByTestId('sign-out').click()
+  await expect(page).toHaveURL(/\/login/)
+}
+/** Sign out and sign in as someone else, staying on the same page. */
+async function asUser(page: Page, who: Person) {
+  const u = new URL(page.url())
+  await signOut(page)
+  await signIn(page, who, u.pathname + u.search)
+  await expect(page.getByTestId('current-user')).toHaveText({ alice: 'Alice Chen', bob: 'Bob Rivera', carol: 'Carol Okafor' }[who])
+}
+
+// The same scenario as backend/app/demo_data.py and `python -m app.cli seed-demo`.
 const CONSTRAINTS = [
   { kind: 'approval_above', label: 'No commitment above $50k without Alice', params: { amount: 50000, approver_id: 'alice' } },
   { kind: 'required_signoff', label: 'Contracts need legal sign-off', params: { role: 'legal', applies_to: ['approval'] } },
   { kind: 'max_term_months', label: 'No term longer than 24 months', params: { max: 24 } },
 ]
-const MANDATES: Record<string, object> = {
-  alice: { preferences: { priorities: ['cost', 'speed', 'optionality'], red_lines: [], notes: 'Budget certainty first.' }, rules: ['Escalate anything above $50k to me'], escalation_thresholds: { stakes_above: 50000 } },
-  bob: { preferences: { priorities: ['optionality', 'cost'], red_lines: ['Never approve terms longer than 12 months'], notes: 'We reorganise in Q3.' }, rules: ['never approve >12 month terms'], escalation_thresholds: { stakes_above: 100000 } },
+const MANDATES: Record<Person, object> = {
+  alice: { preferences: { priorities: ['cost', 'speed', 'optionality'], red_lines: [], notes: 'Budget certainty first. Optionality in Q3 matters, but it comes second.' }, rules: ['Escalate anything above $50k to me'], escalation_thresholds: { stakes_above: 50000 } },
+  bob: { preferences: { priorities: ['optionality', 'cost'], red_lines: ['Never approve terms longer than 12 months'], notes: 'I care about optionality: we reorganise in Q3.' }, rules: ['never approve >12 month terms'], escalation_thresholds: { stakes_above: 100000 } },
   carol: { preferences: { priorities: ['contract risk', 'cost'], red_lines: ['No auto-renewal clauses'], notes: 'Anything we sign needs an exit path.' }, rules: ['Legal sign-off required on any contract'], escalation_thresholds: { stakes_above: 250000 } },
 }
 const ACME = {
@@ -29,50 +49,76 @@ const ACME = {
   decision_type: 'approval',
   decider_id: 'alice',
   options: [
-    { id: 'acme-18', label: 'Renew Acme — 18 months @ $240k/yr', amount: 240000, term_months: 18 },
-    { id: 'beta-12', label: 'Switch to Beta Corp — 12 months @ $292.8k/yr', amount: 292800, term_months: 12 },
+    { id: 'acme-18', label: 'Renew Acme — 18 months @ $240k/yr', detail: "Acme's offer: 18-month term, price held at $240k/yr.", amount: 240000, term_months: 18 },
+    { id: 'beta-12', label: 'Switch to Beta Corp — 12 months @ $292.8k/yr', detail: "Beta's only quote: 22% above Acme, 12-month term, migration cost not included.", amount: 292800, term_months: 12 },
+  ],
+}
+const LOGISTICS = {
+  title: 'Logistics consolidation',
+  description: 'Consolidate our three carriers? Pick the arrangement for next year.',
+  decision_type: 'vote',
+  decider_id: 'alice',
+  options: [
+    { id: 'consolidate', label: 'Consolidate to LogiCo — 24 months @ $410k/yr', detail: 'Single carrier, volume discount, 24-month commitment.', amount: 410000, term_months: 24 },
+    { id: 'two-carriers', label: 'Keep two carriers — 12 months @ $455k/yr', detail: 'Drop the weakest carrier, renew the other two for a year.', amount: 455000, term_months: 12 },
+    { id: 'status-quo', label: 'Status quo — three carriers, month-to-month @ $480k/yr', detail: 'No change; no lock-in.', amount: 480000, term_months: 0, reversible: true },
   ],
 }
 
-async function asUser(page: Page, id: string) {
-  await page.getByTestId('user-switcher').selectOption(id)
-  await expect(page.getByTestId('user-switcher')).toHaveValue(id)
+/** Creates the demo Meenoe the way seed-demo does, unless the backend was seeded with it already.
+ * Each person gets an API session of their own: dev sign-in sets the cookie, /api/me hands out the CSRF token. */
+async function ensureDemoMeenoe() {
+  const ctx: Record<Person, APIRequestContext> = {
+    alice: await request.newContext({ baseURL: API }), bob: await request.newContext({ baseURL: API }), carol: await request.newContext({ baseURL: API }),
+  }
+  const csrf: Partial<Record<Person, string>> = {}
+  for (const who of Object.keys(ctx) as Person[]) {
+    expect((await ctx[who].post('/auth/dev-login', { data: { email: EMAIL[who] } })).ok()).toBeTruthy()
+    csrf[who] = (await (await ctx[who].get('/api/me')).json()).csrf_token
+  }
+  const h = (who: Person) => ({ 'X-CSRF-Token': csrf[who]! })
+  const existing = await (await ctx.alice.get('/api/meenoes')).json()
+  if (!existing.some((m: { title: string }) => m.title === 'Q4 Vendor Consolidation')) {
+    const created = await ctx.alice.post('/api/meenoes', {
+      headers: h('alice'),
+      data: {
+        title: 'Q4 Vendor Consolidation', objective: 'Decide which vendors to consolidate', agenda: ['Acme renewal', 'Logistics consolidation'],
+        constraints: CONSTRAINTS, start_time: new Date(Date.now() + 1800_000).toISOString(), duration_minutes: 30,
+        invitees: [{ user_id: 'bob', authority_level: 'consulted' }, { user_id: 'carol', authority_level: 'consulted' }],
+        decisions: [ACME, LOGISTICS],
+      },
+    })
+    expect(created.ok(), await created.text()).toBeTruthy()
+    const { id } = await created.json()
+    for (const who of Object.keys(MANDATES) as Person[]) {
+      expect((await ctx[who].put(`/api/meenoes/${id}/mandates/me`, { headers: h(who), data: MANDATES[who] })).ok()).toBeTruthy()
+    }
+    for (const who of ['alice', 'carol'] as Person[]) {  // Bob locks his own in the demo
+      expect((await ctx[who].post(`/api/meenoes/${id}/mandates/me/lock`, { headers: h(who), data: {} })).ok()).toBeTruthy()
+    }
+  }
+  await Promise.all(Object.values(ctx).map((c) => c.dispose()))
 }
+
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOTS, { recursive: true })
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) })
 }
 
-test('the full loop in one browser session: setup, mandates, deliberation, intervention, card, ledger', async ({ page, request }) => {
-  // --- seed through the public API (the same path scripts/seed_demo.py uses)
-  for (const u of USERS) expect((await request.post(`${API}/api/users`, { data: u })).ok()).toBeTruthy()
-  const h = (id: string) => ({ 'X-User-Id': id })
-  const created = await request.post(`${API}/api/meenoes`, {
-    headers: h('alice'),
-    data: {
-      title: 'Q4 Vendor Consolidation', objective: 'Decide which vendors to consolidate', agenda: ['Acme renewal'],
-      constraints: CONSTRAINTS, start_time: new Date(Date.now() + 3600_000).toISOString(), duration_minutes: 30,
-      invitees: [{ user_id: 'bob', authority_level: 'consulted' }, { user_id: 'carol', authority_level: 'consulted' }],
-      decisions: [ACME],
-    },
-  })
-  expect(created.ok()).toBeTruthy()
-  const meenoe = await created.json()
-  for (const id of Object.keys(MANDATES)) {
-    await request.put(`${API}/api/meenoes/${meenoe.id}/mandates/me`, { headers: h(id), data: MANDATES[id] })
-  }
-  for (const id of ['alice', 'carol']) {
-    await request.post(`${API}/api/meenoes/${meenoe.id}/mandates/me/lock`, { headers: h(id) })
-  }
-
-  // --- 1. Home: the Meenoe is listed
-  await page.addInitScript(() => { if (!localStorage.getItem('meenoe.user')) localStorage.setItem('meenoe.user', 'alice') })
+test('the full loop in one browser session: setup, mandates, deliberation, intervention, card, ledger', async ({ page }) => {
+  await ensureDemoMeenoe()
+  // --- 0. Unauthenticated visitors land on the login page
   await page.goto('/')
+  await expect(page).toHaveURL(/\/login\?return_to=%2F/)
+  // --- 1. Home: Alice signs in; the seeded Meenoe is listed
+  await signIn(page, 'alice')
   await expect(page.getByTestId('meenoe-item').filter({ hasText: 'Q4 Vendor Consolidation' })).toBeVisible()
   await shot(page, '1-home')
 
   // --- 2. Setup view: owner constraints are visible
-  await page.getByTestId('meenoe-item').first().click()
+  await page.getByTestId('meenoe-item').filter({ hasText: 'Q4 Vendor Consolidation' }).click()
+  await expect(page).toHaveURL(/\/meenoes\/[^/]+$/)
+  const meenoe = { id: new URL(page.url()).pathname.split('/').pop()! }
   await expect(page.getByTestId('constraints')).toContainText('No commitment above $50k without Alice')
   await expect(page.getByTestId('constraints')).toContainText('Contracts need legal sign-off')
   await shot(page, '2-meenoe')
@@ -153,4 +199,51 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
   await page.getByTestId('verify').click()
   await expect(page.getByTestId('verify-result')).toContainText('Chain intact')
   await shot(page, '7-ledger')
+})
+
+test('administration: members, SCIM token, settings, audit log; auditors only read', async ({ page }) => {
+  // /admin opens on the Members tab for owners and admins
+  await signIn(page, 'alice')
+  await page.getByTestId('user-menu').click()
+  await page.getByTestId('nav-admin').click()
+  await expect(page).toHaveURL(/\/admin\/members$/)
+  await expect(page.getByTestId('member-carol@acme.example')).toContainText('Carol Okafor')
+  await expect(page.getByTestId('member-dana@acme.example').getByRole('combobox', { name: /Role of/ })).toHaveValue('auditor')
+  // invite someone; they show up as invited
+  await page.getByTestId('invite-email').fill('erin@acme.example')
+  await page.getByTestId('invite-submit').click()
+  await expect(page.getByTestId('member-erin@acme.example')).toContainText('invited')
+  // edit functional roles
+  const erin = page.getByTestId('member-erin@acme.example')
+  await erin.getByRole('textbox', { name: /Functional roles of/ }).fill('finance')
+  await erin.getByRole('button', { name: 'Save' }).click()
+  await expect(erin.getByRole('button', { name: 'Save' })).toBeHidden()
+  // a SCIM token is shown once
+  await page.getByTestId('admin-tab-sso').click()
+  await expect(page.getByTestId('scim-url')).toHaveText('http://localhost:5273/scim/v2')
+  await page.getByLabel('New token name').fill('Okta')
+  await page.getByRole('button', { name: 'Create token' }).click()
+  await expect(page.getByTestId('scim-token-value')).toHaveText(/^mscim_/)
+  // settings round-trip
+  await page.getByTestId('admin-tab-settings').click()
+  await page.getByTestId('llm-budget').fill('5000')
+  await page.getByTestId('save-settings').click()
+  await expect(page.getByText('Saved.')).toBeVisible()
+  await page.getByTestId('admin-tab-usage').click()
+  await expect(page.getByTestId('usage-budget')).toContainText('5,000')
+  // the audit log has all of it, and its chain verifies
+  await page.getByTestId('admin-tab-audit').click()
+  await expect(page.getByTestId('audit-table')).toContainText('scim_token_created')
+  await page.getByTestId('audit-verify').click()
+  await expect(page.getByTestId('audit-verify-result')).toContainText('Chain intact')
+  // Dana, the auditor, sees the audit log only and cannot create Meenoes
+  await signOut(page)
+  await page.goto('/login')
+  await page.getByTestId('dev-login-dana@acme.example').click()
+  await expect(page.getByTestId('current-user')).toHaveText('Dana Ito')
+  await expect(page.getByTestId('new-meenoe')).toHaveCount(0)
+  await page.goto('/admin')
+  await expect(page).toHaveURL(/\/admin\/audit$/)
+  await expect(page.getByTestId('admin-tab-members')).toHaveCount(0)
+  await expect(page.getByTestId('audit-table')).toBeVisible()
 })

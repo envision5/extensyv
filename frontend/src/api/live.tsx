@@ -1,6 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useUserId } from './client'
 import { connectLive, type LiveEvent, type LiveStatus } from './ws'
 
 let status: LiveStatus = 'closed'
@@ -50,19 +49,20 @@ export function keysFor(e: LiveEvent): unknown[][] {
   return keys
 }
 
-/** Mount once, near the root: opens the socket for the current user and invalidates queries on pushes. */
-export function useLiveUpdates() {
-  const userId = useUserId()
+/** Mount once, inside the signed-in layout: opens the socket for the current session (one per user and active
+ * organization) and invalidates queries on pushes. When the server says the session ended, /api/me is
+ * re-checked, which sends the person to the login page. */
+export function useLiveUpdates(sessionKey: string | null) {
   const qc = useQueryClient()
   useEffect(() => {
-    if (!userId) {
+    if (!sessionKey) {
       setStatus('closed')
       return
     }
     return connectLive(
-      userId,
       (e) => keysFor(e).forEach((queryKey) => qc.invalidateQueries({ queryKey })),
       setStatus,
+      () => qc.invalidateQueries({ queryKey: ['me'] }),
     )
-  }, [userId, qc])
+  }, [sessionKey, qc])
 }

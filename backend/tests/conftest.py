@@ -1,40 +1,72 @@
 from __future__ import annotations
 
+import logging
+import os
 import time
 from datetime import datetime, timedelta, timezone
-
-import logging
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import db
 from app.config import Settings
-from app.demo_data import MANDATES, USERS, meenoe_payload
+from app.demo_data import MANDATES, meenoe_payload
+from app.devtools import seed_demo_people, session_headers
 from app.main import app
 from app.runtime import build_runtime, set_runtime
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
+_sessions: dict[str, dict[str, str]] = {}
+
+
+PG_URL = os.environ.get("MEENOE_TEST_DB_URL", "")  # e.g. postgresql://postgres:test@localhost:55432/meenoe
+
+
+def reset_postgres(url: str) -> None:
+    """Fresh schema for each test, created by the real migrations."""
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine(db.normalise_url(url))
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+    engine.dispose()
+    cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))
+    cfg.attributes["db_url"] = url
+    command.upgrade(cfg, "head")
+
 
 @pytest.fixture
 def settings(tmp_path) -> Settings:
-    return Settings(db_url=f"sqlite:///{(tmp_path / 'test.db').as_posix()}", llm_provider="mock", bus="local",
+    url = PG_URL or f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+    if PG_URL:
+        reset_postgres(PG_URL)
+    return Settings(db_url=url, llm_provider="mock", bus="local",
                     step_delay_seconds=0, scheduler_interval_seconds=0.05, _env_file=None)
 
 
 @pytest.fixture
 def client(settings):
+    _sessions.clear()
     db.configure(settings.db_url)
     set_runtime(build_runtime(settings=settings))
     with TestClient(app) as c:
         yield c
     set_runtime(None)
     db.get_engine().dispose()
+    _sessions.clear()
 
 
 def h(user: str) -> dict:
-    return {"X-User-Id": user}
+    """Authenticated headers (session cookie + CSRF token) for `user`, one session per user per test."""
+    key = f"{db.get_engine().url}|{user}"
+    if key not in _sessions:
+        _sessions[key] = session_headers(user)
+    return _sessions[key]
 
 
 def wait_for(fn, timeout: float = 20.0, interval: float = 0.05, what: str = "condition"):
@@ -56,15 +88,15 @@ def wait_card(client: TestClient, user: str, decision_id: str | None = None, cou
     def find():
         cards = [c for c in pending_cards(client, user) if decision_id in (None, c["decision_id"])]
         return cards[0] if len(cards) >= count else None
-
     return wait_for(find, what=f"a pending card for {user}")
 
 
 @pytest.fixture
 def people(client):
-    for u in USERS:
-        assert client.post("/api/users", json=u).status_code == 201
-    return {u["id"]: u for u in USERS}
+    """Acme Corp: Alice (owner), Bob, Carol (legal), Dana (auditor)."""
+    from app.demo_data import USERS
+    org = seed_demo_people()
+    return {"org_id": org.id, **{u["id"]: u for u in USERS}}
 
 
 @pytest.fixture

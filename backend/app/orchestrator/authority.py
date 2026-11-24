@@ -5,7 +5,7 @@ card response (or a direct decision by the decider) closes a decision.
 """
 from __future__ import annotations
 
-from ..models import Decision, Mandate, Meenoe, User
+from ..models import Decision, Mandate, Meenoe
 
 AGENT_RIGHTS: dict[str, set[str]] = {
     "decider": {"propose", "evidence", "object", "revise", "synthesize"},
@@ -77,6 +77,7 @@ def check_takeover(user_id: str, decision: Decision) -> None:
         raise AuthorityError(user_id, "takeover", "only the decider can take over a decision")
 
 
-def check_signoff(user: User, role: str) -> None:
-    if role not in (user.roles or []):
-        raise AuthorityError(user.id, "signoff", f"{user.name} does not hold the {role} role")
+def check_signoff(user_id: str, name: str, roles: list[str], role: str) -> None:
+    """Functional roles come from the person's membership in the Meenoe's organization (admin- or SCIM-managed)."""
+    if role not in (roles or []):
+        raise AuthorityError(user_id, "signoff", f"{name} does not hold the {role} role")

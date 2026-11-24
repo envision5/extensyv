@@ -249,7 +249,9 @@ async def signoff(rt: "Runtime", decision_id: str, user_id: str, role: str, note
             raise NotFound("User not found")
         if user_id not in participants(s, d.meenoe_id):
             raise AuthorityError(user_id, "signoff", "only participants can sign off")
-        authority.check_signoff(user, role)
+        from .orgs import functional_roles
+        meenoe = s.get(Meenoe, d.meenoe_id)
+        authority.check_signoff(user.id, user.name, functional_roles(s, meenoe.org_id, user.id), role)
         if d.status in FINAL:
             raise Conflict(f"Decision already {d.status}")
         row = Signoff(meenoe_id=d.meenoe_id, decision_id=d.id, role=role, user_id=user_id, note=note)

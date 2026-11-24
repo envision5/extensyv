@@ -102,8 +102,8 @@ def test_deliberation_is_mirrored_into_swarmchat(swarmchat, tmp_path):
     set_runtime(rt)
     try:
         with TestClient(app) as c:
-            for u in USERS:
-                c.post("/api/users", json=u)
+            from app.devtools import seed_demo_people
+            seed_demo_people()
             m = c.post("/api/meenoes", json=meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=1)),
                        headers=h("alice")).json()
             for uid, mandate in MANDATES.items():
@@ -158,8 +158,8 @@ def test_a_dead_swarmchat_never_blocks_deliberation(tmp_path):
     set_runtime(build_runtime(settings=s))
     try:
         with TestClient(app) as c:
-            for u in USERS:
-                c.post("/api/users", json=u)
+            from app.devtools import seed_demo_people
+            seed_demo_people()
             m = c.post("/api/meenoes", json=meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=1)),
                        headers=h("alice")).json()
             for uid, mandate in MANDATES.items():

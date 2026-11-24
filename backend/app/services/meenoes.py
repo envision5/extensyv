@@ -12,7 +12,7 @@ from ..models import Decision, Mandate, Meenoe, User
 from ..orchestrator import constraints
 from ..orchestrator.authority import AuthorityError
 from ..util import iso, to_utc, utcnow
-from . import decisions, ledger
+from . import decisions, ledger, notify
 from .errors import Conflict, Invalid, NotFound
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -32,23 +32,26 @@ def get_mandate_or_none(s: Session, meenoe_id: str, user_id: str) -> Mandate | N
     return s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id, Mandate.user_id == user_id)).first()
 
 
-def _require_user(s: Session, user_id: str) -> User:
+def _require_user(s: Session, user_id: str, org_id: str) -> User:
+    """Participants must be active members of the Meenoe's organization (tenant boundary)."""
+    from .orgs import get_membership
     u = s.get(User, user_id)
-    if not u:
+    m = get_membership(s, org_id, user_id) if u else None
+    if not u or u.status != "active" or not m or m.status != "active":
         raise Invalid(f"Unknown user {user_id}")
     return u
 
 
-def create_meenoe(s: Session, owner_id: str, *, title: str, objective: str = "", agenda: list[str] | None = None,
+def create_meenoe(s: Session, org_id: str, owner_id: str, *, title: str, objective: str = "", agenda: list[str] | None = None,
                   constraint_list: list[dict] | None = None, start_time: datetime, duration_minutes: int = 30,
                   invitees: list[dict] | None = None, decision_specs: list[dict] | None = None) -> Meenoe:
-    _require_user(s, owner_id)
+    owner = _require_user(s, owner_id, org_id)
     try:
         cons = [c.model_dump() for c in constraints.parse(constraint_list or [])]
     except ValueError as e:
         raise Invalid(f"Invalid constraint: {e}") from e
     meenoe = Meenoe(title=title.strip(), objective=objective.strip(), agenda=[a for a in (agenda or []) if a.strip()],
-                    constraints=cons, owner_id=owner_id, start_time=to_utc(start_time),
+                    constraints=cons, org_id=org_id, owner_id=owner_id, start_time=to_utc(start_time),
                     duration_minutes=duration_minutes)
     s.add(meenoe)
     s.add(Mandate(meenoe_id=meenoe.id, user_id=owner_id, authority_level="decider"))
@@ -57,7 +60,7 @@ def create_meenoe(s: Session, owner_id: str, *, title: str, objective: str = "",
         uid, level = inv["user_id"], inv.get("authority_level", "consulted")
         if uid in seen:
             continue
-        _require_user(s, uid)
+        _require_user(s, uid, org_id)
         if level not in AUTHORITY_LEVELS:
             raise Invalid(f"authority_level must be one of {sorted(AUTHORITY_LEVELS)}")
         s.add(Mandate(meenoe_id=meenoe.id, user_id=uid, authority_level=level))
@@ -68,6 +71,8 @@ def create_meenoe(s: Session, owner_id: str, *, title: str, objective: str = "",
                    "start_time": iso(meenoe.start_time), "participants": sorted(seen)})
     for spec in decision_specs or []:
         decisions.create_decision(s, meenoe, owner_id, **spec)
+    for uid in seen - {owner_id}:
+        notify.meenoe_invitation(org_id, uid, meenoe.title, meenoe.id, owner.name)
     return meenoe
 
 
@@ -78,7 +83,7 @@ def invite(s: Session, meenoe: Meenoe, actor_id: str, user_id: str, level: str =
         raise Conflict("Invitations are closed once mandates are locked")
     if level not in AUTHORITY_LEVELS:
         raise Invalid(f"authority_level must be one of {sorted(AUTHORITY_LEVELS)}")
-    _require_user(s, user_id)
+    _require_user(s, user_id, meenoe.org_id)
     existing = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe.id, Mandate.user_id == user_id)).first()
     if existing:
         existing.authority_level = level
@@ -89,6 +94,8 @@ def invite(s: Session, meenoe: Meenoe, actor_id: str, user_id: str, level: str =
     s.add(m)
     s.commit()
     ledger.record(meenoe.id, "participant_invited", actor_id, {"user_id": user_id, "authority_level": level})
+    inviter = s.get(User, actor_id)
+    notify.meenoe_invitation(meenoe.org_id, user_id, meenoe.title, meenoe.id, inviter.name if inviter else "The owner")
     hub.publish({"type": "meenoe_updated"}, meenoe.id)
     return m
 
@@ -199,6 +206,9 @@ def mandate_out(m: Mandate, full: bool) -> dict[str, Any]:
 def meenoe_out(s: Session, meenoe: Meenoe, viewer_id: str) -> dict[str, Any]:
     mandates = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe.id).order_by(Mandate.created_at)).all()
     users = {u.id: u for u in s.exec(select(User).where(User.id.in_([m.user_id for m in mandates]))).all()}
+    from ..models import Membership
+    roles = {ms.user_id: ms.functional_roles for ms in s.exec(select(Membership).where(
+        Membership.org_id == meenoe.org_id, Membership.user_id.in_([m.user_id for m in mandates]))).all()}
     decs = s.exec(select(Decision).where(Decision.meenoe_id == meenoe.id).order_by(Decision.created_at)).all()
     return {
         "id": meenoe.id, "title": meenoe.title, "objective": meenoe.objective, "agenda": meenoe.agenda,
@@ -208,7 +218,7 @@ def meenoe_out(s: Session, meenoe: Meenoe, viewer_id: str) -> dict[str, Any]:
         "participants": [{**mandate_out(m, full=(m.user_id == viewer_id)),
                           "name": users[m.user_id].name if m.user_id in users else m.user_id,
                           "title": users[m.user_id].title if m.user_id in users else "",
-                          "roles": users[m.user_id].roles if m.user_id in users else []} for m in mandates],
+                          "roles": roles.get(m.user_id, [])} for m in mandates],
         "decision_summaries": [{"id": d.id, "title": d.title, "status": d.status, "phase": d.phase,
                                 "decider_id": d.decider_id} for d in decs],
     }

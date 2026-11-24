@@ -16,6 +16,7 @@ from ..orchestrator.context import load_context
 from ..orchestrator.deadlock import card_kind
 from ..orchestrator.protocol import Halted
 from ..util import iso, utcnow
+from . import notify
 from . import decisions, ledger, messages
 from .errors import Blocked, Conflict, Invalid, NotFound
 
@@ -100,7 +101,8 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
         d.status = "converging" if kind == "recommendation" else "escalated"
         s.add(d)
         s.commit()
-        meenoe_id, decider = d.meenoe_id, d.decider_id
+        meenoe_id, decider, title = d.meenoe_id, d.decider_id, d.title
+        org_id = s.get(Meenoe, meenoe_id).org_id
     ledger.record(meenoe_id, "card_shown", decider, {"card_id": card.id, "card": payload}, decision_id)
     await messages.post_system(
         rt, decision_id,
@@ -109,6 +111,7 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
         {"card_id": card.id, "card_type": kind})
     hub.publish({"type": "card_created", "card_id": card.id, "decision_id": decision_id}, meenoe_id, {decider})
     hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+    notify.card_waiting(org_id, decider, title)
     return card
 
 
@@ -131,6 +134,7 @@ def view(s: Session, card: Card) -> dict[str, Any]:
                 blockers[o["id"]] = [v.reason for v in decisions.commit_blockers(s, d, o, card.user_id)]
     return {
         "id": card.id, "decision_id": card.decision_id, "meenoe_id": card.meenoe_id, "meenoe_title": m.title,
+        "org_id": m.org_id,
         "decision_title": d.title, "user_id": card.user_id, "card_type": card.card_type, "status": card.status,
         "iteration": card.iteration, "shown_at": iso(card.shown_at), "viewed_at": iso(card.viewed_at),
         "response": card.response, "response_option_id": card.response_option_id,

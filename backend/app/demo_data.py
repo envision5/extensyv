@@ -3,10 +3,17 @@ from __future__ import annotations
 
 from datetime import datetime
 
+DEMO_ORG = {"id": "acme-org", "name": "Acme Corp", "slug": "acme", "external_id": "acme"}
+# "roles" are functional roles on the Acme membership; "org_role" is the organization role.
 USERS = [
-    {"id": "alice", "name": "Alice Chen", "title": "VP Operations", "roles": []},
-    {"id": "bob", "name": "Bob Rivera", "title": "Head of Procurement", "roles": []},
-    {"id": "carol", "name": "Carol Okafor", "title": "General Counsel", "roles": ["legal"]},
+    {"id": "alice", "email": "alice@acme.example", "name": "Alice Chen", "title": "VP Operations", "roles": [],
+     "org_role": "owner"},
+    {"id": "bob", "email": "bob@acme.example", "name": "Bob Rivera", "title": "Head of Procurement", "roles": [],
+     "org_role": "member"},
+    {"id": "carol", "email": "carol@acme.example", "name": "Carol Okafor", "title": "General Counsel",
+     "roles": ["legal"], "org_role": "member"},
+    {"id": "dana", "email": "dana@acme.example", "name": "Dana Ito", "title": "Internal Audit", "roles": [],
+     "org_role": "auditor"},
 ]
 
 CONSTRAINTS = [

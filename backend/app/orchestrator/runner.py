@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -25,10 +26,12 @@ from ..agents.schemas import (
 from ..db import session_scope
 from ..events import hub
 from ..models import Decision, Mandate, Meenoe, User
-from ..services import cards, decisions, ledger, messages, meenoes
+from .. import metrics
+from ..services import cards, decisions, ledger, messages, meenoes, notify
 from ..services.errors import Conflict
 from ..util import to_utc, utcnow
 from .context import advocates, load_context
+from . import jobs
 from .protocol import Halted, Round, next_round
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -38,34 +41,131 @@ log = logging.getLogger("meenoe.orchestrator")
 
 
 class Orchestrator:
+    """Runs deliberation. Web processes only enqueue jobs; worker processes (RUN_WORKER=true) execute them.
+
+    In development one process does both, which behaves like the original in-process design.
+    """
+
     def __init__(self, rt: "Runtime"):
         self.rt = rt
+        self.worker_id = jobs.worker_id()
         self.tasks: dict[str, asyncio.Task] = {}
-        self._scheduler: asyncio.Task | None = None
+        self._job_of: dict[str, str] = {}  # decision id -> job id, for jobs this process runs
+        self._background: list[asyncio.Task] = []
+        self._wake = asyncio.Event()
+        self._last_hourly = 0.0
+        self.max_concurrent = 50
 
     # ------------------------------------------------------------------------------------ lifecycle
     def start(self) -> None:
         hub.bind(asyncio.get_running_loop())
-        self._scheduler = asyncio.get_running_loop().create_task(self._loop(), name="meenoe-scheduler")
+        if not self.rt.settings.run_worker:
+            return
+        loop = asyncio.get_running_loop()
+        self._wake = asyncio.Event()
+        self._background = [loop.create_task(self._loop(), name="meenoe-scheduler"),
+                            loop.create_task(self._worker_loop(), name="meenoe-worker"),
+                            loop.create_task(self._heartbeat(), name="meenoe-heartbeat")]
 
     async def stop(self) -> None:
-        for t in [self._scheduler, *self.tasks.values()]:
-            if t and not t.done():
-                t.cancel()
-        for t in [self._scheduler, *self.tasks.values()]:
-            if t:
-                with contextlib.suppress(asyncio.CancelledError, Exception):
-                    await t
+        running = [t for t in self.tasks.values() if not t.done()]
+        for t in [*self._background, *running]:
+            t.cancel()
+        for t in [*self._background, *running]:
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await t
+        if self.rt.settings.run_worker:
+            jobs.release_lease("scheduler", self.worker_id)
+            for did in jobs.release_owned(self.worker_id):
+                await self._orphaned(did, "The server restarted during deliberation.")
 
     async def _loop(self) -> None:
+        """Singleton duties, on whichever process holds the scheduler lease."""
         while True:
             try:
-                await self.tick()
+                if jobs.acquire_lease("scheduler", self.worker_id, self.rt.settings.scheduler_lease_seconds):
+                    await self.tick()
+                    await self._reap()
+                    await notify.deliver_pending()
+                    await self._hourly()
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - the scheduler must outlive any single failure
                 log.exception("scheduler tick failed")
             await asyncio.sleep(self.rt.settings.scheduler_interval_seconds)
+
+    async def _hourly(self) -> None:
+        if time.monotonic() - self._last_hourly < 3600 and self._last_hourly:
+            return
+        self._last_hourly = time.monotonic()
+        from ..services import privacy
+        from ..services import sessions as session_svc
+        await asyncio.to_thread(privacy.run_retention)
+        with session_scope() as s:
+            session_svc.purge_expired(s)
+        jobs.purge_finished()
+
+    async def _worker_loop(self) -> None:
+        settings = self.rt.settings
+        while True:
+            try:
+                free = self.max_concurrent - sum(1 for t in self.tasks.values() if not t.done())
+                if free > 0:
+                    for job in jobs.claim(self.worker_id, settings.job_lease_seconds, limit=min(free, 10)):
+                        self._start_job(job.id, job.decision_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001
+                log.exception("worker poll failed")
+            self._wake.clear()
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(self._wake.wait(), timeout=settings.worker_poll_seconds)
+
+    async def _heartbeat(self) -> None:
+        while True:
+            await asyncio.sleep(max(1.0, self.rt.settings.job_lease_seconds / 3))
+            try:
+                live = [j for d, j in self._job_of.items() if d in self.tasks and not self.tasks[d].done()]
+                jobs.renew(self.worker_id, live, self.rt.settings.job_lease_seconds)
+                metrics.jobs_running.set(len(live))
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001
+                log.exception("lease renewal failed")
+
+    def _start_job(self, job_id: str, decision_id: str) -> None:
+        self._job_of[decision_id] = job_id
+
+        async def run() -> None:
+            ok, err = True, None
+            try:
+                await self._guard(decision_id)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001 - _guard already handles iteration errors
+                ok, err = False, str(e)[:500]
+            jobs.finish(job_id, ok, err)
+            metrics.jobs_total.labels("iteration", "ok" if ok else "error").inc()
+            self._job_of.pop(decision_id, None)
+
+        self.tasks[decision_id] = asyncio.get_running_loop().create_task(run(), name=f"decision-{decision_id[:8]}")
+
+    async def _reap(self) -> None:
+        for did in jobs.reap_expired():
+            await self._orphaned(did, "The worker running this deliberation stopped.")
+
+    async def _orphaned(self, decision_id: str, why: str) -> None:
+        with session_scope() as s:
+            d = s.get(Decision, decision_id)
+            if not d or d.phase != "running":
+                return
+            d.phase, d.status = "idle", "open"
+            s.add(d)
+            s.commit()
+            meenoe_id = d.meenoe_id
+        await messages.post_system(self.rt, decision_id, f"{why} The decider or owner can resume it.",
+                                   {"recovered": True})
+        hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
 
     async def tick(self, now: datetime | None = None) -> None:
         """Lock mandates and start Meenoes whose start time has arrived; expire overdue decisions."""
@@ -84,17 +184,18 @@ class Orchestrator:
         await decisions.expire_overdue(self.rt, now)
 
     async def recover(self) -> None:
-        """After a restart, no iteration is really running: make that visible and resumable."""
+        """At startup: decisions marked running without a live job were interrupted. On SQLite (one process by
+        design) every running job is dead after a restart; on PostgreSQL other workers may still own theirs."""
+        if not self.rt.settings.run_worker:
+            return
+        single_process = not self.rt.settings.is_postgres
+        for did in jobs.reap_expired(all_running=single_process):
+            await self._orphaned(did, "The server restarted during deliberation.")
         with session_scope() as s:
-            stuck = [(d.id, d.meenoe_id) for d in s.exec(select(Decision).where(Decision.phase == "running")).all()]
-            for did, _ in stuck:
-                d = s.get(Decision, did)
-                d.phase, d.status = "idle", "open"
-                s.add(d)
-            s.commit()
-        for did, mid in stuck:
-            await messages.post_system(self.rt, did, "The server restarted during deliberation. "
-                                                     "The decider or owner can resume it.", {"recovered": True})
+            stuck = [d.id for d in s.exec(select(Decision).where(Decision.phase == "running")).all()]
+        for did in stuck:
+            if not jobs.has_active_job(did):
+                await self._orphaned(did, "The server restarted during deliberation.")
 
     # ------------------------------------------------------------------------------------ start
     async def start_meenoe(self, meenoe_id: str, actor_id: str = "system") -> None:
@@ -140,14 +241,19 @@ class Orchestrator:
         self.spawn(decision_id)
 
     def spawn(self, decision_id: str) -> None:
-        existing = self.tasks.get(decision_id)
-        if existing and not existing.done():
+        """Queue an iteration. Any worker (this process, if RUN_WORKER) picks it up."""
+        if decision_id in self.tasks and not self.tasks[decision_id].done():
             return
-        self.tasks[decision_id] = asyncio.get_running_loop().create_task(self._guard(decision_id),
-                                                                         name=f"decision-{decision_id[:8]}")
+        jobs.enqueue_iteration(decision_id)
+        self._wake.set()
 
     # ------------------------------------------------------------------------------------ one iteration
     async def _guard(self, decision_id: str) -> None:
+        from ..llm.metering import current_org
+        with session_scope() as s:
+            d = s.get(Decision, decision_id)
+            m = s.get(Meenoe, d.meenoe_id) if d else None
+        current_org.set(m.org_id if m else None)  # LLM calls in this task count against this organization
         try:
             await self.run_iteration(decision_id)
         except Halted:

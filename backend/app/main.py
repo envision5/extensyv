@@ -1,28 +1,31 @@
 """Meenoe API. Run with: uvicorn app.main:app --reload --port 8000"""
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from .api import cards, decisions, ledger, mandates, meenoes, system, users, ws
+from . import metrics
+from .api import admin, auth, cards, decisions, ledger, mandates, meenoes, scim, system, users, ws
 from .config import get_settings
 from .db import init_db
 from .events import hub
 from .orchestrator.authority import AuthorityError
 from .runtime import build_runtime, get_runtime, set_runtime
+from .security import RateLimiter, SecurityMiddleware, configure_logging
 from .services.errors import Blocked, ServiceError
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("meenoe")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    import asyncio
-
+    settings = get_settings()
     init_db()
     try:
         get_runtime()
@@ -32,21 +35,34 @@ async def lifespan(app: FastAPI):
         owns_runtime = True
     rt = get_runtime()
     hub.bind(asyncio.get_running_loop())
+    await hub.start(settings.redis_url)
     await rt.orchestrator.recover()
     rt.orchestrator.start()
+    log.info("meenoe started env=%s worker=%s sso=%s", settings.env, settings.run_worker, rt.oidc.enabled)
     try:
         yield
     finally:
         await rt.orchestrator.stop()
+        await hub.stop()
+        await app.state.limiter.close()
         if owns_runtime:
             set_runtime(None)
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="Meenoe", version="0.1.0", lifespan=lifespan)
-    app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=True,
-                       allow_methods=["*"], allow_headers=["*"])
+    configure_logging(json_logs=settings.env == "production")
+    docs = settings.show_docs
+    app = FastAPI(title="Meenoe", version=settings.version, lifespan=lifespan,
+                  docs_url="/docs" if docs else None, redoc_url=None, openapi_url="/openapi.json" if docs else None)
+    app.state.limiter = RateLimiter(settings.redis_url)
+    if settings.cors_list:  # only for a SPA on another origin; the default deployment is same-origin
+        app.add_middleware(CORSMiddleware, allow_origins=settings.cors_list, allow_credentials=True,
+                           allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+                           allow_headers=["Content-Type", "X-CSRF-Token", "X-Request-ID"])
+    app.add_middleware(SecurityMiddleware, max_body=settings.max_body_bytes, hsts=settings.secure_cookies,
+                       limiter=app.state.limiter, api_limit=settings.rate_limit_api_per_minute,
+                       metrics=metrics.http_metrics)
 
     @app.exception_handler(ServiceError)
     async def _service_error(_: Request, e: ServiceError):
@@ -59,8 +75,23 @@ def create_app() -> FastAPI:
     async def _authority_error(_: Request, e: AuthorityError):
         return JSONResponse({"detail": e.reason, "action": e.action}, status_code=403)
 
-    for r in (system.router, users.router, meenoes.router, mandates.router, decisions.router, cards.router,
-              ledger.router, ws.router):
+    @app.exception_handler(scim.ScimError)
+    async def _scim_error(_: Request, e: scim.ScimError):
+        return scim.scim_error_response(e)
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(request: Request, e: RequestValidationError):
+        if request.url.path.startswith("/scim"):
+            return scim.scim_error_response(scim.ScimError(400, "Invalid request", "invalidSyntax"))
+        return JSONResponse({"detail": e.errors()}, status_code=422)
+
+    @app.exception_handler(Exception)
+    async def _unexpected(_: Request, e: Exception):  # never leak stack traces to clients
+        log.exception("unhandled error")
+        return JSONResponse({"detail": "Internal server error"}, status_code=500)
+
+    for r in (system.router, auth.router, users.router, admin.router, scim.router, meenoes.router, mandates.router,
+              decisions.router, cards.router, ledger.router, ws.router):
         app.include_router(r)
     return app
 

@@ -9,31 +9,31 @@ from ..orchestrator.authority import AuthorityError
 from ..schemas.api import InviteIn, MeenoeCreate
 from ..services import decisions as decisions_svc
 from ..services import ledger, meenoes as svc
-from ..services.errors import NotFound
 from ..runtime import Runtime
-from .deps import current_user, runtime
+from .deps import Auth, auth_context, require_participant, runtime
 
 router = APIRouter(prefix="/api/meenoes", tags=["meenoes"])
 
 
-def _visible(s: Session, meenoe_id: str, user: User) -> Meenoe:
-    m = s.get(Meenoe, meenoe_id)
-    if not m or svc.get_mandate_or_none(s, meenoe_id, user.id) is None:
-        raise NotFound("Meenoe not found")
-    return m
+def _visible(s: Session, meenoe_id: str, auth: Auth) -> Meenoe:
+    return require_participant(s, meenoe_id, auth)[0]
 
 
 @router.get("")
-def list_meenoes(user: User = Depends(current_user), s: Session = Depends(get_session)):
-    ids = s.exec(select(Mandate.meenoe_id).where(Mandate.user_id == user.id)).all()
-    rows = s.exec(select(Meenoe).where(Meenoe.id.in_(ids)).order_by(Meenoe.created_at.desc())).all() if ids else []
-    return [svc.meenoe_out(s, m, user.id) for m in rows]
+def list_meenoes(auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    ids = s.exec(select(Mandate.meenoe_id).where(Mandate.user_id == auth.user.id)).all()
+    rows = s.exec(select(Meenoe).where(Meenoe.id.in_(ids), Meenoe.org_id == auth.org.id)
+                  .order_by(Meenoe.created_at.desc())).all() if ids else []
+    return [svc.meenoe_out(s, m, auth.user.id) for m in rows]
 
 
 @router.post("", status_code=201)
-def create(body: MeenoeCreate, user: User = Depends(current_user), s: Session = Depends(get_session)):
+def create(body: MeenoeCreate, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    user = auth.user
+    if auth.role == "auditor":
+        raise AuthorityError(user.id, "create", "auditors have read-only access")
     m = svc.create_meenoe(
-        s, user.id, title=body.title, objective=body.objective, agenda=body.agenda,
+        s, auth.org.id, user.id, title=body.title, objective=body.objective, agenda=body.agenda,
         constraint_list=body.constraints, start_time=body.start_time, duration_minutes=body.duration_minutes,
         invitees=[i.model_dump() for i in body.invitees],
         decision_specs=[d.model_dump() for d in body.decisions])
@@ -41,53 +41,54 @@ def create(body: MeenoeCreate, user: User = Depends(current_user), s: Session = 
 
 
 @router.get("/{meenoe_id}")
-def get(meenoe_id: str, user: User = Depends(current_user), s: Session = Depends(get_session)):
-    return svc.meenoe_out(s, _visible(s, meenoe_id, user), user.id)
+def get(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    return svc.meenoe_out(s, _visible(s, meenoe_id, auth), auth.user.id)
 
 
 @router.post("/{meenoe_id}/invite")
-def invite(meenoe_id: str, body: InviteIn, user: User = Depends(current_user), s: Session = Depends(get_session)):
-    m = _visible(s, meenoe_id, user)
-    svc.invite(s, m, user.id, body.user_id, body.authority_level)
-    return svc.meenoe_out(s, m, user.id)
+def invite(meenoe_id: str, body: InviteIn, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    m = _visible(s, meenoe_id, auth)
+    svc.invite(s, m, auth.user.id, body.user_id, body.authority_level)
+    return svc.meenoe_out(s, m, auth.user.id)
 
 
 @router.post("/{meenoe_id}/lock")
-async def lock_all(meenoe_id: str, user: User = Depends(current_user), rt: Runtime = Depends(runtime),
+async def lock_all(meenoe_id: str, auth: Auth = Depends(auth_context), rt: Runtime = Depends(runtime),
                    s: Session = Depends(get_session)):
-    _visible(s, meenoe_id, user)
-    await svc.lock_all(rt, meenoe_id, user.id)
+    _visible(s, meenoe_id, auth)
+    await svc.lock_all(rt, meenoe_id, auth.user.id)
     s.expire_all()
-    return svc.meenoe_out(s, s.get(Meenoe, meenoe_id), user.id)
+    return svc.meenoe_out(s, s.get(Meenoe, meenoe_id), auth.user.id)
 
 
 @router.post("/{meenoe_id}/start")
-async def start(meenoe_id: str, user: User = Depends(current_user), rt: Runtime = Depends(runtime),
+async def start(meenoe_id: str, auth: Auth = Depends(auth_context), rt: Runtime = Depends(runtime),
                 s: Session = Depends(get_session)):
-    _visible(s, meenoe_id, user)
-    await svc.start(rt, meenoe_id, user.id)
+    _visible(s, meenoe_id, auth)
+    await svc.start(rt, meenoe_id, auth.user.id)
     s.expire_all()
-    return svc.meenoe_out(s, s.get(Meenoe, meenoe_id), user.id)
+    return svc.meenoe_out(s, s.get(Meenoe, meenoe_id), auth.user.id)
 
 
 @router.post("/{meenoe_id}/agents/{target_id}/freeze")
-async def freeze(meenoe_id: str, target_id: str, user: User = Depends(current_user),
+async def freeze(meenoe_id: str, target_id: str, auth: Auth = Depends(auth_context),
                  rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
-    return await _set_agent_state(rt, s, meenoe_id, target_id, user, "frozen")
+    return await _set_agent_state(rt, s, meenoe_id, target_id, auth, "frozen")
 
 
 @router.post("/{meenoe_id}/agents/{target_id}/unfreeze")
-async def unfreeze(meenoe_id: str, target_id: str, user: User = Depends(current_user),
+async def unfreeze(meenoe_id: str, target_id: str, auth: Auth = Depends(auth_context),
                    rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
-    return await _set_agent_state(rt, s, meenoe_id, target_id, user, "active")
+    return await _set_agent_state(rt, s, meenoe_id, target_id, auth, "active")
 
 
-async def _set_agent_state(rt: Runtime, s: Session, meenoe_id: str, target_id: str, user: User, state: str):
+async def _set_agent_state(rt: Runtime, s: Session, meenoe_id: str, target_id: str, auth: Auth, state: str):
+    user = auth.user
     from ..events import hub
     from ..orchestrator import authority
     from ..services import messages
 
-    m = _visible(s, meenoe_id, user)
+    m = _visible(s, meenoe_id, auth)
     try:
         authority.check_freeze(user.id, m, target_id)
     except AuthorityError as e:

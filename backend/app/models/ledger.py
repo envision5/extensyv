@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import event
 from sqlmodel import Field, SQLModel
 
-from ..util import new_id, next_seq
+from ..util import new_id
 from .base import created_field, json_field
 
 
@@ -13,7 +13,8 @@ class LedgerEvent(SQLModel, table=True):
     """Append-only. Each row hashes its predecessor, so edits and deletions are detectable."""
 
     id: str = Field(default_factory=new_id, primary_key=True)
-    seq: int = Field(default_factory=next_seq, index=True)
+    seq: int | None = Field(default=None, index=True)  # allocated from the database sequence (db.allocate_seq)
+    org_id: str = Field(index=True)
     meenoe_id: str = Field(index=True)
     decision_id: str | None = Field(default=None, index=True)
     event_type: str = Field(index=True)

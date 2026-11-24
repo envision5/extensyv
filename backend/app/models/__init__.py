@@ -2,11 +2,26 @@ from .bus import BusIdentity
 from .card import Card
 from .commitment import Commitment, Signoff
 from .decision import Decision
+from .identity import (
+    ADMIN_ROLES,
+    ORG_ROLES,
+    AuditEvent,
+    AuthSession,
+    Identity,
+    LoginState,
+    Membership,
+    Organization,
+    ScimGroup,
+    ScimToken,
+)
 from .ledger import LedgerEvent
 from .mandate import Mandate
 from .meenoe import Meenoe
 from .message import DeliberationMessage
+from .ops import Counter, EmailOutbox, Job, Lease, LlmUsage
 from .user import User
 
-__all__ = ["BusIdentity", "Card", "Commitment", "Decision", "DeliberationMessage", "LedgerEvent", "Mandate",
-           "Meenoe", "Signoff", "User"]
+__all__ = ["ADMIN_ROLES", "ORG_ROLES", "AuditEvent", "AuthSession", "BusIdentity", "Card", "Commitment", "Counter",
+           "Decision", "DeliberationMessage", "EmailOutbox", "Identity", "Job", "Lease", "LedgerEvent", "LlmUsage",
+           "LoginState", "Mandate", "Meenoe", "Membership", "Organization", "ScimGroup", "ScimToken", "Signoff",
+           "User"]

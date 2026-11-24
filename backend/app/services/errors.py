@@ -12,6 +12,18 @@ class ServiceError(Exception):
         self.message = message
 
 
+class Unauthorized(ServiceError):
+    status = 401
+
+
+class Forbidden(ServiceError):
+    status = 403
+
+
+class TooMany(ServiceError):
+    status = 429
+
+
 class NotFound(ServiceError):
     status = 404
 

@@ -63,6 +63,15 @@ def extract_json(text: str) -> dict:
     raise ValueError("no JSON object found in model reply")
 
 
+def _add_usage(usage: dict, prompt_key: str, completion_key: str) -> None:
+    """Report token counts to the metering wrapper (llm/metering.py), when one is active."""
+    from .metering import usage_acc
+    acc = usage_acc.get()
+    if acc is not None:
+        acc["prompt_tokens"] += int(usage.get(prompt_key) or 0)
+        acc["completion_tokens"] += int(usage.get(completion_key) or 0)
+
+
 class LLMClient(ABC):
     provider: str = "unknown"
 
@@ -167,7 +176,9 @@ class OpenAICompatClient(_ChatClient):
             r.raise_for_status()
         if r.status_code >= 400:
             raise LLMError(f"LLM endpoint returned {r.status_code}: {r.text[:300]}")
-        return r.json()["choices"][0]["message"]["content"] or ""
+        data = r.json()
+        _add_usage(data.get("usage") or {}, "prompt_tokens", "completion_tokens")
+        return data["choices"][0]["message"]["content"] or ""
 
 
 class OllamaClient(_ChatClient):
@@ -184,7 +195,9 @@ class OllamaClient(_ChatClient):
         )
         if r.status_code >= 400:
             raise LLMError(f"Ollama returned {r.status_code}: {r.text[:300]}")
-        return r.json()["message"]["content"]
+        data = r.json()
+        _add_usage(data, "prompt_eval_count", "eval_count")
+        return data["message"]["content"]
 
 
 def build_client(settings: Settings | None = None, http: httpx.AsyncClient | None = None) -> LLMClient:

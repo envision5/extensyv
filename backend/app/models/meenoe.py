@@ -14,7 +14,8 @@ class Meenoe(SQLModel, table=True):
     objective: str = ""
     agenda: list[str] = json_field(list)
     constraints: list[dict] = json_field(list)  # owner-set, machine-checkable (see orchestrator/constraints.py)
-    owner_id: str = Field(index=True)
+    org_id: str = Field(foreign_key="organizations.id", index=True)
+    owner_id: str = Field(foreign_key="users.id", index=True)
     start_time: datetime = required_dt()
     duration_minutes: int = 30
     status: str = "setup"  # setup | locked | running | closed

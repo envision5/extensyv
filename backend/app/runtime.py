@@ -1,9 +1,12 @@
-"""The wiring: one Runtime holds the LLM client, bus, stations and orchestrator."""
+"""The wiring: one Runtime holds the LLM client, bus, identity provider, stations and orchestrator."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+import httpx
+
 from .agents import Stations, default_stations
+from .auth.oidc import OIDCProvider
 from .bus.swarmchat_adapter import Bus, build_bus
 from .config import Settings, get_settings
 from .llm.client import LLMClient, build_client
@@ -15,6 +18,7 @@ class Runtime:
     llm: LLMClient
     bus: Bus
     stations: Stations
+    oidc: OIDCProvider
     orchestrator: "object"  # orchestrator.runner.Orchestrator (set after construction)
 
 
@@ -22,12 +26,15 @@ _rt: Runtime | None = None
 
 
 def build_runtime(settings: Settings | None = None, llm: LLMClient | None = None, bus: Bus | None = None,
-                  stations: Stations | None = None) -> Runtime:
+                  stations: Stations | None = None, oidc_http: httpx.AsyncClient | None = None) -> Runtime:
+    from .llm.metering import MeteredClient
     from .orchestrator.runner import Orchestrator
 
     settings = settings or get_settings()
-    rt = Runtime(settings=settings, llm=llm or build_client(settings), bus=bus or build_bus(settings),
-                 stations=stations or default_stations(), orchestrator=None)
+    inner = llm or build_client(settings)
+    metered = inner if isinstance(inner, MeteredClient) else MeteredClient(inner)
+    rt = Runtime(settings=settings, llm=metered, bus=bus or build_bus(settings),
+                 stations=stations or default_stations(), oidc=OIDCProvider(settings, oidc_http), orchestrator=None)
     rt.orchestrator = Orchestrator(rt)
     return rt
 

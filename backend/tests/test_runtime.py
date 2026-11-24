@@ -227,8 +227,16 @@ def test_cards_are_private_to_their_decider_and_viewing_is_audited(client, demo)
     assert event_types(client, mid).count("card_viewed") == 1
 
 
+def people_org(client) -> str:
+    from app.demo_data import DEMO_ORG
+    return DEMO_ORG["id"]
+
+
 def test_non_participants_cannot_see_a_meenoe(client, demo):
-    client.post("/api/users", json={"id": "eve", "name": "Eve"})
+    from app.db import session_scope
+    from app.services import orgs
+    with session_scope() as s:  # Eve is in the same organization but not invited to this Meenoe
+        orgs.add_member(s, people_org(client), orgs.ensure_user(s, "eve@acme.example", "Eve", user_id="eve"))
     mid, did = demo["id"], demo["decisions"]["Acme renewal"]["id"]
     for path in (f"/api/meenoes/{mid}", f"/api/decisions/{did}", f"/api/decisions/{did}/messages",
                  f"/api/meenoes/{mid}/ledger"):
@@ -240,7 +248,7 @@ def test_non_participants_cannot_see_a_meenoe(client, demo):
 # ------------------------------------------------------------------------------------------ websocket
 def test_websocket_pushes_cards_and_accepts_human_posts(client, demo):
     mid, did = demo["id"], demo["decisions"]["Acme renewal"]["id"]
-    with client.websocket_connect("/ws?user_id=alice") as ws:
+    with client.websocket_connect("/ws", headers=h("alice")) as ws:
         ws.send_json({"type": "ping"})
         assert ws.receive_json() == {"type": "pong"}
         lock_everyone_and_start(client, mid)
@@ -259,11 +267,11 @@ def test_websocket_pushes_cards_and_accepts_human_posts(client, demo):
         assert ev["type"] == "ack"
     assert any(m["content"] == "from the socket" and m["actor_kind"] == "human" for m in room(client, did))
     with pytest.raises(Exception):
-        with client.websocket_connect("/ws?user_id=nobody") as ws:
+        with client.websocket_connect("/ws") as ws:
             ws.receive_json()
 
 
-def test_system_endpoint_reports_llm_and_bus(client):
-    body = client.get("/api/system").json()
+def test_system_endpoint_reports_llm_and_bus(client, people):
+    body = client.get("/api/system", headers=h("alice")).json()
     assert body["llm"]["provider"] == "mock" and body["bus"]["bus"] == "local"
     assert client.get("/health").json() == {"status": "ok"}

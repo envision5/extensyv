@@ -1,40 +1,34 @@
 """Append-only decision ledger with a per-Meenoe hash chain."""
 from __future__ import annotations
 
-import hashlib
-import json
-import threading
 from typing import Any
 
 from sqlmodel import Session, select
 
 from ..db import session_scope
 from ..events import hub
-from ..models import LedgerEvent
+from ..models import LedgerEvent, Meenoe
 from ..util import iso, utcnow
+from . import chain
 
-GENESIS = "0" * 64
-_lock = threading.Lock()
+GENESIS = chain.GENESIS
 
 
-def _canonical(ev: LedgerEvent) -> str:
-    return json.dumps(
-        {
-            "seq": ev.seq,
-            "meenoe_id": ev.meenoe_id,
-            "decision_id": ev.decision_id,
-            "event_type": ev.event_type,
-            "actor_id": ev.actor_id,
-            "payload": ev.payload,
-            "created_at": iso(ev.created_at),
-        },
-        sort_keys=True,
-        separators=(",", ":"),
-    )
+def _fields(ev: LedgerEvent) -> dict[str, Any]:
+    return {
+        "seq": ev.seq,
+        "org_id": ev.org_id,
+        "meenoe_id": ev.meenoe_id,
+        "decision_id": ev.decision_id,
+        "event_type": ev.event_type,
+        "actor_id": ev.actor_id,
+        "payload": ev.payload,
+        "created_at": iso(ev.created_at),
+    }
 
 
 def _digest(prev: str, ev: LedgerEvent) -> str:
-    return hashlib.sha256((prev + _canonical(ev)).encode()).hexdigest()
+    return chain.digest(prev, _fields(ev))
 
 
 def record(
@@ -45,13 +39,17 @@ def record(
     decision_id: str | None = None,
 ) -> LedgerEvent:
     """Append one event. Call this after the state change it describes has been committed."""
-    clean = json.loads(json.dumps(payload or {}, default=str))  # what is hashed is what is stored
-    with _lock, session_scope() as s:
+    clean = chain.clean_payload(payload)
+    with chain.local_lock, session_scope() as s:
+        chain.lock_chain(s, f"ledger:{meenoe_id}")
+        org_id = s.exec(select(Meenoe.org_id).where(Meenoe.id == meenoe_id)).first() or ""
         last = s.exec(
             select(LedgerEvent).where(LedgerEvent.meenoe_id == meenoe_id).order_by(LedgerEvent.seq.desc()).limit(1)
         ).first()
         prev = last.hash if last else GENESIS
         ev = LedgerEvent(
+            seq=chain.next_seq(s),
+            org_id=org_id,
             meenoe_id=meenoe_id,
             decision_id=decision_id,
             event_type=event_type,
@@ -81,6 +79,6 @@ def verify(s: Session, meenoe_id: str) -> dict[str, Any]:
     events = list_events(s, meenoe_id)
     for ev in events:
         if ev.prev_hash != prev or ev.hash != _digest(prev, ev):
-            return {"ok": False, "events": len(events), "broken_at": ev.id}
+            return {"ok": False, "events": len(events), "broken_at": ev.id, "head": None}
         prev = ev.hash
-    return {"ok": True, "events": len(events), "broken_at": None}
+    return {"ok": True, "events": len(events), "broken_at": None, "head": prev}

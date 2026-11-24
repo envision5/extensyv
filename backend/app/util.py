@@ -1,8 +1,9 @@
-"""Small shared helpers: ids, clocks, a process-wide monotonic sequence."""
+"""Small shared helpers: ids, clocks, hashing."""
 from __future__ import annotations
 
-import itertools
-import threading
+import hashlib
+import hmac
+import secrets
 import uuid
 from datetime import datetime, timezone
 
@@ -26,17 +27,14 @@ def new_id() -> str:
     return uuid.uuid4().hex
 
 
-_seq_lock = threading.Lock()
-_seq = itertools.count(1)
+def random_token(nbytes: int = 32) -> str:
+    return secrets.token_urlsafe(nbytes)
 
 
-def seed_sequence(start: int) -> None:
-    """Continue after the highest stored sequence number (called at startup)."""
-    global _seq
-    with _seq_lock:
-        _seq = itertools.count(start + 1)
+def sha256_hex(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
 
 
-def next_seq() -> int:
-    with _seq_lock:
-        return next(_seq)
+def same(a: str | None, b: str | None) -> bool:
+    """Constant-time string comparison."""
+    return bool(a) and bool(b) and hmac.compare_digest(a.encode(), b.encode())  # type: ignore[union-attr]

@@ -1,20 +1,79 @@
-"""Runtime settings, read from environment variables or backend/.env."""
+"""Runtime settings, read from environment variables, backend/.env, or secret files.
+
+Secrets can be mounted as files (Docker/Kubernetes secrets): set MEENOE_SECRETS_DIR (default /run/secrets) and
+name each file after the setting, e.g. /run/secrets/oidc_client_secret.
+"""
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlparse
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 STATION_NAMES = ("proposal", "evidence", "objection", "card", "convergence")
 
 
+def _secrets_dir() -> str | None:
+    d = os.environ.get("MEENOE_SECRETS_DIR", "/run/secrets")
+    return d if os.path.isdir(d) else None
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", secrets_dir=_secrets_dir())
+
+    # --- deployment
+    env: Literal["development", "test", "production"] = "development"
+    public_url: str = "http://localhost:5173"  # where browsers reach the app (SPA + /api + /auth behind one origin)
+    version: str = "1.0.0"
 
     # --- storage
     db_url: str = "sqlite:///meenoe.db"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    db_pool_size: int = 10
+    cors_origins: str = ""  # only needed if the SPA is served from another origin; same-origin needs none
+    redis_url: str = ""  # required in production: WebSocket fan-out across replicas and shared rate limits
+
+    # --- identity (OpenID Connect relying party; Keycloak, Entra ID, Okta, Auth0, WorkOS, ...)
+    oidc_issuer: str = ""
+    oidc_client_id: str = ""
+    oidc_client_secret: str = ""
+    oidc_scopes: str = "openid email profile"
+    oidc_org_claim: str = "organization"  # Keycloak Organizations claim; list, dict or string of org aliases
+    oidc_extra_auth_params: str = ""  # e.g. "prompt=login" (querystring form)
+    oidc_require_verified_email: bool = True
+    oidc_timeout: float = 10.0
+    dev_login_enabled: bool = False  # local development only; refused in production
+
+    # --- sessions
+    session_cookie_name: str = ""  # default: __Host-meenoe_session when secure, meenoe_session otherwise
+    cookie_secure: bool | None = None  # default: True when public_url is https
+    session_idle_minutes: int = 120
+    session_absolute_hours: int = 12
+
+    # --- abuse protection
+    rate_limit_auth_per_minute: int = 30
+    rate_limit_api_per_minute: int = 600
+    rate_limit_scim_per_minute: int = 1200
+    max_body_bytes: int = 1_000_000
+    metrics_token: str = ""  # bearer token for /metrics; empty = only reachable in development
+    docs_enabled: bool | None = None  # OpenAPI UI; default off in production
+
+    # --- e-mail
+    email_backend: Literal["console", "smtp", "none"] = "console"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    email_from: str = "Meenoe <no-reply@meenoe.local>"
+
+    # --- workers
+    run_worker: bool = True  # this process also runs deliberations and the scheduler
+    worker_poll_seconds: float = 0.25
+    job_lease_seconds: float = 30.0
+    scheduler_lease_seconds: float = 15.0
 
     # --- LLM layer. "mock" is a deterministic offline provider (no network, no key).
     llm_provider: Literal["mock", "openai", "ollama"] = "mock"
@@ -49,6 +108,29 @@ class Settings(BaseSettings):
     convergence_threshold: float = 0.85
     max_iterations: int = 4  # object -> re-deliberate loops before a decision is marked failed
 
+    @model_validator(mode="after")
+    def _production_guard(self) -> "Settings":
+        """Refuse configurations that are unsafe outside a developer laptop."""
+        if self.env != "production":
+            return self
+        problems = []
+        if self.dev_login_enabled:
+            problems.append("DEV_LOGIN_ENABLED must be false")
+        if not (self.oidc_issuer and self.oidc_client_id):
+            problems.append("OIDC_ISSUER and OIDC_CLIENT_ID are required")
+        if self.db_url.startswith("sqlite"):
+            problems.append("DB_URL must point at PostgreSQL")
+        if urlparse(self.public_url).scheme != "https":
+            problems.append("PUBLIC_URL must be https")
+        if self.cookie_secure is False:
+            problems.append("COOKIE_SECURE cannot be false")
+        if not self.redis_url:
+            problems.append("REDIS_URL is required")
+        if problems:
+            raise ValueError("Unsafe production configuration: " + "; ".join(problems))
+        return self
+
+    # ---- derived values
     def model_for(self, station: str) -> str:
         if self.llm_provider == "ollama":
             return getattr(self, f"llm_model_{station}", "") or self.ollama_model
@@ -57,6 +139,36 @@ class Settings(BaseSettings):
     @property
     def cors_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def public_origin(self) -> str:
+        u = urlparse(self.public_url)
+        return f"{u.scheme}://{u.netloc}"
+
+    @property
+    def allowed_origins(self) -> set[str]:
+        """Origins allowed to make state-changing requests and open WebSockets."""
+        return {self.public_origin, *self.cors_list}
+
+    @property
+    def secure_cookies(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return urlparse(self.public_url).scheme == "https"
+
+    @property
+    def cookie_name(self) -> str:
+        if self.session_cookie_name:
+            return self.session_cookie_name
+        return "__Host-meenoe_session" if self.secure_cookies else "meenoe_session"
+
+    @property
+    def show_docs(self) -> bool:
+        return self.docs_enabled if self.docs_enabled is not None else self.env != "production"
+
+    @property
+    def is_postgres(self) -> bool:
+        return self.db_url.startswith("postgresql")
 
 
 @lru_cache

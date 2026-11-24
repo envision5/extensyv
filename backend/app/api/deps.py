@@ -1,22 +1,144 @@
-"""Request dependencies. Auth is a simple session: the caller names themselves in `X-User-Id`."""
+"""Request dependencies: the authenticated session, the active organization, role checks, tenant checks."""
 from __future__ import annotations
 
-from fastapi import Depends, Header, HTTPException
+from dataclasses import dataclass
+from urllib.parse import urlparse
+
+from fastapi import Depends, Request
 from sqlmodel import Session
 
+from ..config import get_settings
 from ..db import get_session
-from ..models import User
+from ..models import ADMIN_ROLES, AuthSession, Mandate, Meenoe, Membership, Organization, User
 from ..runtime import Runtime, get_runtime
+from ..security import org_id_var, user_id_var
+from ..services import meenoes as meenoe_svc
+from ..services import sessions
+from ..services.errors import Forbidden, NotFound, TooMany, Unauthorized
+from ..util import same
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
-def current_user(x_user_id: str | None = Header(default=None), s: Session = Depends(get_session)) -> User:
-    if not x_user_id:
-        raise HTTPException(401, "Send X-User-Id (pick a user first)")
-    u = s.get(User, x_user_id)
-    if not u:
-        raise HTTPException(401, f"Unknown user {x_user_id}")
-    return u
+@dataclass
+class Auth:
+    user: User
+    session: AuthSession
+    org: Organization
+    membership: Membership
+
+    @property
+    def role(self) -> str:
+        return self.membership.role
+
+    @property
+    def is_admin(self) -> bool:
+        return self.membership.role in ADMIN_ROLES
+
+    @property
+    def can_audit(self) -> bool:
+        return self.membership.role in ADMIN_ROLES | {"auditor"}
+
+
+def origin_allowed(origin: str | None) -> bool:
+    """Requests that carry an Origin (all modern browsers on POST and WebSocket) must come from our own site."""
+    if not origin:
+        return True
+    u = urlparse(origin)
+    return f"{u.scheme}://{u.netloc}" in get_settings().allowed_origins
+
+
+def check_csrf(request: Request, row: AuthSession) -> None:
+    if not same(request.headers.get("x-csrf-token"), row.csrf_token):
+        raise Forbidden("Missing or invalid CSRF token")
+    origin = request.headers.get("origin")
+    if origin is None and request.headers.get("referer"):
+        origin = request.headers["referer"]
+    if not origin_allowed(origin):
+        raise Forbidden("Cross-origin request refused")
+
+
+def load_auth(s: Session, token: str | None) -> Auth | None:
+    row = sessions.resolve(s, token)
+    if row is None:
+        return None
+    user = s.get(User, row.user_id)
+    if not user or user.status != "active":
+        sessions.revoke(s, row)
+        return None
+    org = s.get(Organization, row.org_id) if row.org_id else None
+    membership = None
+    if org:
+        from ..services.orgs import get_membership
+        membership = get_membership(s, org.id, user.id)
+    if not org or org.status != "active" or not membership or membership.status != "active":
+        sessions.revoke(s, row)
+        return None
+    return Auth(user, row, org, membership)
+
+
+def auth_context(request: Request, s: Session = Depends(get_session)) -> Auth:
+    auth = load_auth(s, request.cookies.get(get_settings().cookie_name))
+    if auth is None:
+        raise Unauthorized("Sign in required")
+    if request.method not in SAFE_METHODS:
+        check_csrf(request, auth.session)
+    user_id_var.set(auth.user.id)
+    org_id_var.set(auth.org.id)
+    request.state.auth = auth
+    return auth
+
+
+def current_user(auth: Auth = Depends(auth_context)) -> User:
+    return auth.user
+
+
+def require_admin(auth: Auth = Depends(auth_context)) -> Auth:
+    if not auth.is_admin:
+        raise Forbidden("Organization admin role required")
+    return auth
+
+
+def require_auditor(auth: Auth = Depends(auth_context)) -> Auth:
+    if not auth.can_audit:
+        raise Forbidden("Admin or auditor role required")
+    return auth
 
 
 def runtime() -> Runtime:
     return get_runtime()
+
+
+def ip_of(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+async def rate_limit(request: Request, bucket: str, limit: int) -> None:
+    limiter = getattr(request.app.state, "limiter", None)
+    if limiter and not await limiter.hit(f"{bucket}:{ip_of(request)}", limit):
+        raise TooMany("Too many requests, slow down")
+
+
+# ----------------------------------------------------------------------------------------------- tenant checks
+def meenoe_in_org(s: Session, meenoe_id: str, auth: Auth) -> Meenoe:
+    m = s.get(Meenoe, meenoe_id)
+    if not m or m.org_id != auth.org.id:
+        raise NotFound("Meenoe not found")
+    return m
+
+
+def require_participant(s: Session, meenoe_id: str, auth: Auth) -> tuple[Meenoe, Mandate]:
+    """The one choke point for Meenoe access: same organization AND a participant."""
+    m = meenoe_in_org(s, meenoe_id, auth)
+    mandate = meenoe_svc.get_mandate_or_none(s, meenoe_id, auth.user.id)
+    if mandate is None:
+        raise NotFound("Meenoe not found")
+    return m, mandate
+
+
+def require_reader(s: Session, meenoe_id: str, auth: Auth) -> Meenoe:
+    """Participants, plus admins and auditors of the same organization (for audit), may read records."""
+    m = meenoe_in_org(s, meenoe_id, auth)
+    if auth.can_audit or meenoe_svc.get_mandate_or_none(s, meenoe_id, auth.user.id) is not None:
+        return m
+    raise NotFound("Meenoe not found")

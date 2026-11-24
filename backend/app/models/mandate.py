@@ -13,7 +13,7 @@ class Mandate(SQLModel, table=True):
 
     id: str = Field(default_factory=new_id, primary_key=True)
     meenoe_id: str = Field(index=True)
-    user_id: str = Field(index=True)
+    user_id: str = Field(foreign_key="users.id", index=True)
     preferences: dict = json_field(dict)  # {"priorities": [...], "red_lines": [...], "notes": "..."}
     rules: list[str] = json_field(list)
     authority_level: str = "consulted"  # decider | consulted | informed

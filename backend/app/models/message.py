@@ -4,7 +4,7 @@ from datetime import datetime
 
 from sqlmodel import Field, SQLModel
 
-from ..util import new_id, next_seq
+from ..util import new_id
 from .base import created_field, json_field
 
 
@@ -12,7 +12,7 @@ class DeliberationMessage(SQLModel, table=True):
     """Evidence of the deliberation. The decision itself lives in the ledger."""
 
     id: str = Field(default_factory=new_id, primary_key=True)
-    seq: int = Field(default_factory=next_seq, index=True)
+    seq: int | None = Field(default=None, index=True)  # allocated on insert (see db.py)
     meenoe_id: str = Field(index=True)
     decision_id: str = Field(index=True)
     actor_id: str  # "agent:<user id>", a human user id, or "system"

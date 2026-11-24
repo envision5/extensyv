@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     session_idle_minutes: int = 120
     session_absolute_hours: int = 12
 
+    # --- encryption at rest (crypto.py). "kid:base64(32 bytes)" entries, comma separated; the first is active.
+    data_encryption_keys: str = ""
+    # Outbound URLs that organizations configure (LLM endpoints, webhooks): extra hosts allowed besides public ones
+    outbound_allow_hosts: str = ""
+
     # --- abuse protection
     rate_limit_auth_per_minute: int = 30
     rate_limit_api_per_minute: int = 600
@@ -129,6 +134,8 @@ class Settings(BaseSettings):
             problems.append("COOKIE_SECURE cannot be false")
         if not self.redis_url:
             problems.append("REDIS_URL is required")
+        if not self.data_encryption_keys:
+            problems.append("DATA_ENCRYPTION_KEYS is required")
         if problems:
             raise ValueError("Unsafe production configuration: " + "; ".join(problems))
         return self

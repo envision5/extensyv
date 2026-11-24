@@ -48,7 +48,12 @@ under `MEENOE_SECRETS_DIR` (default `/run/secrets`), one file per setting, named
 (`oidc_client_secret`, `db_url`, `llm_api_key`, `smtp_password`, `metrics_token`).
 
 With `ENV=production` the backend refuses to start when dev sign-in is on, OIDC is not configured, the database is
-SQLite, `PUBLIC_URL` is not https, cookies are not secure, or `REDIS_URL` is missing.
+SQLite, `PUBLIC_URL` is not https, cookies are not secure, `REDIS_URL` is missing or `DATA_ENCRYPTION_KEYS` is unset.
+
+Database roles: migrations (and `app.cli` operator commands) run as the owner; `api` and `worker` connect as
+`meenoe_app`, created by `deploy/postgres/init-keycloak-db.sh` (on managed PostgreSQL, create it yourself with
+`NOSUPERUSER NOBYPASSRLS` before the first migration; migration `0002` grants it DML). Never give the API the owner
+credentials: row-level security does not apply to table owners.
 
 Using another identity provider instead of Keycloak: set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and
 `OIDC_ORG_CLAIM` to a claim that names the customer (or leave it unset and rely on invitations and SCIM).
@@ -98,4 +103,7 @@ and run `alembic check` (CI fails if models and migrations drift).
 | Rotate the OIDC client secret | Keycloak client > Credentials > Regenerate, update the secret, roll `api` |
 | Rotate a SCIM token | Create a new one, update the directory, revoke the old one |
 | Verify integrity | `python -m app.cli verify-ledgers` |
+| Rotate the data encryption key | `app.cli new-key`; put it first in `DATA_ENCRYPTION_KEYS` (keep the old one), roll, `app.cli rewrap-keys`, then remove the old key |
+| Customer's own model provider | Admin > Model provider (their key is encrypted; deliberation text goes to their endpoint) |
+| Slack / Teams notifications | Admin > Integrations; failed deliveries are retried 6 times and listed per webhook |
 | LLM spend cap | Admin > Settings > monthly call budget; agents abstain visibly when it is reached |

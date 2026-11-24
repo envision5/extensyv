@@ -108,3 +108,5 @@ def _register_seq_listeners() -> None:
 
 
 _register_seq_listeners()
+
+from . import tenancy  # noqa: E402,F401  (registers the RLS tenant listener)

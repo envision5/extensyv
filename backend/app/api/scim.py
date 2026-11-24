@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 from sqlmodel import Session, select
 
+from .. import tenancy
 from ..config import get_settings
 from ..db import get_session
 from ..models import Membership, ScimGroup, ScimToken, User
@@ -62,6 +63,8 @@ async def scim_auth(request: Request, s: Session = Depends(get_session)) -> Scim
         token.last_used_at = utcnow()
         s.add(token)
         s.commit()
+    tenancy.bind(s, token.org_id)
+    tenancy.current_tenant.set(token.org_id)
     return token
 
 

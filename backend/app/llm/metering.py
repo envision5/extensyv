@@ -81,11 +81,15 @@ class MeteredClient(LLMClient):
             if budget and calls_this_month(org_id) >= int(budget):
                 metrics.llm_calls.labels(station, self.provider, "over_budget").inc()
                 raise BudgetExceeded("this organization's monthly LLM budget is used up")
+        target = self.inner
+        if org_id:
+            from ..services import llm_config
+            target = llm_config.client_for(org_id) or self.inner  # the organization's own provider, if set
         acc = {"prompt_tokens": 0, "completion_tokens": 0}
         token = usage_acc.set(acc)
         try:
-            out = await self.inner.structured(station=station, system=system, user=user, schema=schema,
-                                              offline=offline)
+            out = await target.structured(station=station, system=system, user=user, schema=schema,
+                                          offline=offline)
             metrics.llm_calls.labels(station, self.provider, "ok").inc()
             return out
         except Exception:

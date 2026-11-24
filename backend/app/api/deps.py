@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from fastapi import Depends, Request
 from sqlmodel import Session
 
+from .. import tenancy
 from ..config import get_settings
 from ..db import get_session
 from ..models import ADMIN_ROLES, AuthSession, Mandate, Meenoe, Membership, Organization, User
@@ -77,15 +78,23 @@ def load_auth(s: Session, token: str | None) -> Auth | None:
     return Auth(user, row, org, membership)
 
 
-def auth_context(request: Request, s: Session = Depends(get_session)) -> Auth:
+def _auth_sync(request: Request, s: Session = Depends(get_session)) -> Auth:
     auth = load_auth(s, request.cookies.get(get_settings().cookie_name))
     if auth is None:
         raise Unauthorized("Sign in required")
     if request.method not in SAFE_METHODS:
         check_csrf(request, auth.session)
+    tenancy.bind(s, auth.org.id)  # the request session is RLS-scoped to the active organization from here on
+    request.state.auth = auth
+    return auth
+
+
+async def auth_context(auth: Auth = Depends(_auth_sync)) -> Auth:
+    """The authenticated request. Async so that the context variables it sets reach the endpoint and the
+    services it calls (sync dependencies run in a copied context)."""
+    tenancy.current_tenant.set(auth.org.id)
     user_id_var.set(auth.user.id)
     org_id_var.set(auth.org.id)
-    request.state.auth = auth
     return auth
 
 

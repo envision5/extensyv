@@ -209,7 +209,12 @@ def test_ledger_is_append_only_and_tamper_evident(client, demo):
         with pytest.raises(RuntimeError, match="append-only"):
             s.commit()
 
-    with db.get_engine().begin() as c:  # a direct SQL edit is detected by the hash chain
+    from tests.conftest import PG_URL
+    # A direct SQL edit (by someone with the owner's credentials: on PostgreSQL the app role may not update the
+    # ledger at all) is detected by the hash chain.
+    from sqlalchemy import create_engine
+    tamper = create_engine(db.normalise_url(PG_URL)) if PG_URL else db.get_engine()
+    with tamper.begin() as c:
         c.execute(text("UPDATE ledgerevent SET actor_id='mallory' WHERE seq = "
                        "(SELECT min(seq) FROM ledgerevent WHERE meenoe_id = :m)"), {"m": mid})
     v = client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("alice")).json()

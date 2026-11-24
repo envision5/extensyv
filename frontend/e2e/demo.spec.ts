@@ -201,7 +201,7 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
   await shot(page, '7-ledger')
 })
 
-test('administration: members, SCIM token, settings, audit log; auditors only read', async ({ page }) => {
+test('administration: members, SCIM token, settings, model provider, integrations, audit log; auditors only read', async ({ page }) => {
   // /admin opens on the Members tab for owners and admins
   await signIn(page, 'alice')
   await page.getByTestId('user-menu').click()
@@ -231,6 +231,13 @@ test('administration: members, SCIM token, settings, audit log; auditors only re
   await expect(page.getByText('Saved.')).toBeVisible()
   await page.getByTestId('admin-tab-usage').click()
   await expect(page.getByTestId('usage-budget')).toContainText('5,000')
+  // own model provider and outbound integrations (no webhook is created: the backend's URL checks need DNS)
+  await page.getByTestId('admin-tab-integrations').click()
+  await expect(page.getByRole('heading', { name: 'Integrations' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Add integration' })).toBeVisible()
+  await page.getByTestId('admin-tab-llm').click()
+  await expect(page.getByRole('heading', { name: 'Model provider' })).toBeVisible()
+  await expect(page.getByTestId('llm-in-use')).toContainText('Platform default')
   // the audit log has all of it, and its chain verifies
   await page.getByTestId('admin-tab-audit').click()
   await expect(page.getByTestId('audit-table')).toContainText('scim_token_created')
@@ -245,5 +252,7 @@ test('administration: members, SCIM token, settings, audit log; auditors only re
   await page.goto('/admin')
   await expect(page).toHaveURL(/\/admin\/audit$/)
   await expect(page.getByTestId('admin-tab-members')).toHaveCount(0)
+  await expect(page.getByTestId('admin-tab-integrations')).toHaveCount(0)
+  await expect(page.getByTestId('admin-tab-llm')).toHaveCount(0)
   await expect(page.getByTestId('audit-table')).toBeVisible()
 })

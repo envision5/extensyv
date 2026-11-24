@@ -56,9 +56,13 @@ certificate or infrastructure decision that only the operator can make.
   off a Meenoe. Every request runs in the session's active organization and every Meenoe lookup checks it.
 - **Why.** Shared schema + tenant column is the standard default for B2B SaaS
   ([Makerkit](https://makerkit.dev/blog/tutorials/multi-tenant-saas-architecture)).
-- **Next step [ops].** Postgres row-level security as a second layer
-  ([Encore guide](https://encore.dev/articles/postgres-row-level-security-multi-tenant)). It needs a
-  non-owner database role, so it belongs with the production database setup.
+- **[built] Second layer: PostgreSQL row-level security** on every tenant table
+  ([Encore guide](https://encore.dev/articles/postgres-row-level-security-multi-tenant)). Each transaction sets a
+  transaction-local `app.org_id` (`app/tenancy.py`); policies in migration `0002` show and accept only that
+  organization's rows. The API and workers connect as `meenoe_app`, which owns nothing and holds DML only, so the
+  policies apply; it also cannot update ledger rows or update/delete audit rows. Platform duties without a tenant
+  (sign-in, scheduler, retention, deliveries) set `app.bypass_rls`. This catches a query that forgot its
+  organization filter; it is not a defence against arbitrary SQL as the application role.
 
 ### 5. Data: PostgreSQL + Alembic in production; SQLite stays for local development and tests
 
@@ -97,8 +101,10 @@ certificate or infrastructure decision that only the operator can make.
   **Erasure** anonymises the user record, deletes identities and sessions, and clears mandate content
   and the user's free-text in mutable tables. The append-only ledger keeps IDs and decision records, which an
   organization normally retains as a business record; if a customer requires erasure inside the ledger,
-  crypto-shredding of payload fields is the documented next step
-  ([crypto-shredding approach](https://dev.to/veritaschain/how-i-solved-the-unsolvable-gdpr-mifid-ii-paradox-with-crypto-shredding-2k61)).
+  **[built] crypto-shredding**: free text a person writes into the ledger (card notes, sign-off notes,
+  posts in the room) is sealed with their own data key (AES-256-GCM, wrapped by a key-encryption key). Erasure
+  deletes the key: the hash chain still verifies, the text reads `[erased]`
+  ([approach](https://dev.to/veritaschain/how-i-solved-the-unsolvable-gdpr-mifid-ii-paradox-with-crypto-shredding-2k61)).
 - **[built]** Per-organization retention (`retention_days`) purges closed Meenoes and records the final chain
   hash in the audit log as proof. Ledger export (JSON with verification) and personal data export.
 
@@ -108,7 +114,14 @@ certificate or infrastructure decision that only the operator can make.
   organization invitations, Meenoe invitations. Delivery is retried and survives restarts.
 - **[built]** Per-organization LLM usage metering (calls and tokens per month) and an optional monthly
   call budget; when exceeded, agents abstain visibly instead of silently spending.
-- **[ops]** Data-processing agreement with the LLM provider; per-organization provider keys (needs a KMS).
+- **[built]** Organizations can bring their own model provider (endpoint, model, API key). Keys, webhook URLs
+  and signing secrets are encrypted with the key-encryption keyring (`app/crypto.py`, rotation with
+  `app.cli rewrap-keys`); swapping the keyring for a cloud KMS client is a two-method change.
+- **[built]** Slack, Microsoft Teams (Workflows webhooks with Adaptive Cards; Office 365 connectors were retired in
+  2026, [Microsoft](https://devblogs.microsoft.com/microsoft365dev/retirement-of-office-365-connectors-within-microsoft-teams))
+  and signed generic webhooks, delivered from an outbox with retries. Tenant-configured URLs are SSRF-checked
+  (https, public addresses only) when saved and before every call.
+- **[ops]** Data-processing agreement with the platform LLM provider; a cloud KMS for the key-encryption keys.
 
 ### 10. Operations
 

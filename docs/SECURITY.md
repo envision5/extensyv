@@ -34,7 +34,9 @@ What a security reviewer usually asks, and where the answer lives in the code.
   (admin- or SCIM-managed), never from the user.
 - Tests that prove the boundaries: `tests/test_enterprise.py::test_tenants_cannot_see_each_other`,
   `test_auditors_read_the_org_ledger_but_cannot_act`, `test_member_lifecycle_is_admin_only_and_audited`.
-- Defense in depth still to add: PostgreSQL row-level security on `org_id` (see `ENTERPRISE_PLAN.md` §4).
+- Second layer: PostgreSQL row-level security on every tenant table, enforced for the `meenoe_app` role the
+  API and workers use (`app/tenancy.py`, migration `0002`, `tests/test_rls.py`). That role is not a superuser,
+  cannot bypass RLS, cannot run DDL, cannot update ledger rows and cannot update or delete audit rows.
 
 ## Provisioning
 
@@ -47,7 +49,13 @@ rate limited). A token can only see and change its own organization's membership
   with appends serialised across replicas by PostgreSQL advisory locks. The ORM refuses updates and deletes; any
   raw edit is detected by `verify`. `python -m app.cli verify-ledgers` checks every chain.
 - User ids are opaque; names and e-mails are only in `users` and resolved at read time, so erasure removes them
-  from every screen and export. Ledger payloads (decision content, notes) are retained as business records.
+  from every screen and export. Free text people write into the ledger is sealed with a per-person key; erasure
+  destroys the key (crypto-shredding) and the chain still verifies.
+- Encryption at rest (`app/crypto.py`): AES-256-GCM envelope encryption with a rotating key-encryption keyring
+  (`DATA_ENCRYPTION_KEYS`) for per-person keys, organization LLM API keys, webhook URLs and signing secrets, each
+  bound to its owner and purpose. The API never returns these secrets.
+- Outbound calls to tenant-configured URLs (LLM endpoints, webhooks) are https-only and must resolve to public
+  addresses, checked at save and before each call; redirects are not followed.
 - Mandates are private to their owner in the API. They are sent to the configured LLM provider as prompt input;
   choose a provider whose data-processing terms fit your customers, and set per-organization call budgets.
 - Prompt injection: models only propose. Constraints, authority and commits are checked in code

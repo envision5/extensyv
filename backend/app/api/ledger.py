@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Request
 from sqlmodel import Session, select
 
+from .. import crypto
 from ..db import get_session
 from ..models import LedgerEvent, Mandate, Membership, User
 from ..services import ledger as svc
@@ -16,7 +17,7 @@ def event_out(e: LedgerEvent, names: dict[str, str]) -> dict:
     return {"id": e.id, "seq": e.seq, "meenoe_id": e.meenoe_id, "decision_id": e.decision_id,
             "event_type": e.event_type, "actor_id": e.actor_id,
             "actor_name": names.get(e.actor_id.removeprefix("agent:"), e.actor_id),
-            "payload": e.payload, "created_at": iso(e.created_at), "hash": e.hash, "prev_hash": e.prev_hash}
+            "payload": crypto.reveal(e.payload), "created_at": iso(e.created_at), "hash": e.hash, "prev_hash": e.prev_hash}
 
 
 def _names(s: Session, org_id: str) -> dict[str, str]:

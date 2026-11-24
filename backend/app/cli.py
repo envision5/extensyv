@@ -93,6 +93,45 @@ def verify_ledgers(_: argparse.Namespace) -> None:
     sys.exit(1 if bad else 0)
 
 
+def rewrap_keys(_: argparse.Namespace) -> None:
+    """Key rotation: re-encrypt every wrapped key and organization secret with the active KEK. Put the new key first
+    in DATA_ENCRYPTION_KEYS (keep the old one after it), run this, then remove the old key."""
+    from . import crypto
+    from .models import OrgLlmConfig, UserKey, Webhook
+    ring = crypto.keyring()
+    n = 0
+    with session_scope() as s:
+        for row in s.exec(select(UserKey)).all():
+            if ring.kid_of(row.wrapped_key) != ring.active:
+                aad = f"user-key:{row.user_id}"
+                row.wrapped_key = ring.encrypt(ring.decrypt(row.wrapped_key, aad), aad)
+                s.add(row)
+                n += 1
+        for row in s.exec(select(OrgLlmConfig)).all():
+            if row.api_key_enc and ring.kid_of(row.api_key_enc) != ring.active:
+                aad = f"llm-api-key:{row.org_id}"
+                row.api_key_enc = ring.encrypt(ring.decrypt(row.api_key_enc, aad), aad)
+                s.add(row)
+                n += 1
+        for row in s.exec(select(Webhook)).all():
+            for field, purpose in (("url_enc", "webhook-url"), ("secret_enc", "webhook-secret")):
+                value = getattr(row, field)
+                if value and ring.kid_of(value) != ring.active:
+                    aad = f"{purpose}:{row.org_id}"
+                    setattr(row, field, ring.encrypt(ring.decrypt(value, aad), aad))
+                    s.add(row)
+                    n += 1
+        s.commit()
+    print(f"re-wrapped {n} value(s) with key {ring.active}")
+
+
+def new_key(_: argparse.Namespace) -> None:
+    import base64
+    import os
+    import time
+    print(f"k{time.strftime('%Y%m%d')}:{base64.b64encode(os.urandom(32)).decode()}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m app.cli")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -117,7 +156,14 @@ def main() -> None:
     d.set_defaults(fn=seed_demo)
     v = sub.add_parser("verify-ledgers")
     v.set_defaults(fn=verify_ledgers)
+    r = sub.add_parser("rewrap-keys", help="re-encrypt secrets with the first key in DATA_ENCRYPTION_KEYS")
+    r.set_defaults(fn=rewrap_keys)
+    k = sub.add_parser("new-key", help="print a new DATA_ENCRYPTION_KEYS entry")
+    k.set_defaults(fn=new_key)
     a = ap.parse_args()
+    if a.fn is new_key:
+        new_key(a)
+        return
     init_db()
     a.fn(a)
 

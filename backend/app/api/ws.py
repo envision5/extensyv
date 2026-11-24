@@ -5,6 +5,7 @@ import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from .. import tenancy
 from ..config import get_settings
 from ..db import session_scope
 from ..events import hub
@@ -35,6 +36,7 @@ async def ws_endpoint(ws: WebSocket):
         await ws.close(code=4401)
         return
     user_id, org_id = auth.user.id, auth.org.id
+    tenancy.current_tenant.set(org_id)
     conn = await hub.connect(ws, user_id)
     try:
         while True:

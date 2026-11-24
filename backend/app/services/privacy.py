@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import delete
 from sqlmodel import Session, select
 
+from .. import crypto
 from ..db import session_scope
 from ..models import (
     Card,
@@ -74,10 +75,11 @@ def export_ledger(s: Session, meenoe_id: str) -> dict[str, Any]:
         "exported_at": iso(utcnow()),
         "meenoe": {"id": m.id, "title": m.title, "org_id": m.org_id, "status": m.status},
         "verification": ledger.verify(s, meenoe_id),
-        "hash_algorithm": "sha256(prev_hash + canonical_json(fields))",
+        "hash_algorithm": "sha256(prev_hash + canonical_json(fields)); verify against `payload`, which may hold sealed text",
         "events": [{"id": e.id, "seq": e.seq, "org_id": e.org_id, "meenoe_id": e.meenoe_id,
                     "decision_id": e.decision_id, "event_type": e.event_type, "actor_id": e.actor_id,
-                    "payload": e.payload, "created_at": iso(e.created_at), "prev_hash": e.prev_hash,
+                    "payload": e.payload, "readable_payload": crypto.reveal(e.payload),
+                    "created_at": iso(e.created_at), "prev_hash": e.prev_hash,
                     "hash": e.hash} for e in events],
     }
 

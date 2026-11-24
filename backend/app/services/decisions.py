@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlmodel import Session, select
 
+from .. import crypto
 from ..db import session_scope
 from ..events import hub
 from ..models import Card, Commitment, Decision, Mandate, Meenoe, Signoff, User
@@ -148,15 +149,30 @@ async def commit(rt: "Runtime", *, decision_id: str, user_id: str, option_id: st
         label, title = option["label"], d.title
 
     ledger.record(meenoe_id, "decision_made", user_id,
-                  {"decision_title": title, "option_id": option_id, "option": option, "via": via, "note": note,
+                  {"decision_title": title, "option_id": option_id, "option": option, "via": via, "note": crypto.seal(user_id, note),
                    "response": "approve", "card_shown": shown,
                    "signoffs": sorted(_roles(decision_id))}, decision_id)
     await messages.post_system(rt, decision_id, f"Decision made by {_name(user_id)}: {label}.",
                                {"decision": True, "option_id": option_id})
+    _emit(meenoe_id, "decision_made", f"Decided: {title}", f"{_name(user_id)} chose {label}.",
+          f"/meenoes/{meenoe_id}/ledger")
     hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
     await maybe_close(rt, meenoe_id)
     with session_scope() as s:
         return get_decision(s, decision_id)
+
+
+def _emit(meenoe_id: str, event: str, title: str, text: str, path: str) -> None:
+    """Queue a Slack/Teams/webhook notification for the Meenoe's organization (never blocks the caller)."""
+    from . import webhooks
+    try:
+        with session_scope() as s:
+            m = s.get(Meenoe, meenoe_id)
+        if m:
+            webhooks.emit(m.org_id, event, title, text, path)
+    except Exception:  # noqa: BLE001
+        import logging
+        logging.getLogger("meenoe.webhooks").exception("could not queue %s", event)
 
 
 def _roles(decision_id: str) -> set[str]:
@@ -258,7 +274,7 @@ async def signoff(rt: "Runtime", decision_id: str, user_id: str, role: str, note
         s.add(row)
         s.commit()
         meenoe_id, name = d.meenoe_id, user.name
-    ledger.record(meenoe_id, "signoff_recorded", user_id, {"role": role, "note": note}, decision_id)
+    ledger.record(meenoe_id, "signoff_recorded", user_id, {"role": role, "note": crypto.seal(user_id, note)}, decision_id)
     await messages.post_system(rt, decision_id, f"{name} signed off as {role}.", {"signoff": role})
     hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
     return row
@@ -284,6 +300,8 @@ async def expire_overdue(rt: "Runtime", now: datetime | None = None) -> int:
     for meenoe_id, did in expired:
         ledger.record(meenoe_id, "decision_failed", "system", {"reason": "deadline passed"}, did)
         await messages.post_system(rt, did, "Deadline passed without a decision.", {"expired": True})
+        _emit(meenoe_id, "decision_failed", "A decision expired", "The deadline passed without a decision.",
+              f"/meenoes/{meenoe_id}/room")
         hub.publish({"type": "decision_updated", "decision_id": did}, meenoe_id)
         await maybe_close(rt, meenoe_id)
     return len(expired)
@@ -302,5 +320,6 @@ async def fail(rt: "Runtime", decision_id: str, reason: str) -> None:
         meenoe_id = d.meenoe_id
     ledger.record(meenoe_id, "decision_failed", "system", {"reason": reason}, decision_id)
     await messages.post_system(rt, decision_id, f"Decision failed: {reason}", {"failed": True})
+    _emit(meenoe_id, "decision_failed", "A decision failed", reason, f"/meenoes/{meenoe_id}/room")
     hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
     await maybe_close(rt, meenoe_id)

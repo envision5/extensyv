@@ -267,19 +267,29 @@ def erase_user(s: Session, actor: Membership, user_id: str, ip: str | None = Non
     sessions.revoke_user(s, user_id)
     for ident in s.exec(select(Identity).where(Identity.user_id == user_id)).all():
         s.delete(ident)
-    for m in s.exec(select(Mandate).where(Mandate.user_id == user_id)).all():
-        m.preferences, m.rules, m.escalation_thresholds = {}, [], {}
-        s.add(m)
+    from ..models import UserKey
+    key = s.get(UserKey, user_id)
+    if key:  # crypto-shredding: text this person sealed into ledgers becomes unrecoverable
+        s.delete(key)
+    from .. import tenancy
+    from ..db import session_scope
+    with tenancy.as_tenant(None), session_scope() as everywhere:  # the person's data in every organization
+        for m in everywhere.exec(select(Mandate).where(Mandate.user_id == user_id)).all():
+            m.preferences, m.rules, m.escalation_thresholds = {}, [], {}
+            everywhere.add(m)
+        from .privacy import scrub_user_text  # local import: privacy depends on this module
+        scrub_user_text(everywhere, user_id)
+        everywhere.commit()
     for g in s.exec(select(ScimGroup).where(ScimGroup.org_id == actor.org_id)).all():
         if user_id in g.member_ids:
             g.member_ids = [x for x in g.member_ids if x != user_id]
             s.add(g)
-    from .privacy import scrub_user_text  # local import: privacy depends on this module
-    scrub_user_text(s, user_id)
     user.name, user.title, user.email, user.status = "Erased user", "", None, "erased"
     target.status, target.functional_roles = "deactivated", []
     s.add(user)
     s.add(target)
     s.commit()
+    from .. import crypto
+    crypto.forget_user(user_id)
     audit.record(actor.org_id, "user_erased", actor.user_id, target_id=user_id, ip=ip)
     return user

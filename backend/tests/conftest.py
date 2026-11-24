@@ -13,7 +13,8 @@ import pytest
 os.environ.update({"ENV": "test", "DEV_LOGIN_ENABLED": "false", "PUBLIC_URL": "http://localhost:5173",
                    "REDIS_URL": "", "OIDC_ISSUER": "", "OIDC_CLIENT_ID": "", "OIDC_DISCOVERY_URL": "",
                    "CORS_ORIGINS": "", "COOKIE_SECURE": "", "SESSION_COOKIE_NAME": "", "EMAIL_BACKEND": "console",
-                   "LLM_PROVIDER": "mock", "RUN_WORKER": "true", "METRICS_TOKEN": "", "DOCS_ENABLED": ""})
+                   "LLM_PROVIDER": "mock", "RUN_WORKER": "true", "METRICS_TOKEN": "", "DOCS_ENABLED": "",
+                   "DATA_ENCRYPTION_KEYS": "", "OUTBOUND_ALLOW_HOSTS": "llm.internal.test,hooks.internal.test"})
 for _k in ("COOKIE_SECURE", "SESSION_COOKIE_NAME", "DOCS_ENABLED"):
     os.environ.pop(_k)
 
@@ -32,6 +33,14 @@ _sessions: dict[str, dict[str, str]] = {}
 
 
 PG_URL = os.environ.get("MEENOE_TEST_DB_URL", "")  # e.g. postgresql://postgres:test@localhost:55432/meenoe
+APP_ROLE, APP_PASSWORD = "meenoe_app", "app-test-password"
+
+
+def app_url(url: str) -> str:
+    """The same database as the restricted application role (not the owner), so row-level security applies."""
+    from urllib.parse import urlparse
+    u = urlparse(url)
+    return u._replace(netloc=f"{APP_ROLE}:{APP_PASSWORD}@{u.hostname}:{u.port or 5432}").geturl()
 
 
 def reset_postgres(url: str) -> None:
@@ -43,6 +52,8 @@ def reset_postgres(url: str) -> None:
     engine = create_engine(db.normalise_url(url))
     with engine.begin() as conn:
         conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+        conn.execute(text(f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{APP_ROLE}') THEN "
+                          f"CREATE ROLE {APP_ROLE} LOGIN PASSWORD '{APP_PASSWORD}'; END IF; END $$"))
     engine.dispose()
     cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))
@@ -52,7 +63,7 @@ def reset_postgres(url: str) -> None:
 
 @pytest.fixture
 def settings(tmp_path) -> Settings:
-    url = PG_URL or f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
+    url = app_url(PG_URL) if PG_URL else f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
     if PG_URL:
         reset_postgres(PG_URL)
     return Settings(db_url=url, llm_provider="mock", bus="local",
@@ -62,6 +73,10 @@ def settings(tmp_path) -> Settings:
 @pytest.fixture
 def client(settings):
     _sessions.clear()
+    from app import crypto
+    from app.services import llm_config
+    crypto.reset()
+    llm_config._cache.clear()
     db.configure(settings.db_url)
     set_runtime(build_runtime(settings=settings))
     with TestClient(app) as c:

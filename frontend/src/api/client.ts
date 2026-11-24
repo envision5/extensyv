@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import type {
   AuditEvent, AuthConfig, CardView, ChainCheck, Decision, DecisionInput, DevUser, DirectoryUser, LedgerEvent,
-  MandateInput, Me, Meenoe, MeenoeCreateInput, Member, Message, NewScimToken, Org, OrgRole, OrgSettings, Participant,
-  ScimToken, SessionInfo, SystemInfo, Usage, Violation, Authority,
+  LlmConfig, LlmConfigInput, MandateInput, Me, Meenoe, MeenoeCreateInput, Member, Message, NewScimToken, NewWebhook, Org,
+  OrgRole, OrgSettings, Participant, ScimToken, SessionInfo, SystemInfo, Usage, Violation, Authority, WebhookDelivery,
+  WebhookInput, WebhookList,
 } from '../types'
 
 // ---- session: the backend holds it in an HttpOnly cookie; we only keep the CSRF token it hands us via /api/me
@@ -111,6 +112,14 @@ export const api = {
   audit: (event_type?: string, limit?: number) => get<AuditEvent[]>(`/api/org/audit${qs({ event_type, limit })}`),
   verifyAudit: () => get<ChainCheck>('/api/org/audit/verify'),
   usage: () => get<Usage>('/api/org/usage'),
+  llmConfig: () => get<LlmConfig>('/api/org/llm'),
+  saveLlmConfig: (c: LlmConfigInput) => put<LlmConfig>('/api/org/llm', c),
+  resetLlmConfig: () => del<LlmConfig>('/api/org/llm'),
+  webhooks: () => get<WebhookList>('/api/org/webhooks'),
+  createWebhook: (w: WebhookInput) => post<NewWebhook>('/api/org/webhooks', w),
+  deleteWebhook: (id: string) => del<{ ok: boolean }>(`/api/org/webhooks/${encodeURIComponent(id)}`),
+  testWebhook: (id: string) => post<{ queued: number }>(`/api/org/webhooks/${encodeURIComponent(id)}/test`),
+  webhookDeliveries: (id: string) => get<WebhookDelivery[]>(`/api/org/webhooks/${encodeURIComponent(id)}/deliveries`),
   // the app
   system: () => get<SystemInfo>('/api/system'),
   users: () => get<DirectoryUser[]>('/api/users'),

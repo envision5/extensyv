@@ -54,6 +54,7 @@ def create_meenoe(s: Session, org_id: str, owner_id: str, *, title: str, objecti
                     constraints=cons, org_id=org_id, owner_id=owner_id, start_time=to_utc(start_time),
                     duration_minutes=duration_minutes)
     s.add(meenoe)
+    s.flush()  # the Meenoe row first: row-level security checks mandates against it
     s.add(Mandate(meenoe_id=meenoe.id, user_id=owner_id, authority_level="decider"))
     seen = {owner_id}
     for inv in invitees or []:

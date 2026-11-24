@@ -193,12 +193,13 @@ def test_production_settings_refuse_unsafe_configuration():
     with pytest.raises(ValueError) as e:
         Settings(env="production", _env_file=None)
     msg = str(e.value)
-    for needle in ("OIDC_ISSUER", "PostgreSQL", "https", "REDIS_URL"):
+    for needle in ("OIDC_ISSUER", "PostgreSQL", "https", "REDIS_URL", "DATA_ENCRYPTION_KEYS"):
         assert needle in msg
     with pytest.raises(ValueError):
         Settings(env="production", dev_login_enabled=True, oidc_issuer=ISSUER, oidc_client_id="x",
                  db_url="postgresql://u:p@db/meenoe", public_url="https://app.example", redis_url="redis://r",
                  _env_file=None)
     ok = Settings(env="production", oidc_issuer=ISSUER, oidc_client_id="x", db_url="postgresql://u:p@db/meenoe",
-                  public_url="https://app.example", redis_url="redis://r", _env_file=None)
+                  public_url="https://app.example", redis_url="redis://r",
+                  data_encryption_keys="k1:" + "A" * 43 + "=", _env_file=None)
     assert ok.cookie_name == "__Host-meenoe_session" and ok.secure_cookies and not ok.show_docs

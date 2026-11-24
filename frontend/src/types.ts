@@ -314,3 +314,59 @@ export interface Usage {
   budget: number | null
   months: { month: string; calls: number; prompt_tokens: number; completion_tokens: number; by_station: Record<string, number> }[]
 }
+export type LlmProvider = 'openai' | 'ollama'
+export type LlmConfig =
+  | { configured: false; source: 'platform'; provider: string }
+  | {
+    configured: true
+    source: 'organization'
+    provider: LlmProvider
+    base_url: string
+    model: string
+    has_api_key: boolean
+    updated_by: string
+    updated_at: string
+  }
+/** `api_key`: omit to keep the stored key, "" to remove it, a value to replace it. */
+export interface LlmConfigInput {
+  provider: LlmProvider
+  base_url: string
+  model: string
+  api_key?: string
+}
+export type WebhookKind = 'slack' | 'teams' | 'generic'
+export interface Webhook {
+  id: string
+  kind: WebhookKind
+  name: string
+  url_hint: string
+  events: string[]
+  active: boolean
+  created_by: string
+  created_at: string
+  last_status: string | null
+  last_delivery_at: string | null
+}
+/** Only generic webhooks come back with a signing secret, once. */
+export interface NewWebhook extends Webhook {
+  signing_secret?: string
+}
+export interface WebhookList {
+  events: string[]
+  webhooks: Webhook[]
+}
+export interface WebhookInput {
+  kind: WebhookKind
+  name: string
+  url: string
+  events: string[]
+}
+export interface WebhookDelivery {
+  id: string
+  event: string
+  status: 'queued' | 'sending' | 'sent' | 'failed'
+  attempts: number
+  last_error: string | null
+  created_at: string
+  sent_at: string | null
+}

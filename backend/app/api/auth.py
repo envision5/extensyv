@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 from .. import metrics
 from ..auth import login as login_svc
 from ..auth.oidc import OIDCError, org_aliases
+from .. import tenancy
 from ..config import get_settings
 from ..db import get_session
 from ..models import AuthSession, LoginState, Membership, User
@@ -231,7 +232,8 @@ def switch_org(body: SwitchOrgIn, request: Request, auth: Auth = Depends(auth_co
     row.org_id = body.org_id
     s.add(row)
     s.commit()
-    audit.record(body.org_id, "org_switched", auth.user.id, target_id=auth.user.id, ip=ip_of(request))
+    with tenancy.as_tenant(body.org_id):  # the event belongs to the organization being entered
+        audit.record(body.org_id, "org_switched", auth.user.id, target_id=auth.user.id, ip=ip_of(request))
     return {"ok": True}
 
 

@@ -7,6 +7,7 @@ from sqlmodel import Session, select
 
 from ..agents.offline import fmt_money, profile
 from ..agents.schemas import CardInput, ConvergenceOutput, ObjectionInput
+from .. import crypto
 from ..db import session_scope
 from ..events import hub
 from ..models import Card, Decision, Meenoe, User
@@ -112,6 +113,9 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
     hub.publish({"type": "card_created", "card_id": card.id, "decision_id": decision_id}, meenoe_id, {decider})
     hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
     notify.card_waiting(org_id, decider, title)
+    from . import webhooks
+    webhooks.emit(org_id, "card_created", f"Decision needed: {title}",
+                  f"A {kind} card is waiting for {ctx.name(decider)}.", "/inbox")
     return card
 
 
@@ -183,7 +187,7 @@ async def respond(rt: "Runtime", card_id: str, user_id: str, response: str, opti
         await decisions.commit(rt, decision_id=decision_id, user_id=user_id, option_id=chosen, note=note,
                                card_id=card_id, via="card")
         ledger.record(meenoe_id, "card_response", user_id,
-                      {"card_id": card_id, "response": "approve", "option_id": chosen, "note": note}, decision_id)
+                      {"card_id": card_id, "response": "approve", "option_id": chosen, "note": crypto.seal(user_id, note)}, decision_id)
     elif response == "object":
         if not (note and note.strip()):
             raise Invalid("Say why you object: your agents need it")
@@ -195,7 +199,7 @@ async def respond(rt: "Runtime", card_id: str, user_id: str, response: str, opti
             s.add(c)
             s.commit()
         ledger.record(meenoe_id, "card_response", user_id,
-                      {"card_id": card_id, "response": "takeover", "note": note}, decision_id)
+                      {"card_id": card_id, "response": "takeover", "note": crypto.seal(user_id, note)}, decision_id)
         await decisions.takeover(rt, decision_id, user_id, via="card")
         if note and note.strip():
             await messages.post_human(rt, user_id=user_id, decision_id=decision_id, content=note.strip())
@@ -215,7 +219,7 @@ async def _object(rt: "Runtime", card_id: str, user_id: str, note: str) -> None:
         s.add(card)
         s.commit()
         meenoe_id, decision_id, iteration = card.meenoe_id, d.id, d.iteration
-    ledger.record(meenoe_id, "card_response", user_id, {"card_id": card_id, "response": "object", "note": note},
+    ledger.record(meenoe_id, "card_response", user_id, {"card_id": card_id, "response": "object", "note": crypto.seal(user_id, note)},
                   decision_id)
     await messages.post_human(rt, user_id=user_id, decision_id=decision_id, content=note, kind="directive",
                               meta={"source": "card_objection", "card_id": card_id})

@@ -161,3 +161,89 @@ def usage(auth: Auth = Depends(require_admin), s: Session = Depends(get_session)
     return {"budget": auth.org.settings.get("llm_monthly_call_budget"),
             "months": [{"month": r.month, "calls": r.calls, "prompt_tokens": r.prompt_tokens,
                         "completion_tokens": r.completion_tokens, "by_station": r.by_station} for r in rows]}
+
+# ----------------------------------------------------------------------------------------------- own LLM provider
+class LlmConfigIn(BaseModel):
+    provider: Literal["openai", "ollama"] = "openai"
+    base_url: str = Field(max_length=500)
+    model: str = Field(min_length=1, max_length=200)
+    api_key: str | None = Field(default=None, max_length=500)  # omit to keep the stored key, "" to remove it
+
+
+@router.get("/llm")
+def get_llm(auth: Auth = Depends(require_admin), s: Session = Depends(get_session)):
+    from ..models import OrgLlmConfig
+    from ..services import llm_config
+    return llm_config.out(s.get(OrgLlmConfig, auth.org.id))
+
+
+@router.put("/llm")
+def put_llm(body: LlmConfigIn, request: Request, auth: Auth = Depends(require_admin),
+            s: Session = Depends(get_session)):
+    from ..services import llm_config
+    row = llm_config.save(s, auth.org.id, auth.user.id, provider=body.provider, base_url=body.base_url,
+                          model=body.model, api_key=body.api_key, ip=ip_of(request))
+    return llm_config.out(row)
+
+
+@router.delete("/llm")
+def delete_llm(request: Request, auth: Auth = Depends(require_admin), s: Session = Depends(get_session)):
+    from ..services import llm_config
+    llm_config.delete(s, auth.org.id, auth.user.id, ip=ip_of(request))
+    return llm_config.out(None)
+
+
+# ----------------------------------------------------------------------------------------------- webhooks
+class WebhookIn(BaseModel):
+    kind: Literal["slack", "teams", "generic"]
+    name: str = Field(default="", max_length=80)
+    url: str = Field(max_length=2000)
+    events: list[str] = Field(default_factory=lambda: ["card_created", "decision_made"], max_length=10)
+
+
+@router.get("/webhooks")
+def list_webhooks(auth: Auth = Depends(require_admin), s: Session = Depends(get_session)):
+    from ..models import Webhook
+    from ..services import webhooks
+    rows = s.exec(select(Webhook).where(Webhook.org_id == auth.org.id).order_by(Webhook.created_at)).all()
+    return {"events": list(webhooks.EVENTS), "webhooks": [webhooks.webhook_out(w) for w in rows]}
+
+
+@router.post("/webhooks", status_code=201)
+def create_webhook(body: WebhookIn, request: Request, auth: Auth = Depends(require_admin),
+                   s: Session = Depends(get_session)):
+    from ..services import webhooks
+    w, secret = webhooks.create(s, auth.org.id, auth.user.id, kind=body.kind, name=body.name, url=body.url,
+                                events=body.events, ip=ip_of(request))
+    out = webhooks.webhook_out(w)
+    if secret:
+        out["signing_secret"] = secret  # shown once; verify X-Meenoe-Signature with it
+    return out
+
+
+@router.delete("/webhooks/{webhook_id}")
+def delete_webhook(webhook_id: str, request: Request, auth: Auth = Depends(require_admin),
+                   s: Session = Depends(get_session)):
+    from ..services import webhooks
+    webhooks.remove(s, auth.org.id, auth.user.id, webhook_id, ip=ip_of(request))
+    return {"ok": True}
+
+
+@router.post("/webhooks/{webhook_id}/test")
+def test_webhook(webhook_id: str, auth: Auth = Depends(require_admin), s: Session = Depends(get_session)):
+    from ..services import webhooks
+    w = webhooks.get(s, auth.org.id, webhook_id)
+    queued = webhooks.emit(auth.org.id, "test", "Meenoe test notification",
+                           f"{auth.user.name} sent a test from {auth.org.name}.", "/", only=w.id)
+    return {"queued": queued}
+
+
+@router.get("/webhooks/{webhook_id}/deliveries")
+def webhook_deliveries(webhook_id: str, auth: Auth = Depends(require_admin), s: Session = Depends(get_session)):
+    from ..models import WebhookDelivery
+    from ..services import webhooks
+    webhooks.get(s, auth.org.id, webhook_id)
+    rows = s.exec(select(WebhookDelivery).where(WebhookDelivery.webhook_id == webhook_id)
+                  .order_by(WebhookDelivery.created_at.desc()).limit(50)).all()
+    return [{"id": d.id, "event": d.event, "status": d.status, "attempts": d.attempts, "last_error": d.last_error,
+             "created_at": iso(d.created_at), "sent_at": iso(d.sent_at)} for d in rows]

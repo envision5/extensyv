@@ -128,8 +128,9 @@ The Playwright run needs `npx playwright install chromium` once, uses its own da
 
 ## Limits of 1.0
 
-- Tenant isolation is enforced in the application (one access check, covered by tests); PostgreSQL row-level
-  security as a second layer is not in place yet.
-- Erasure anonymises people everywhere except inside ledger payloads, which are kept as business records.
-- One LLM provider per deployment (no per-organization keys yet); e-mail is the only notification channel (no
-  Slack/Teams); a linear authority model; no calibration or outcome tracking.
+- Row-level security protects tenant data on PostgreSQL only; on SQLite (development) isolation is the
+  application check alone.
+- Key-encryption keys come from configuration; a cloud KMS integration is not included.
+- Decision content written by agents and option details stay readable in ledgers after a person is erased (only
+  the person's own free text is crypto-shredded).
+- A linear authority model; no calibration or outcome tracking.

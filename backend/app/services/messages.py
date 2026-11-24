@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from sqlmodel import Session
 
 from ..agents.schemas import ProposalOutput
+from .. import crypto
 from ..db import session_scope
 from ..events import hub
 from ..models import Decision, DeliberationMessage, Mandate, Meenoe
@@ -169,7 +170,7 @@ async def post_human(rt: "Runtime", *, user_id: str, decision_id: str, content: 
                                   content=content.strip(), meta=meta or {})
         meenoe_id = meenoe.id
     stored = await _persist(rt, msg)
-    ledger.record(meenoe_id, "human_intervention", user_id, {"kind": kind, "content": content.strip()}, decision_id)
+    ledger.record(meenoe_id, "human_intervention", user_id, {"kind": kind, "content": crypto.seal(user_id, content.strip())}, decision_id)
     return stored
 
 

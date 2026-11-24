@@ -5,7 +5,7 @@ import { Badge, Button, ErrorNote, Field, Input, Panel } from '../../components/
 import { when } from '../../lib/format'
 import type { NewScimToken } from '../../types'
 
-function CopyButton({ value }: { value: string }) {
+export function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
   return (
     <Button size="sm" type="button" onClick={() => navigator.clipboard?.writeText(value).then(() => setCopied(true))}>

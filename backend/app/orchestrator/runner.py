@@ -87,6 +87,8 @@ class Orchestrator:
                     await self.tick()
                     await self._reap()
                     await notify.deliver_pending()
+                    from ..services import webhooks
+                    await webhooks.deliver_pending()
                     await self._hourly()
             except asyncio.CancelledError:
                 raise
@@ -217,6 +219,8 @@ class Orchestrator:
         ledger.record(meenoe_id, "meenoe_started", actor_id, {"channel_id": channel_id, "bus": self.rt.bus.name,
                                                               "decisions": open_ids})
         hub.publish({"type": "meenoe_updated"}, meenoe_id)
+        decisions._emit(meenoe_id, "meenoe_started", f"Deliberation started: {title}",
+                        f"{len(open_ids)} decision(s) on the agenda.", f"/meenoes/{meenoe_id}/room")
         for did in open_ids:
             await self.start_decision(did)
         await decisions.maybe_close(self.rt, meenoe_id)
@@ -254,6 +258,8 @@ class Orchestrator:
             d = s.get(Decision, decision_id)
             m = s.get(Meenoe, d.meenoe_id) if d else None
         current_org.set(m.org_id if m else None)  # LLM calls in this task count against this organization
+        from .. import tenancy
+        tenancy.current_tenant.set(m.org_id if m else None)  # and every query in it is RLS-scoped to it
         try:
             await self.run_iteration(decision_id)
         except Halted:

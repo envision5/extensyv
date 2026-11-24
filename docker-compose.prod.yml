@@ -13,7 +13,10 @@ x-backend: &backend
   environment: &backend-env
     ENV: ${MEENOE_ENV:-production}
     PUBLIC_URL: ${PUBLIC_URL}
-    DB_URL: postgresql://meenoe:${POSTGRES_PASSWORD}@postgres:5432/meenoe
+    # API and workers connect as meenoe_app: not the owner, so row-level security applies (migrate uses the owner)
+    DB_URL: postgresql://meenoe_app:${APP_DB_PASSWORD}@postgres:5432/meenoe
+    DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS}
+    OUTBOUND_ALLOW_HOSTS: ${OUTBOUND_ALLOW_HOSTS:-}
     REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
     OIDC_ISSUER: ${AUTH_URL}/realms/meenoe
     OIDC_DISCOVERY_URL: http://keycloak:8080/realms/meenoe
@@ -50,6 +53,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: meenoe
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./deploy/postgres/init-keycloak-db.sh:/docker-entrypoint-initdb.d/10-keycloak.sh:ro
@@ -102,6 +106,9 @@ services:
     <<: *backend
     restart: "no"
     command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *backend-env
+      DB_URL: postgresql://meenoe:${POSTGRES_PASSWORD}@postgres:5432/meenoe  # the owner runs DDL
     depends_on:
       postgres: {condition: service_healthy}
 

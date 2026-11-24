@@ -1,0 +1,38 @@
+# Worker image with full-agent advocates: the Meenoe backend plus Node and the forked DeepSeek Harness build.
+#   docker build -f harness/Dockerfile.worker -t meenoe-worker .      (context: repository root)
+# The API image (backend/Dockerfile) stays small; only workers run agent processes.
+
+# ---- 1. the fork: upstream at the pinned tag + harness/patches
+FROM node:24.22-bookworm AS fork
+RUN apt-get update && apt-get install -y --no-install-recommends git python3 build-essential ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN corepack enable
+WORKDIR /opt/dsh
+COPY harness/UPSTREAM harness/patches/ /patches/
+RUN git clone --depth 1 --branch "$(cat /patches/UPSTREAM)" https://github.com/deepseek-ai/deepseek-harness . \
+    && git -c user.name=meenoe -c user.email=build@meenoe.invalid am /patches/*.patch
+RUN pnpm install --frozen-lockfile && pnpm run build:artifacts
+
+# ---- 2. the backend's Python environment
+FROM python:3.12-slim-bookworm AS py
+ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /src
+COPY backend/pyproject.toml ./
+COPY backend/app ./app
+RUN python -m venv /opt/venv && /opt/venv/bin/pip install . "deepseek-harness-sdk==0.2.2rc2"
+
+# ---- 3. runtime
+FROM python:3.12-slim-bookworm
+COPY --from=fork /usr/local/bin/node /usr/local/bin/node
+COPY --from=fork /opt/dsh /opt/dsh
+COPY --from=py /opt/venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 ENV=production RUN_WORKER=true \
+    AGENT_ENGINE=harness HARNESS_ENTRY=/opt/dsh/apps/cli/lib/bin.js HARNESS_HOME=/agents
+RUN groupadd --system --gid 10001 meenoe && useradd --system --uid 10001 --gid meenoe --home-dir /agents meenoe \
+    && mkdir -p /agents && chown 10001:10001 /agents
+WORKDIR /app
+COPY backend/app ./app
+COPY backend/alembic.ini ./
+COPY backend/migrations ./migrations
+USER 10001:10001
+CMD ["python", "-m", "app.worker"]

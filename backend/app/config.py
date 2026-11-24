@@ -112,6 +112,7 @@ class Settings(BaseSettings):
     harness_timeout_seconds: float = 240.0  # per agent turn; the process is killed when it is exceeded
     harness_max_tokens: int = 8192
     harness_max_parallel: int = 2  # agents working at the same time (protects the provider's rate limit)
+    harness_llm_retries: int = 10  # model-request retries inside an agent turn (rate limits, 5xx), with backoff
     harness_fallback: bool = True  # on a harness failure, the classic single-call station answers (and says so)
     mcp_internal_url: str = "http://127.0.0.1:8000/mcp/"  # how agent runtimes reach Meenoe's tool server
     searxng_url: str = "http://127.0.0.1:8888"

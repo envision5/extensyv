@@ -28,6 +28,10 @@ Local runs use **development sign-in**: the login page lists the seeded people o
 | API docs | http://127.0.0.1:8000/docs |
 | SwarmChat | http://127.0.0.1:8484 (`swarmchat view --data .data/swarmchat` opens its live viewer) |
 
+## Full-agent advocates
+
+Set `AGENT_ENGINE=harness` and each participant's advocate becomes a full agent: Meenoe's own tools over MCP (decision context, the principal's mandate, constraint checks, exact cost arithmetic, precedents), web search through a private SearXNG instance, page reading, subagents and memory across rounds. It runs on a fork of DeepSeek Harness built by `.\scripts\harness.ps1`. The Room shows what each agent did under "Show work", live while it works. Details: [docs/AGENTS.md](docs/AGENTS.md).
+
 ## Using a real model
 
 Out of the box `LLM_PROVIDER=mock`: a deterministic offline stand-in, so the whole loop works with no key. The header shows `LLM: mock` when it is in use. To use a real model, edit `backend/.env`:

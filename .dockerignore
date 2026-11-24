@@ -1,0 +1,15 @@
+# Build context for images built from the repository root (harness/Dockerfile.worker).
+deepseek-harness
+ZCode
+swarmchat
+.data
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+**/*.db
+**/*.db-*
+backend/.env
+deploy/.env
+frontend
+docs

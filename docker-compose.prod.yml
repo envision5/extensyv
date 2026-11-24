@@ -38,6 +38,10 @@ x-backend: &backend
     LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
     BUS: ${BUS:-local}
     STEP_DELAY_SECONDS: ${STEP_DELAY_SECONDS:-0.8}
+    # Full-agent advocates run in the worker (harness/Dockerfile.worker); the api serves their tools at /mcp.
+    SEARXNG_URL: http://searxng:8080
+    MCP_INTERNAL_URL: http://api:8000/mcp/
+    HARNESS_MAX_PARALLEL: ${HARNESS_MAX_PARALLEL:-2}
   read_only: true
   tmpfs: [/tmp]
   security_opt: ["no-new-privileges:true"]
@@ -125,10 +129,17 @@ services:
 
   worker:
     <<: *backend
+    build:
+      context: .
+      dockerfile: harness/Dockerfile.worker
+    image: meenoe-worker:${MEENOE_VERSION:-latest}
     command: ["python", "-m", "app.worker"]
     environment:
       <<: *backend-env
       RUN_WORKER: "true"
+      AGENT_ENGINE: ${AGENT_ENGINE:-harness}
+    volumes:
+      - agent-homes:/agents   # each advocate's persisted sessions (memory across rounds)
     deploy:
       replicas: ${WORKER_REPLICAS:-1}
     healthcheck:
@@ -136,6 +147,16 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
+
+  # Private metasearch for the agents' web_search: no published port, no public access.
+  searxng:
+    image: searxng/searxng:latest
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET}
+    volumes:
+      - ./deploy/searxng/settings.yml:/etc/searxng/settings.yml:ro
+    networks: [backend]
 
   web:
     build: ./frontend
@@ -156,6 +177,7 @@ services:
 
 volumes:
   postgres-data:
+  agent-homes:
 
 networks:
   backend:

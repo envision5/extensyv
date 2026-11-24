@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { applyAgentEvent, resetWorkingAgents } from './agentWork'
 import { connectLive, type LiveEvent, type LiveStatus } from './ws'
 
 let status: LiveStatus = 'closed'
@@ -42,6 +43,10 @@ export function keysFor(e: LiveEvent): unknown[][] {
     case 'meenoe_updated':
       keys.push(['meenoes'], ['meenoe', e.meenoe_id], ['decisions'])
       break
+    case 'agent_working':
+      // The finished message arrives as its own message event; refreshing here is a harmless backstop.
+      if (e.state === 'end' && d) keys.push(['messages', d])
+      break
     case 'ledger_event':
       keys.push(['ledger'])
       break
@@ -56,12 +61,20 @@ export function useLiveUpdates(sessionKey: string | null) {
   const qc = useQueryClient()
   useEffect(() => {
     if (!sessionKey) {
+      resetWorkingAgents()
       setStatus('closed')
       return
     }
     return connectLive(
-      (e) => keysFor(e).forEach((queryKey) => qc.invalidateQueries({ queryKey })),
-      setStatus,
+      (e) => {
+        applyAgentEvent(e)
+        keysFor(e).forEach((queryKey) => qc.invalidateQueries({ queryKey }))
+      },
+      (s) => {
+        // While the socket is down, end events can be missed: drop the live cards rather than leave them stuck.
+        if (s === 'closed') resetWorkingAgents()
+        setStatus(s)
+      },
       () => qc.invalidateQueries({ queryKey: ['me'] }),
     )
   }, [sessionKey, qc])

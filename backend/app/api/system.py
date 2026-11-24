@@ -60,6 +60,10 @@ def prometheus(request: Request):
 async def system(rt: Runtime = Depends(runtime), auth: Auth = Depends(auth_context)):
     out = {"llm": rt.llm.describe(), "step_delay_seconds": rt.settings.step_delay_seconds,
            "version": rt.settings.version, "env": rt.settings.env}
+    pool = getattr(rt.stations, "pool", None)
+    problem = pool.engine.problem() if pool is not None else None
+    out["agents"] = {"engine": "harness" if pool is not None and problem is None else "stations",
+                     "configured": rt.settings.agent_engine, **({"detail": problem} if problem else {})}
     if auth.is_admin:
         out["bus"] = await rt.bus.status()
     else:

@@ -34,9 +34,16 @@ def build_runtime(settings: Settings | None = None, llm: LLMClient | None = None
     inner = llm or build_client(settings)
     metered = inner if isinstance(inner, MeteredClient) else MeteredClient(inner)
     rt = Runtime(settings=settings, llm=metered, bus=bus or build_bus(settings),
-                 stations=stations or default_stations(), oidc=OIDCProvider(settings, oidc_http), orchestrator=None)
+                 stations=stations or _stations(settings), oidc=OIDCProvider(settings, oidc_http), orchestrator=None)
     rt.orchestrator = Orchestrator(rt)
     return rt
+
+
+def _stations(settings: Settings) -> Stations:
+    if settings.agent_engine == "harness":
+        from .agents.agentic import harness_stations
+        return harness_stations(default_stations(), settings)
+    return default_stations()
 
 
 def set_runtime(rt: Runtime | None) -> None:

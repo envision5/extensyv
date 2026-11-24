@@ -18,3 +18,9 @@ deploy/.env
 deploy/.env.local
 .e2e*.db*
 
+
+# Nested checkouts: the harness fork is rebuilt from harness/patches (scripts/harness.ps1); ZCode is reference only
+/deepseek-harness/
+/ZCode/
+backend/pip/
+

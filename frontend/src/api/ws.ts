@@ -1,3 +1,5 @@
+import type { AgentStation, AgentStep } from '../types'
+
 export interface LiveEvent {
   type: string
   meenoe_id?: string
@@ -5,6 +7,11 @@ export interface LiveEvent {
   card_id?: string
   event_type?: string
   message_id?: string
+  // agent_working / agent_step
+  user_id?: string
+  station?: AgentStation
+  state?: 'start' | 'end'
+  step?: AgentStep
 }
 
 export type LiveStatus = 'connecting' | 'open' | 'closed'

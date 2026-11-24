@@ -65,6 +65,19 @@ def forget(org_id: str) -> None:
         _cache.pop(org_id, None)
 
 
+def endpoint_for(org_id: str) -> dict[str, str] | None:
+    """The organization's own endpoint for agent harnesses (base_url, model, api_key), or None for the platform's."""
+    from ..db import session_scope
+    with session_scope() as s:
+        row = s.get(OrgLlmConfig, org_id)
+        if row is None:
+            return None
+        outbound.check_url(row.base_url)
+        key = crypto.decrypt_secret(row.api_key_enc, owner=org_id, purpose=PURPOSE) if row.api_key_enc else "none"
+        base = row.base_url.rstrip("/") + ("/v1" if row.provider == "ollama" and not row.base_url.rstrip("/").endswith("/v1") else "")
+        return {"base_url": base, "model": row.model, "api_key": key}
+
+
 def client_for(org_id: str) -> LLMClient | None:
     """The organization's own client, or None to use the platform default."""
     from ..db import session_scope

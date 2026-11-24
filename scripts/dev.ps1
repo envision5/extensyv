@@ -68,6 +68,15 @@ if (-not $NoSwarmChat) {
   $env:BUS = 'auto'
 } else { $env:BUS = 'local' }
 
+# SearXNG: web search for the advocate agents (full-agent engine). Its own container, bound to localhost only.
+if (Get-Command docker -ErrorAction SilentlyContinue) {
+  $sx = docker ps -a --filter name=^meenoe-searxng$ --format '{{.Status}}' 2>$null
+  if (-not $sx) {
+    docker run -d --name meenoe-searxng -p 127.0.0.1:8888:8080 -e SEARXNG_SECRET=meenoe-dev-secret `
+      -v "$root\deploy\searxng\settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng:latest | Out-Null
+    Write-Host '  started searxng (docker, http://127.0.0.1:8888)'
+  } elseif ($sx -notmatch '^Up') { docker start meenoe-searxng | Out-Null; Write-Host '  started searxng' }
+} else { Write-Warning 'Docker not found: agents will run without web search.' }
 # Development sign-in (one click per seeded person). Never enable it in production: the app refuses to start.
 $env:DEV_LOGIN_ENABLED = 'true'
 Push-Location $backend

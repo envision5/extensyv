@@ -124,6 +124,37 @@ export interface Message {
   created_at: string
 }
 
+// ---- full agent (harness) runs: how an agent message was produced, and the steps streamed while it works
+/** `actor` is "agent" or "subagent:<label>"; `t` is seconds since the agent started. */
+interface StepBase { actor: string; t: number }
+export type AgentStep = StepBase & (
+  | { kind: 'tool_call'; tool: string; input: string; id: string }
+  | { kind: 'tool_result'; tool: string; output: string; error: boolean; id: string }
+  | { kind: 'subagent'; label: string }
+  | { kind: 'message'; text: string }
+  | { kind: 'thinking'; text: string }
+  | { kind: 'retry'; attempt: number; of: number; reason: string }
+  | { kind: 'error'; code: string; message: string }
+)
+export interface HarnessRun {
+  engine: 'harness'
+  seconds: number
+  model_requests: number
+  tool_calls: number
+  web_searches: number
+  web_fetches: number
+  subagents: string[]
+  sources: string[]
+  steps: AgentStep[]
+}
+/** The full agent failed and the classic single model call answered instead. */
+export interface LlmFallbackRun {
+  engine: 'llm'
+  fallback_reason: string
+}
+export type AgentRun = HarnessRun | LlmFallbackRun
+export type AgentStation = 'proposal' | 'evidence' | 'objection'
+
 export interface CardAction {
   id: 'approve' | 'object' | 'takeover'
   label: string
@@ -189,6 +220,7 @@ export interface LedgerEvent {
 export interface SystemInfo {
   llm: { provider: string; model?: string; base_url?: string }
   bus: { bus: string; connected: boolean; detail: string }
+  agents?: { engine: 'harness' | 'stations'; configured: string; detail?: string }
   step_delay_seconds: number
   version: string
 }

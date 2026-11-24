@@ -39,22 +39,32 @@ def calls_this_month(org_id: str) -> int:
         return row.calls if row else 0
 
 
-def record(org_id: str, station: str, prompt_tokens: int, completion_tokens: int) -> None:
+def check_budget(org_id: str, station: str) -> None:
+    """Raise BudgetExceeded when the organization's monthly call budget is used up."""
+    with session_scope() as s:
+        org = s.get(Organization, org_id)
+        budget = org.settings.get("llm_monthly_call_budget") if org else None
+    if budget and calls_this_month(org_id) >= int(budget):
+        metrics.llm_calls.labels(station, "harness", "over_budget").inc()
+        raise BudgetExceeded("this organization's monthly LLM budget is used up")
+
+
+def record(org_id: str, station: str, prompt_tokens: int, completion_tokens: int, calls: int = 1) -> None:
     m = month()
     for _ in range(2):
         with session_scope() as s:
             n = s.execute(update(LlmUsage).where(LlmUsage.org_id == org_id, LlmUsage.month == m).values(
-                calls=LlmUsage.calls + 1, prompt_tokens=LlmUsage.prompt_tokens + prompt_tokens,
+                calls=LlmUsage.calls + calls, prompt_tokens=LlmUsage.prompt_tokens + prompt_tokens,
                 completion_tokens=LlmUsage.completion_tokens + completion_tokens)).rowcount
             if n:
                 row = s.exec(select(LlmUsage).where(LlmUsage.org_id == org_id, LlmUsage.month == m)).first()
-                row.by_station = {**row.by_station, station: row.by_station.get(station, 0) + 1}
+                row.by_station = {**row.by_station, station: row.by_station.get(station, 0) + calls}
                 s.add(row)
                 s.commit()
                 return
             try:
-                s.add(LlmUsage(org_id=org_id, month=m, calls=1, prompt_tokens=prompt_tokens,
-                               completion_tokens=completion_tokens, by_station={station: 1}))
+                s.add(LlmUsage(org_id=org_id, month=m, calls=calls, prompt_tokens=prompt_tokens,
+                               completion_tokens=completion_tokens, by_station={station: calls}))
                 s.commit()
                 return
             except IntegrityError:  # another process created the row first: retry the update

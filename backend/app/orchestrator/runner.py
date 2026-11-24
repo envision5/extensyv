@@ -40,6 +40,15 @@ if TYPE_CHECKING:  # pragma: no cover
 log = logging.getLogger("meenoe.orchestrator")
 
 
+def _with_trace(out, ctx: DeliberationContext, station: str, user_id: str) -> dict:  # noqa: ANN001
+    """The station output as message metadata, plus how the agent produced it (harness trace) when known."""
+    meta = out.model_dump()
+    trace = ctx.traces.get((station, user_id))
+    if trace:
+        meta["agent"] = trace
+    return meta
+
+
 class Orchestrator:
     """Runs deliberation. Web processes only enqueue jobs; worker processes (RUN_WORKER=true) execute them.
 
@@ -74,6 +83,9 @@ class Orchestrator:
         for t in [*self._background, *running]:
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await t
+        pool = getattr(self.rt.stations, "pool", None)
+        if pool is not None:
+            await asyncio.to_thread(pool.close_all)
         if self.rt.settings.run_worker:
             jobs.release_lease("scheduler", self.worker_id)
             for did in jobs.release_owned(self.worker_id):
@@ -261,7 +273,7 @@ class Orchestrator:
         from .. import tenancy
         tenancy.current_tenant.set(m.org_id if m else None)  # and every query in it is RLS-scoped to it
         try:
-            await self.run_iteration(decision_id)
+            await self._run_and_release(decision_id)
         except Halted:
             with session_scope() as s:
                 d = s.get(Decision, decision_id)
@@ -283,6 +295,15 @@ class Orchestrator:
                                        f"Deliberation stopped by an error: {str(e)[:200]}. "
                                        "The decider or owner can resume it.", {"error": True})
             hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+
+    async def _run_and_release(self, decision_id: str) -> None:
+        """One iteration; afterwards the advocates' harness processes are released (their sessions persist)."""
+        try:
+            await self.run_iteration(decision_id)
+        finally:
+            pool = getattr(self.rt.stations, "pool", None)
+            if pool is not None:
+                await asyncio.to_thread(pool.release, decision_id)
 
     async def _checkpoint(self, decision_id: str) -> None:
         """Called between steps: stop quickly if a human took over or the decision was settled."""
@@ -355,7 +376,7 @@ class Orchestrator:
         for u, out in sealed.items():
             await self._checkpoint(decision_id)
             await messages.admit_agent(rt, decision_id=decision_id, user_id=u, kind="proposal", round=int(rnd),
-                                       content=out.position, meta=out.model_dump())  # type: ignore[attr-defined]
+                                       content=out.position, meta=_with_trace(out, ctx, "proposal", u))
             await self._pause()
 
         # ---- R2: evidence, then the first convergence check
@@ -370,7 +391,7 @@ class Orchestrator:
             lines += [f"- {ctx.label(f.option_id)}: {f.fact}" for f in ev.oppose]  # type: ignore[attr-defined]
             if lines:
                 await messages.admit_agent(rt, decision_id=decision_id, user_id=u, kind="evidence", round=int(rnd),
-                                           content="\n".join(lines), meta=ev.model_dump())  # type: ignore[attr-defined]
+                                           content="\n".join(lines), meta=_with_trace(ev, ctx, "evidence", u))
                 await self._pause()
         conv = await self._converge(decision_id, int(rnd), "after evidence")
 
@@ -392,7 +413,7 @@ class Orchestrator:
                     continue
                 await self._checkpoint(decision_id)
                 await messages.admit_agent(rt, decision_id=decision_id, user_id=u, kind="objection", round=int(rnd),
-                                           content=ob.objection, meta=ob.model_dump())  # type: ignore[attr-defined]
+                                           content=ob.objection, meta=_with_trace(ob, ctx, "objection", u))
                 await self._pause()
             rnd = next_round(rnd)
 
@@ -405,7 +426,7 @@ class Orchestrator:
                 ProposalInput(mode="synthesis", user_id=u), ctx))
             out = res.get(ctx.decider_id)
             if out is not None:
-                meta = out.model_dump()  # type: ignore[attr-defined]
+                meta = _with_trace(out, ctx, "proposal", ctx.decider_id)
                 meta["synthesis"] = True
                 await messages.admit_agent(rt, decision_id=decision_id, user_id=ctx.decider_id, kind="revision",
                                            round=int(rnd), content=out.position, meta=meta)  # type: ignore[attr-defined]
@@ -417,7 +438,7 @@ class Orchestrator:
         for u, out in revs.items():
             await self._checkpoint(decision_id)
             await messages.admit_agent(rt, decision_id=decision_id, user_id=u, kind="revision", round=int(rnd),
-                                       content=out.position, meta=out.model_dump())  # type: ignore[attr-defined]
+                                       content=out.position, meta=_with_trace(out, ctx, "proposal", u))
             await self._pause()
 
         # ---- final convergence check, then the card

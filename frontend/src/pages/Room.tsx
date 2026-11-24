@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
+import AgentsWorking from '../components/AgentsWorking'
 import ChannelMessage from '../components/ChannelMessage'
 import RoundHeader from '../components/RoundHeader'
 import { Avatar, Badge, Button, ErrorNote, Panel, Select, Textarea, cn } from '../components/ui'
@@ -168,6 +169,7 @@ export default function Room() {
                     {g.messages.map((x) => <ChannelMessage key={x.id} m={x} />)}
                   </div>
                 ))}
+                <AgentsWorking decisionId={d.id} nameOf={nameOf} />
                 {count === 0 && <p className="py-10 text-center text-sm text-slate-400">Nothing yet. The agents speak when the Meenoe starts.</p>}
                 <div ref={bottom} />
               </div>

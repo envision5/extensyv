@@ -69,6 +69,8 @@ class DeliberationContext:
     signoff_roles: set[str] = field(default_factory=set)
     llm: LLMClient | None = None
     settings: Settings | None = None
+    # agent harness traces of this context's station runs, keyed by (station, user id); see agents/agentic.py
+    traces: dict = field(default_factory=dict)
 
     # ---- lookups
     def name(self, user_id: str) -> str:

@@ -1,5 +1,6 @@
-import type { Message } from '../types'
+import type { AgentRun, Message } from '../types'
 import { KIND_STYLE, clock } from '../lib/format'
+import AgentTrace from './AgentTrace'
 import { Avatar, cn } from './ui'
 
 function Body({ m }: { m: Message }) {
@@ -24,6 +25,7 @@ export default function ChannelMessage({ m }: { m: Message }) {
     )
   }
   const agent = m.actor_kind === 'agent'
+  const run = agent ? (m.metadata?.agent as AgentRun | undefined) : undefined
   return (
     <div className="flex gap-3" data-testid={`msg-${m.kind}`} data-actor={m.actor_kind}>
       <Avatar name={m.actor_name} agent={agent} />
@@ -37,6 +39,7 @@ export default function ChannelMessage({ m }: { m: Message }) {
           <span className="ml-auto text-slate-400">{clock(m.created_at)}</span>
         </div>
         <Body m={m} />
+        {run && typeof run === 'object' && <AgentTrace run={run} />}
       </div>
     </div>
   )

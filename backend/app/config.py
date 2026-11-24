@@ -103,6 +103,19 @@ class Settings(BaseSettings):
     ollama_host: str = "http://localhost:11434"
     ollama_model: str = "llama3.1:8b"
 
+    # --- agent engine. "stations": one structured LLM call per step. "harness": every advocate is a full agent
+    # (forked DeepSeek Harness, profile meenoe) with tools, web search, subagents and memory across rounds.
+    agent_engine: Literal["stations", "harness"] = "stations"
+    harness_entry: str = ""  # path to deepseek-harness/apps/cli/lib/bin.js (default: the sibling fork checkout)
+    harness_node: str = "node"
+    harness_home: str = ""  # where agent homes live (default ../.data/agents)
+    harness_timeout_seconds: float = 240.0  # per agent turn; the process is killed when it is exceeded
+    harness_max_tokens: int = 8192
+    harness_max_parallel: int = 2  # agents working at the same time (protects the provider's rate limit)
+    harness_fallback: bool = True  # on a harness failure, the classic single-call station answers (and says so)
+    mcp_internal_url: str = "http://127.0.0.1:8000/mcp/"  # how agent runtimes reach Meenoe's tool server
+    searxng_url: str = "http://127.0.0.1:8888"
+
     # --- message bus. "auto" uses SwarmChat when reachable and falls back to local.
     bus: Literal["auto", "swarmchat", "local"] = "auto"
     swarmchat_url: str = "http://127.0.0.1:8484"

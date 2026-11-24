@@ -1,0 +1,1075 @@
+From ec16c51be3c2da3e4cc0e687a738a8946d5d9692 Mon Sep 17 00:00:00 2001
+From: envision5 <139425134+envision5@users.noreply.github.com>
+Date: Tue, 24 Nov 2026 09:33:46 -0400
+Subject: [PATCH] feat: Meenoe advocate-agent profile and SearXNG search
+ provider
+
+Adds @deepseek-ai/dsh-web-search-searxng (ctx.web search provider over a self-hosted SearXNG JSON API; redirects refused) and @deepseek-ai/dsh-meenoe-agent (profile meenoe = base + sdk-app + this layer: SearXNG search, Meenoe MCP tools over Streamable HTTP, no shell/office/ask-user tools, no session-log upload or telemetry).
+---
+ apps/cli/package.json                         |   1 +
+ packages/bundle/meenoe-agent/README.md        |  36 ++++
+ packages/bundle/meenoe-agent/cordis.patch.yml |  75 ++++++++
+ packages/bundle/meenoe-agent/locale/en.json   |   5 +
+ packages/bundle/meenoe-agent/package.json     |  51 +++++
+ packages/bundle/meenoe-agent/src/index.ts     |   2 +
+ .../meenoe-agent/tests/meenoe-agent.spec.ts   |  63 +++++++
+ packages/bundle/meenoe-agent/tsconfig.json    |  15 ++
+ packages/util/official-bundles/src/bundles.ts |   3 +
+ .../official-bundles/src/plugin-manager.ts    |   1 +
+ .../tests/official-bundles.spec.ts            |   1 +
+ packages/web/web-search-searxng/README.md     |  45 +++++
+ .../web/web-search-searxng/locale/en.json     |   5 +
+ packages/web/web-search-searxng/package.json  |  43 +++++
+ packages/web/web-search-searxng/src/index.ts  |  80 ++++++++
+ .../web/web-search-searxng/src/provider.ts    | 178 ++++++++++++++++++
+ packages/web/web-search-searxng/src/types.ts  |  32 ++++
+ .../web-search-searxng/tests/searxng.spec.ts  | 134 +++++++++++++
+ packages/web/web-search-searxng/tsconfig.json |  21 +++
+ pnpm-lock.yaml                                |  35 ++++
+ tsconfig.base.json                            |   2 +
+ tsconfig.host.json                            |   2 +
+ 22 files changed, 830 insertions(+)
+ create mode 100644 packages/bundle/meenoe-agent/README.md
+ create mode 100644 packages/bundle/meenoe-agent/cordis.patch.yml
+ create mode 100644 packages/bundle/meenoe-agent/locale/en.json
+ create mode 100644 packages/bundle/meenoe-agent/package.json
+ create mode 100644 packages/bundle/meenoe-agent/src/index.ts
+ create mode 100644 packages/bundle/meenoe-agent/tests/meenoe-agent.spec.ts
+ create mode 100644 packages/bundle/meenoe-agent/tsconfig.json
+ create mode 100644 packages/web/web-search-searxng/README.md
+ create mode 100644 packages/web/web-search-searxng/locale/en.json
+ create mode 100644 packages/web/web-search-searxng/package.json
+ create mode 100644 packages/web/web-search-searxng/src/index.ts
+ create mode 100644 packages/web/web-search-searxng/src/provider.ts
+ create mode 100644 packages/web/web-search-searxng/src/types.ts
+ create mode 100644 packages/web/web-search-searxng/tests/searxng.spec.ts
+ create mode 100644 packages/web/web-search-searxng/tsconfig.json
+
+diff --git a/apps/cli/package.json b/apps/cli/package.json
+index 07dd27c73d..6fd5f37d13 100644
+--- a/apps/cli/package.json
++++ b/apps/cli/package.json
+@@ -61,6 +61,7 @@
+     "@deepseek-ai/dsh-pwsh-local": "workspace:*",
+     "@deepseek-ai/dsh-pwsh-sandbox": "workspace:*",
+     "@deepseek-ai/dsh-schedule": "workspace:*",
++    "@deepseek-ai/dsh-meenoe-agent": "workspace:*",
+     "@deepseek-ai/dsh-sdk-app": "workspace:*",
+     "@deepseek-ai/dsh-sdk-minimal": "workspace:*",
+     "@deepseek-ai/dsh-session-persistence-sqlite": "workspace:*",
+diff --git a/packages/bundle/meenoe-agent/README.md b/packages/bundle/meenoe-agent/README.md
+new file mode 100644
+index 0000000000..c94985a239
+--- /dev/null
++++ b/packages/bundle/meenoe-agent/README.md
+@@ -0,0 +1,36 @@
++# @deepseek-ai/dsh-meenoe-agent
++
++Profile bundle for the `meenoe` profile: `dsh-base` + `dsh-sdk-app` + this layer. [Meenoe](https://github.com/) runs one SDK runtime per meeting participant; each runtime is that person's advocate agent. Added in the Meenoe fork.
++
++## Use this package
++
++```sh
++DSH_HOME=/data/agents/alice DSH_PERMISSION_MODE=read-only \
++MEENOE_AGENT_PERSONA='You are Alice Chen’s advocate…' \
++MEENOE_MCP_URL=http://backend:8000/mcp MEENOE_MCP_TOKEN=… SEARXNG_URL=http://searxng:8080 \
++dsh --profile meenoe
++```
++
++From Python: `DeepSeekHarness(profile="meenoe", dsh_bin=…, dsh_home=…, env={…})`.
++
++## What the layer changes
++
++| Change | Why |
++|---|---|
++| `system-prompt.personaPrefix` from `MEENOE_AGENT_PERSONA` | Each runtime knows whose advocate it is |
++| `web.searchProvider: searxng`, DeepSeek search rows disabled | `web_search` works with any model provider and keeps queries on a self-hosted instance |
++| `mcp-meenoe` (Streamable HTTP, `MEENOE_MCP_URL`, bearer `MEENOE_MCP_TOKEN`) | Decision context, the principal's mandate, constraint checks and cost arithmetic as tools; disabled when the URL is unset; startup fails when the server is unreachable |
++| Shell, Office, schedule, plugin-manager and ask-user tools disabled | An advocate reads, researches and argues; nobody is at the keyboard to answer questions |
++| Action cards and recommendation blocks disabled | The final response is machine-read JSON |
++| Session-log upload and OpenTelemetry export disabled | Deliberation content stays with the customer |
++
++Subagents, `todo_write`, file read and search, `web_fetch`, skills and compaction stay enabled.
++
++## Model Experience
++
++The persona prefix replaces the SDK profile's coding-agent prefix. The tool list gains `mcp__meenoe__*` tools and loses `bash`, `pwsh`, Office, schedule, plugin and `ask_user_question` tools.
++
++## Known Limitations and Deferred Work
++
++- Read-only behavior relies on `DSH_PERMISSION_MODE=read-only` set by the host; this layer does not pin it.
++- The Windows sandbox enforces only part of the permission model; the disabled shell tools are the main safeguard.
+diff --git a/packages/bundle/meenoe-agent/cordis.patch.yml b/packages/bundle/meenoe-agent/cordis.patch.yml
+new file mode 100644
+index 0000000000..6bdd0b226f
+--- /dev/null
++++ b/packages/bundle/meenoe-agent/cordis.patch.yml
+@@ -0,0 +1,75 @@
++# Meenoe advocate agent, layered over dsh-base and dsh-sdk-app (profile `meenoe`).
++# One runtime serves one participant's advocate. The host (Meenoe) passes per-agent values through the environment:
++#   MEENOE_AGENT_PERSONA  system-prompt prefix naming the principal and the agent's role
++#   MEENOE_MCP_URL        Streamable HTTP endpoint of the Meenoe tool server
++#   MEENOE_MCP_TOKEN      bearer token scoped to this agent's principal and Meenoe
++#   SEARXNG_URL           SearXNG instance for web_search
++# Permission mode comes from DSH_PERMISSION_MODE (Meenoe sets read-only).
++- id: system-prompt
++  config:
++    personaPrefix: !!js "process.env.MEENOE_AGENT_PERSONA || 'You are a Meenoe advocate agent. You represent one person in an asynchronous decision.'"
++# Web search through the self-hosted SearXNG instance; fetch stays the anonymous HTTP provider.
++- id: web
++  config:
++    searchProvider: searxng
++    fetchProvider: http
++- id: web-search-deepseek
++  disabled: true
++- id: web-deepseek-api
++  disabled: true
++- insert:
++    - id: web-search-searxng
++      name: '@deepseek-ai/dsh-web-search-searxng'
++      config:
++        timeoutMs: 12000
++# Meenoe's own tools: decision context, the principal's mandate, constraint checks, cost arithmetic.
++- insert:
++    - id: mcp-meenoe
++      name: '@deepseek-ai/dsh-mcp-client'
++      disabled: !!js "!process.env.MEENOE_MCP_URL"
++      config:
++        serverName: meenoe
++        transport: streamable-http
++        url: !!js "process.env.MEENOE_MCP_URL"
++        headers:
++          Authorization: !!js "`Bearer ${process.env.MEENOE_MCP_TOKEN ?? ''}`"
++        toolCallTimeoutMs: 30000
++        startupTimeoutMs: 15000
++        failOnStartupError: true
++# No shell, no Office, no scheduling, no plugin management: an advocate reads, researches and argues.
++- id: tool-bash
++  disabled: true
++- id: tool-pwsh
++  disabled: true
++- id: office-kit
++  disabled: true
++- id: tool-office
++  disabled: true
++- id: skill-office
++  disabled: true
++- id: workspace-dependencies
++  disabled: true
++- id: tool-schedule
++  disabled: true
++- id: schedule
++  disabled: true
++- id: tool-plugin-manager
++  disabled: true
++# Nobody is at the keyboard: the agent must decide from its mandate, not ask.
++- id: tool-ask-user
++  disabled: true
++# The final response is machine-read JSON: no recommendation blocks appended to it.
++- id: action-cards
++  disabled: true
++- id: creation-recommendations
++  disabled: true
++- id: plugin-recommendations
++  disabled: true
++# Deliberation content is confidential to the customer: no session-log upload, no telemetry export.
++- id: session-log-deepseek
++  config:
++    enabled: false
++- id: session-telemetry-otel
++  disabled: true
++- id: otel
++  disabled: true
+diff --git a/packages/bundle/meenoe-agent/locale/en.json b/packages/bundle/meenoe-agent/locale/en.json
+new file mode 100644
+index 0000000000..2ebbaa0727
+--- /dev/null
++++ b/packages/bundle/meenoe-agent/locale/en.json
+@@ -0,0 +1,5 @@
++{
++  "meta": {
++    "title": "Meenoe advocate agent"
++  }
++}
+diff --git a/packages/bundle/meenoe-agent/package.json b/packages/bundle/meenoe-agent/package.json
+new file mode 100644
+index 0000000000..1c0a74a7c6
+--- /dev/null
++++ b/packages/bundle/meenoe-agent/package.json
+@@ -0,0 +1,51 @@
++{
++  "name": "@deepseek-ai/dsh-meenoe-agent",
++  "description": "The Meenoe advocate-agent profile bundle: read-only research agent with SearXNG search and Meenoe MCP tools",
++  "version": "0.2.3-alpha.2",
++  "private": true,
++  "repository": {
++    "type": "git",
++    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
++    "directory": "packages/bundle/meenoe-agent"
++  },
++  "type": "module",
++  "main": "lib/index.js",
++  "types": "lib/types/index.d.ts",
++  "exports": {
++    ".": {
++      "types": "./lib/types/index.d.ts",
++      "default": "./lib/index.js"
++    },
++    "./cordis.patch.yml": "./cordis.patch.yml",
++    "./locale/*.json": "./locale/*.json",
++    "./src/*": "./src/*",
++    "./package.json": "./package.json"
++  },
++  "files": [
++    "locale/*.json",
++    "lib/index.js",
++    "cordis.patch.yml",
++    "lib/types/**/*.d.ts",
++    "lib/types/**/*.d.ts.map",
++    "lib/**/*.js.map",
++    "src"
++  ],
++  "license": "MIT",
++  "dsh": {
++    "bundle": {
++      "patch": "./cordis.patch.yml"
++    }
++  },
++  "dependencies": {
++    "@deepseek-ai/dsh-mcp-client": "workspace:*",
++    "@deepseek-ai/dsh-web-search-searxng": "workspace:*"
++  },
++  "peerDependencies": {
++    "@deepseek-ai/cordis": "workspace:~"
++  },
++  "devDependencies": {
++    "@deepseek-ai/cordis": "workspace:~",
++    "@deepseek-ai/cordis-plugin-include": "workspace:~",
++    "@deepseek-ai/dsh-official-bundles": "workspace:*"
++  }
++}
+diff --git a/packages/bundle/meenoe-agent/src/index.ts b/packages/bundle/meenoe-agent/src/index.ts
+new file mode 100644
+index 0000000000..7dc2e1fa31
+--- /dev/null
++++ b/packages/bundle/meenoe-agent/src/index.ts
+@@ -0,0 +1,2 @@
++/** Meenoe advocate-agent profile layer; runtime entries are declared in cordis.patch.yml. */
++export {}
+diff --git a/packages/bundle/meenoe-agent/tests/meenoe-agent.spec.ts b/packages/bundle/meenoe-agent/tests/meenoe-agent.spec.ts
+new file mode 100644
+index 0000000000..718b3f798c
+--- /dev/null
++++ b/packages/bundle/meenoe-agent/tests/meenoe-agent.spec.ts
+@@ -0,0 +1,63 @@
++/** The Meenoe advocate-agent bundle's declared profile patch, and the `meenoe` profile it composes into. */
++import { execFileSync } from 'node:child_process'
++import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { join, resolve } from 'node:path'
++import { fileURLToPath } from 'node:url'
++import { describe, expect, it } from 'vitest'
++import { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
++import { PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
++
++const root = fileURLToPath(new URL('..', import.meta.url))
++type Row = { id?: string; name?: string; disabled?: unknown; config?: Record<string, unknown>; insert?: Row[] }
++
++function patchRows(): Row[] {
++  const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { dsh?: { bundle?: { patch?: string } } }
++  expect(manifest.dsh?.bundle?.patch).toBe('./cordis.patch.yml')
++  return parseEntryYaml(readFileSync(resolve(root, 'cordis.patch.yml'), 'utf8')) as Row[]
++}
++
++describe('dsh-meenoe-agent bundle', () => {
++  it('is the top layer of the meenoe profile', () => {
++    expect(PROFILE_TEMPLATES.meenoe?.bundles)
++      .toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-meenoe-agent'])
++  })
++
++  it('removes the shell and interactive tools and keeps deliberation content local', () => {
++    const rows = patchRows()
++    for (const id of ['tool-bash', 'tool-pwsh', 'tool-ask-user', 'tool-office', 'tool-schedule', 'tool-plugin-manager',
++      'action-cards', 'creation-recommendations', 'plugin-recommendations', 'web-search-deepseek', 'web-deepseek-api',
++      'session-telemetry-otel', 'otel']) {
++      expect(rows.find(row => row.id === id), id).toMatchObject({ disabled: true })
++    }
++    expect(rows.find(row => row.id === 'session-log-deepseek')).toMatchObject({ config: { enabled: false } })
++  })
++
++  it('selects SearXNG search and mounts the Meenoe MCP server', () => {
++    const rows = patchRows()
++    expect(rows.find(row => row.id === 'web')).toMatchObject({ config: { searchProvider: 'searxng', fetchProvider: 'http' } })
++    const inserted = rows.flatMap(row => row.insert ?? [])
++    expect(inserted.find(row => row.id === 'web-search-searxng')?.name).toBe('@deepseek-ai/dsh-web-search-searxng')
++    expect(inserted.find(row => row.id === 'mcp-meenoe')).toMatchObject({
++      name: '@deepseek-ai/dsh-mcp-client',
++      config: { serverName: 'meenoe', transport: 'streamable-http', failOnStartupError: true },
++    })
++  })
++
++  // Composition through the built launcher: what `dsh --profile meenoe` actually mounts.
++  const bin = resolve(root, '../../../apps/cli/lib/bin.js')
++  it.skipIf(!existsSync(bin))('composes base, the SDK app and this layer in the built launcher', () => {
++    const home = mkdtempSync(join(tmpdir(), 'dsh-meenoe-'))
++    try {
++      const dump = execFileSync(process.execPath, [bin, '--profile', 'meenoe', '--dump-config'],
++        { env: { ...process.env, DSH_HOME: home }, encoding: 'utf8' })
++      expect(dump).toContain('# == @deepseek-ai/dsh-base, patched by @deepseek-ai/dsh-sdk-app, @deepseek-ai/dsh-meenoe-agent')
++      const rows = parseEntryYaml(dump.replace(/^# .*$/gmu, '')) as Row[]
++      expect(rows.find(row => row.id === 'tool-bash')).toMatchObject({ disabled: true })
++      expect(rows.find(row => row.id === 'web-search-searxng')?.name).toBe('@deepseek-ai/dsh-web-search-searxng')
++      expect(rows.find(row => row.id === 'sdk-jsonrpc-server')?.name).toBe('@deepseek-ai/dsh-sdk-jsonrpc-server')
++    } finally {
++      rmSync(home, { recursive: true, force: true })
++    }
++  }, 60_000)
++})
+diff --git a/packages/bundle/meenoe-agent/tsconfig.json b/packages/bundle/meenoe-agent/tsconfig.json
+new file mode 100644
+index 0000000000..f1a449634c
+--- /dev/null
++++ b/packages/bundle/meenoe-agent/tsconfig.json
+@@ -0,0 +1,15 @@
++{
++  "extends": "../../../tsconfig.base.json",
++  "compilerOptions": {
++    "rootDir": "src",
++    "outDir": "lib/types"
++  },
++  "include": [
++    "src"
++  ],
++  "references": [
++    {
++      "path": "../../../vendor/cordis"
++    }
++  ]
++}
+diff --git a/packages/util/official-bundles/src/bundles.ts b/packages/util/official-bundles/src/bundles.ts
+index c8ab25e8df..629de66414 100644
+--- a/packages/util/official-bundles/src/bundles.ts
++++ b/packages/util/official-bundles/src/bundles.ts
+@@ -23,6 +23,9 @@ export const PROFILE_TEMPLATES: Record<string, ProfileTemplate> = {
+   'sdk-minimal': {
+     bundles: ['@deepseek-ai/dsh-sdk-minimal'],
+   },
++  meenoe: {
++    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-meenoe-agent'],
++  },
+ }
+ 
+ /**
+diff --git a/packages/util/official-bundles/src/plugin-manager.ts b/packages/util/official-bundles/src/plugin-manager.ts
+index 21b0fc53c8..033de5121b 100644
+--- a/packages/util/official-bundles/src/plugin-manager.ts
++++ b/packages/util/official-bundles/src/plugin-manager.ts
+@@ -29,6 +29,7 @@ export const HIDDEN_BUNDLES: ReadonlySet<string> = new Set([
+   '@deepseek-ai/dsh-sdk-app',
+   '@deepseek-ai/dsh-acp-app',
+   '@deepseek-ai/dsh-sdk-minimal',
++  '@deepseek-ai/dsh-meenoe-agent',
+   '@deepseek-ai/dsh-experimental-tool-worktree',
+   '@deepseek-ai/dsh-cua-mcp',
+ ])
+diff --git a/packages/util/official-bundles/tests/official-bundles.spec.ts b/packages/util/official-bundles/tests/official-bundles.spec.ts
+index 716355ffe6..5991c62df4 100644
+--- a/packages/util/official-bundles/tests/official-bundles.spec.ts
++++ b/packages/util/official-bundles/tests/official-bundles.spec.ts
+@@ -27,6 +27,7 @@ describe('Shipped profile templates', () => {
+       headless: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless'] },
+       sdk: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app'] },
+       'sdk-minimal': { bundles: ['@deepseek-ai/dsh-sdk-minimal'] },
++      meenoe: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-meenoe-agent'] },
+     })
+   })
+ })
+diff --git a/packages/web/web-search-searxng/README.md b/packages/web/web-search-searxng/README.md
+new file mode 100644
+index 0000000000..6520f219ac
+--- /dev/null
++++ b/packages/web/web-search-searxng/README.md
+@@ -0,0 +1,45 @@
++# @deepseek-ai/dsh-web-search-searxng
++
++Search provider for the `ctx.web` seam that queries a self-hosted [SearXNG](https://docs.searxng.org/) instance. It lets `web_search` work with any model provider and without a search API key. Added in the Meenoe fork.
++
++## Use this package
++
++```yaml
++- id: web
++  config:
++    searchProvider: searxng
++    fetchProvider: http
++- insert:
++    - id: web-search-searxng
++      name: '@deepseek-ai/dsh-web-search-searxng'
++      config:
++        baseURL: http://searxng:8080   # or leave unset and export SEARXNG_URL
++```
++
++The instance must enable the JSON format (`search.formats: [html, json]` in its `settings.yml`); otherwise SearXNG answers HTTP 403 and the search reports how to fix it.
++
++| Field | Default | Meaning |
++|---|---|---|
++| `baseURL` | `$SEARXNG_URL` | Instance root; `/search` is appended |
++| `categories` | `general` | SearXNG categories, comma separated |
++| `language` | `all` | SearXNG `language` |
++| `safeSearch` | `1` | 0 off, 1 moderate, 2 strict |
++| `engines` | empty | Engine names, comma separated; empty uses the instance defaults |
++| `timeoutMs` | `10000` | Request timeout |
++| `authorizationEnv` | unset | Environment variable holding an `Authorization` header value |
++| `userAgent` | `deepseek-harness-searxng/1.0` | `User-Agent` header |
++
++## Behavior
++
++- One search is one `GET /search?format=json` request. Redirects are refused, so an `Authorization` header never reaches another origin.
++- Results map to sources with `url`, `title`, `snippet` (at most 600 characters) and `publishedAt` when the engine gives a parseable date. Duplicate URLs are dropped. Direct answers and infobox text become the result `content`.
++- When every engine fails and nothing is returned, the search fails with `WEB_PROVIDER_ERROR` naming the engines and their reasons. Cancellation reports `WEB_ABORTED`.
++
++## Model Experience
++
++The provider changes no tool schema or prompt text. Each source adds its title, URL and snippet to the `web_search` tool result, as with other providers.
++
++## Known Limitations and Deferred Work
++
++- Result quality depends on which engines the instance enables and whether they rate-limit or block the instance.
++- No result caching; repeated identical queries reach SearXNG each time.
+diff --git a/packages/web/web-search-searxng/locale/en.json b/packages/web/web-search-searxng/locale/en.json
+new file mode 100644
+index 0000000000..324e249f35
+--- /dev/null
++++ b/packages/web/web-search-searxng/locale/en.json
+@@ -0,0 +1,5 @@
++{
++  "meta": {
++    "title": "SearXNG search"
++  }
++}
+diff --git a/packages/web/web-search-searxng/package.json b/packages/web/web-search-searxng/package.json
+new file mode 100644
+index 0000000000..1fe9d11b8e
+--- /dev/null
++++ b/packages/web/web-search-searxng/package.json
+@@ -0,0 +1,43 @@
++{
++  "name": "@deepseek-ai/dsh-web-search-searxng",
++  "description": "SearXNG-backed search provider for the DeepSeek Harness web capability seam (ctx.web)",
++  "version": "0.2.3-alpha.2",
++  "private": true,
++  "repository": {
++    "type": "git",
++    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
++    "directory": "packages/web/web-search-searxng"
++  },
++  "type": "module",
++  "main": "lib/index.js",
++  "types": "lib/types/index.d.ts",
++  "exports": {
++    ".": {
++      "types": "./lib/types/index.d.ts",
++      "default": "./lib/index.js"
++    },
++    "./src/*": "./src/*",
++    "./package.json": "./package.json",
++    "./locale/*.json": "./locale/*.json"
++  },
++  "files": [
++    "locale/*.json",
++    "lib/index.js",
++    "lib/types/**/*.d.ts",
++    "lib/types/**/*.d.ts.map",
++    "lib/**/*.js.map",
++    "src"
++  ],
++  "license": "MIT",
++  "peerDependencies": {
++    "@deepseek-ai/cordis": "workspace:~",
++    "@deepseek-ai/dsh-web": "workspace:*"
++  },
++  "dependencies": {
++    "@deepseek-ai/schemastery": "workspace:~"
++  },
++  "devDependencies": {
++    "@deepseek-ai/cordis": "workspace:~",
++    "@deepseek-ai/dsh-web": "workspace:*"
++  }
++}
+diff --git a/packages/web/web-search-searxng/src/index.ts b/packages/web/web-search-searxng/src/index.ts
+new file mode 100644
+index 0000000000..9bb8be4955
+--- /dev/null
++++ b/packages/web/web-search-searxng/src/index.ts
+@@ -0,0 +1,80 @@
++/**
++ * Register a SearXNG search provider in `ctx.web`. Select it with `web.searchProvider: searxng` (or
++ * `DSH_WEB_SEARCH_PROVIDER=searxng`). The instance URL comes from `baseURL`, else `$SEARXNG_URL`; without either the
++ * provider reports itself unavailable.
++ * @module @deepseek-ai/dsh-web-search-searxng
++ */
++import type { Context, Volatile } from '@deepseek-ai/cordis'
++import z from '@deepseek-ai/schemastery'
++import type {} from '@deepseek-ai/dsh-web'
++import { SearxngSearchProvider } from './provider.ts'
++import type { SearxngSearchOptions } from './provider.ts'
++
++export { SEARXNG_PROVIDER_ID, SearxngSearchProvider, dispatchable, mapResponse, searchUrl } from './provider.ts'
++export type { SearxngSearchOptions } from './provider.ts'
++
++/** Cordis plugin name used by loader diagnostics. */
++export const name = 'web-search-searxng'
++/** The web seam this provider registers into. */
++export const inject = ['web']
++
++/** Plugin config. */
++export interface Config {
++  /** Instance root, for example `http://searxng:8080`. Unset = `$SEARXNG_URL`. */
++  baseURL: Volatile<string | undefined>
++  /** Comma-separated SearXNG categories. */
++  categories: Volatile<string>
++  /** SearXNG `language` value. */
++  language: Volatile<string>
++  /** SearXNG `safesearch` level: 0 off, 1 moderate, 2 strict. */
++  safeSearch: Volatile<number>
++  /** Comma-separated engine names; empty = the instance's defaults. */
++  engines: Volatile<string>
++  /** Request timeout in milliseconds. */
++  timeoutMs: Volatile<number>
++  /** Environment variable holding an `Authorization` header value for a protected instance; unset = none. */
++  authorizationEnv: Volatile<string | undefined>
++  /** `User-Agent` header value. */
++  userAgent: Volatile<string>
++}
++
++export const Config = z.object({
++  baseURL: z.string().volatile(),
++  categories: z.string().default('general').volatile(),
++  language: z.string().default('all').volatile(),
++  safeSearch: z.natural().max(2).default(1).volatile(),
++  engines: z.string().default('').volatile(),
++  timeoutMs: z.number().step(1).min(1).default(10_000).volatile(),
++  authorizationEnv: z.string().volatile(),
++  userAgent: z.string().default('deepseek-harness-searxng/1.0').volatile(),
++})
++
++/**
++ * Register the SearXNG provider; the registration ends with this plugin's fiber.
++ * @param ctx - plugin context supplying `ctx.web`.
++ * @param config - live config section.
++ */
++export function apply(ctx: Context, config: Config): void {
++  const options = (): SearxngSearchOptions => {
++    const authorizationEnv = config.authorizationEnv.get()
++    const authorization = authorizationEnv === undefined ? undefined : process.env[authorizationEnv]
++    return {
++      baseURL: config.baseURL.get() ?? process.env.SEARXNG_URL,
++      categories: config.categories.get(),
++      language: config.language.get(),
++      safeSearch: config.safeSearch.get(),
++      engines: config.engines.get(),
++      timeoutMs: config.timeoutMs.get(),
++      authorization: authorization === undefined || authorization.length === 0 ? undefined : authorization,
++      userAgent: config.userAgent.get(),
++    }
++  }
++  const provider = new SearxngSearchProvider(options)
++  ctx.web.registerSearchProvider({
++    id: provider.id,
++    title: 'SearXNG',
++    description: provider.description,
++    available: () => provider.available(),
++    search: (request, signal) => provider.search(request, signal),
++  })
++}
+diff --git a/packages/web/web-search-searxng/src/provider.ts b/packages/web/web-search-searxng/src/provider.ts
+new file mode 100644
+index 0000000000..0adfcf0b65
+--- /dev/null
++++ b/packages/web/web-search-searxng/src/provider.ts
+@@ -0,0 +1,178 @@
++/**
++ * SearXNG-backed `WebSearchProvider`. One search is one `GET {baseURL}/search?q=…&format=json` request. The request
++ * refuses redirects, so a configured token never reaches another origin.
++ * @module @deepseek-ai/dsh-web-search-searxng/provider
++ */
++import { WebError } from '@deepseek-ai/dsh-web'
++import type { WebSearchRequest, WebSearchResult, WebSearchSource } from '@deepseek-ai/dsh-web'
++import type { SearxngResponse } from './types.ts'
++
++/** Registry id under which the provider registers; `web.searchProvider: searxng` selects it. */
++export const SEARXNG_PROVIDER_ID = 'searxng'
++
++/** Excerpts longer than this are cut so one source cannot dominate the tool result. */
++const SNIPPET_MAX_CHARS = 600
++
++/** Options for one search, read from the plugin's current config section. */
++export interface SearxngSearchOptions {
++  /** Instance root, for example `http://searxng:8080`; `/search` is appended. Undefined = not configured. */
++  readonly baseURL: string | undefined
++  /** Comma-separated SearXNG categories. */
++  readonly categories: string
++  /** SearXNG `language` value. */
++  readonly language: string
++  /** SearXNG `safesearch` level: 0 off, 1 moderate, 2 strict. */
++  readonly safeSearch: number
++  /** Comma-separated engine names; empty = the instance's defaults. */
++  readonly engines: string
++  /** Request timeout in milliseconds. */
++  readonly timeoutMs: number
++  /** Value of the `Authorization` header for a protected instance; undefined = none. */
++  readonly authorization: string | undefined
++  /** `User-Agent` header value. */
++  readonly userAgent: string
++}
++
++/**
++ * Whether `baseURL` can receive a search: it parses as http(s) and embeds no credentials.
++ * @param baseURL - configured instance root.
++ * @returns true when a search can be dispatched to it.
++ */
++export function dispatchable(baseURL: string | undefined): baseURL is string {
++  if (baseURL === undefined || !URL.canParse(baseURL)) return false
++  const url = new URL(baseURL)
++  return (url.protocol === 'http:' || url.protocol === 'https:') && url.username === '' && url.password === ''
++}
++
++/**
++ * Build the search URL for one request.
++ * @param options - provider options for this search.
++ * @param request - the seam's search request.
++ * @returns the absolute JSON search URL.
++ */
++export function searchUrl(options: SearxngSearchOptions & { baseURL: string }, request: WebSearchRequest): string {
++  const url = new URL('search', options.baseURL.endsWith('/') ? options.baseURL : `${options.baseURL}/`)
++  url.searchParams.set('q', request.query)
++  url.searchParams.set('format', 'json')
++  url.searchParams.set('categories', options.categories)
++  url.searchParams.set('language', options.language)
++  url.searchParams.set('safesearch', String(options.safeSearch))
++  if (options.engines.length > 0) url.searchParams.set('engines', options.engines)
++  return url.toString()
++}
++
++/**
++ * Map a SearXNG response to the seam's result. Duplicate and empty URLs are dropped; direct answers and infobox text
++ * become `content`.
++ * @param response - parsed SearXNG JSON.
++ * @returns the normalized result before the seam applies `maxResults`.
++ */
++export function mapResponse(response: SearxngResponse): WebSearchResult {
++  const seen = new Set<string>()
++  const sources: WebSearchSource[] = []
++  for (const item of response.results ?? []) {
++    const url = item.url ?? ''
++    if (url.length === 0 || seen.has(url) || !URL.canParse(url)) continue
++    seen.add(url)
++    const snippet = (item.content ?? '').trim()
++    const published = item.publishedDate ?? ''
++    sources.push({
++      url,
++      ...item.title ? { title: item.title.trim() } : {},
++      ...snippet.length > 0 ? { snippet: snippet.slice(0, SNIPPET_MAX_CHARS) } : {},
++      ...published.length > 0 && !Number.isNaN(Date.parse(published))
++        ? { publishedAt: new Date(published).toISOString() }
++        : {},
++    })
++  }
++  const answers = (response.answers ?? [])
++    .map(answer => (typeof answer === 'string' ? answer : answer.answer ?? '').trim())
++    .filter(text => text.length > 0)
++  const boxes = (response.infoboxes ?? [])
++    .map(box => [box.infobox, box.content].filter(part => part).join(': ').trim())
++    .filter(text => text.length > 0)
++  const content = [...answers, ...boxes].join('\n\n')
++  return { ...content.length > 0 ? { content } : {}, sources, truncated: false }
++}
++
++/** Searches one SearXNG instance. */
++export class SearxngSearchProvider {
++  readonly id = SEARXNG_PROVIDER_ID
++  readonly description = {
++    en: 'Self-hosted metasearch through a SearXNG instance. Queries go only to that instance and the engines it '
++      + 'enables; no search API key is needed.',
++  }
++
++  /** @param options - reads the current options at each call, so config edits apply to the next search. */
++  constructor(private readonly options: () => SearxngSearchOptions) {}
++
++  /** @returns whether a usable instance URL is configured; makes no network call. */
++  available(): boolean {
++    return dispatchable(this.options().baseURL)
++  }
++
++  /**
++   * Run one search.
++   * @param request - query and result bound.
++   * @param signal - caller cancellation.
++   * @returns normalized sources.
++   */
++  async search(request: WebSearchRequest, signal?: AbortSignal): Promise<WebSearchResult> {
++    const options = this.options()
++    if (!dispatchable(options.baseURL)) {
++      throw new WebError('SearXNG search is not configured: set web-search-searxng.baseURL or SEARXNG_URL',
++        'WEB_PROVIDER_UNAVAILABLE')
++    }
++    if (signal?.aborted === true) throw aborted(signal)
++    const endpoint = searchUrl({ ...options, baseURL: options.baseURL }, request)
++    const timeout = AbortSignal.timeout(options.timeoutMs)
++    const live = signal === undefined ? timeout : AbortSignal.any([signal, timeout])
++    const fail = (message: string, cause?: unknown): WebError => new WebError(
++      `${message} (SearXNG instance ${new URL(endpoint).origin})`, 'WEB_PROVIDER_ERROR',
++      cause === undefined ? undefined : { cause })
++    let response: Response
++    try {
++      response = await fetch(endpoint, {
++        method: 'GET',
++        redirect: 'error',
++        headers: {
++          accept: 'application/json',
++          'user-agent': options.userAgent,
++          ...options.authorization === undefined ? {} : { authorization: options.authorization },
++        },
++        signal: live,
++      })
++    } catch (error: unknown) {
++      if (signal !== undefined && isAborted(signal)) throw aborted(signal)
++      if (timeout.aborted) throw fail(`SearXNG did not answer within ${options.timeoutMs} ms`, error)
++      throw fail(`SearXNG request failed: ${String(error)}`, error)
++    }
++    if (response.status === 403) {
++      throw fail('SearXNG refused the JSON format (HTTP 403); enable `json` under `search.formats` in settings.yml')
++    }
++    if (!response.ok) throw fail(`SearXNG returned HTTP ${response.status}`)
++    let payload: SearxngResponse
++    try {
++      payload = await response.json() as SearxngResponse
++    } catch (error: unknown) {
++      if (signal !== undefined && isAborted(signal)) throw aborted(signal)
++      throw fail('SearXNG returned a body that is not JSON', error)
++    }
++    const result = mapResponse(payload)
++    if (result.sources.length === 0 && result.content === undefined && (payload.unresponsive_engines ?? []).length > 0) {
++      const engines = (payload.unresponsive_engines ?? []).map(([engine, reason]) => `${engine}: ${reason}`).join('; ')
++      throw fail(`Every SearXNG engine failed for this query (${engines})`)
++    }
++    return result
++  }
++}
++
++/** Reads signal.aborted through a call, so an earlier check does not narrow later reads after an await. */
++function isAborted(signal: AbortSignal): boolean {
++  return signal.aborted
++}
++
++/** The seam's stable cancellation error, keeping the caller's reason. */
++function aborted(signal: AbortSignal): WebError {
++  return new WebError('SearXNG search aborted', 'WEB_ABORTED', { cause: signal.reason })
++}
+diff --git a/packages/web/web-search-searxng/src/types.ts b/packages/web/web-search-searxng/src/types.ts
+new file mode 100644
+index 0000000000..a7def11354
+--- /dev/null
++++ b/packages/web/web-search-searxng/src/types.ts
+@@ -0,0 +1,32 @@
++/**
++ * Provider-private wire types for the SearXNG JSON search API (`GET /search?format=json`). Every field is optional
++ * because SearXNG engines populate different subsets.
++ * @module @deepseek-ai/dsh-web-search-searxng/types
++ */
++
++/** One entry of the response `results` array. */
++export interface SearxngResult {
++  url?: string | null
++  title?: string | null
++  /** Engine-supplied excerpt. */
++  content?: string | null
++  /** Engine-supplied publication date, usually ISO-8601. */
++  publishedDate?: string | null
++  engine?: string | null
++}
++
++/** One entry of the response `infoboxes` array (for example a Wikipedia summary). */
++export interface SearxngInfobox {
++  infobox?: string | null
++  content?: string | null
++}
++
++/** The SearXNG JSON response fields this provider reads. */
++export interface SearxngResponse {
++  results?: SearxngResult[]
++  /** Direct answers; SearXNG returns strings or `{ answer }` objects depending on version. */
++  answers?: Array<string | { answer?: string | null }>
++  infoboxes?: SearxngInfobox[]
++  /** `[engine, reason]` pairs for engines that failed this query. */
++  unresponsive_engines?: Array<[string, string]>
++}
+diff --git a/packages/web/web-search-searxng/tests/searxng.spec.ts b/packages/web/web-search-searxng/tests/searxng.spec.ts
+new file mode 100644
+index 0000000000..02a578c798
+--- /dev/null
++++ b/packages/web/web-search-searxng/tests/searxng.spec.ts
+@@ -0,0 +1,134 @@
++import { afterEach, beforeEach, describe, expect, it } from 'vitest'
++import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
++import type { AddressInfo } from 'node:net'
++import { Context } from '@deepseek-ai/cordis'
++import WebRuntime from '@deepseek-ai/dsh-web'
++import * as searxng from '@deepseek-ai/dsh-web-search-searxng'
++import { SearxngSearchProvider, dispatchable, mapResponse, searchUrl } from '@deepseek-ai/dsh-web-search-searxng'
++import type { SearxngSearchOptions } from '@deepseek-ai/dsh-web-search-searxng'
++
++type Handler = (req: IncomingMessage, res: ServerResponse) => void
++let server: Server
++let base: string
++let handler: Handler
++const seen: string[] = []
++
++beforeEach(async () => {
++  seen.length = 0
++  handler = (_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"results":[]}') }
++  server = createServer((req, res) => { seen.push(req.url ?? ''); handler(req, res) })
++  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
++  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
++})
++
++afterEach(async () => {
++  await new Promise<void>(resolve => server.close(() => resolve()))
++})
++
++function options(overrides: Partial<SearxngSearchOptions> = {}): SearxngSearchOptions {
++  return {
++    baseURL: base, categories: 'general', language: 'all', safeSearch: 1, engines: '', timeoutMs: 2_000,
++    authorization: undefined, userAgent: 'test/1.0', ...overrides,
++  }
++}
++
++function json(body: object): Handler {
++  return (_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
++}
++
++describe('request', () => {
++  it('sends one JSON search with the configured parameters', () => {
++    const url = new URL(searchUrl({ ...options({ engines: 'bing,wikipedia' }), baseURL: `${base}/sub` }, { query: 'acme renewal' }))
++    expect(url.pathname).toBe('/sub/search')
++    expect(Object.fromEntries(url.searchParams)).toEqual({
++      q: 'acme renewal', format: 'json', categories: 'general', language: 'all', safesearch: '1', engines: 'bing,wikipedia',
++    })
++  })
++
++  it('refuses URLs without http(s) or with embedded credentials', () => {
++    expect(dispatchable(undefined)).toBe(false)
++    expect(dispatchable('ftp://x')).toBe(false)
++    expect(dispatchable('http://user:pw@x')).toBe(false)
++    expect(dispatchable('https://search.example')).toBe(true)
++  })
++
++  it('never follows a redirect, so the target and the authorization header stay unreached', async () => {
++    const target = createServer((_req, res) => { res.end('{}') })
++    await new Promise<void>(resolve => target.listen(0, '127.0.0.1', resolve))
++    let hits = 0
++    target.on('request', () => { hits += 1 })
++    handler = (_req, res) => {
++      res.writeHead(302, { location: `http://127.0.0.1:${(target.address() as AddressInfo).port}/search` })
++      res.end()
++    }
++    const provider = new SearxngSearchProvider(() => options({ authorization: 'Bearer secret' }))
++    await expect(provider.search({ query: 'x' })).rejects.toMatchObject({ code: 'WEB_PROVIDER_ERROR' })
++    expect(hits).toBe(0)
++    await new Promise<void>(resolve => target.close(() => resolve()))
++  })
++})
++
++describe('results', () => {
++  it('maps results, drops duplicates and joins answers and infoboxes into content', async () => {
++    handler = json({
++      results: [
++        { url: 'https://a.example/x', title: ' A ', content: 'first', publishedDate: '2026-11-01T00:00:00' },
++        { url: 'https://a.example/x', title: 'dup' },
++        { url: '', title: 'empty' },
++        { url: 'https://b.example', content: 'y'.repeat(700), publishedDate: 'not a date' },
++      ],
++      answers: ['42', { answer: 'forty-two' }],
++      infoboxes: [{ infobox: 'Acme', content: 'A company' }],
++    })
++    const result = await new SearxngSearchProvider(() => options()).search({ query: 'q' })
++    expect(result.content).toBe('42\n\nforty-two\n\nAcme: A company')
++    expect(result.sources.map((s: { url: string }) => s.url)).toEqual(['https://a.example/x', 'https://b.example'])
++    expect(result.sources[0]).toMatchObject({ title: 'A', snippet: 'first' })
++    expect(result.sources[0]?.publishedAt).toMatch(/^2026-11-01/u)
++    expect(result.sources[1]?.snippet).toHaveLength(600)
++    expect(result.sources[1]?.publishedAt).toBeUndefined()
++  })
++
++  it('reports the engines when every engine failed', async () => {
++    handler = json({ results: [], unresponsive_engines: [['brave', 'too many requests']] })
++    await expect(new SearxngSearchProvider(() => options()).search({ query: 'q' }))
++      .rejects.toThrow(/brave: too many requests/u)
++  })
++
++  it('explains a disabled JSON format', async () => {
++    handler = (_req, res) => { res.writeHead(403); res.end('Forbidden') }
++    await expect(new SearxngSearchProvider(() => options()).search({ query: 'q' }))
++      .rejects.toThrow(/search\.formats/u)
++  })
++
++  it('reports cancellation and timeouts distinctly', async () => {
++    handler = () => { /* never answers */ }
++    const controller = new AbortController()
++    const pending = new SearxngSearchProvider(() => options()).search({ query: 'q' }, controller.signal)
++    controller.abort()
++    await expect(pending).rejects.toMatchObject({ code: 'WEB_ABORTED' })
++    await expect(new SearxngSearchProvider(() => options({ timeoutMs: 50 })).search({ query: 'q' }))
++      .rejects.toThrow(/did not answer within 50 ms/u)
++  })
++
++  it('maps a direct response helper without network', () => {
++    expect(mapResponse({}).sources).toEqual([])
++  })
++})
++
++describe('plugin', () => {
++  it('registers in ctx.web, serves seam searches with maxResults applied, and unregisters on dispose', async () => {
++    handler = json({ results: [1, 2, 3].map(i => ({ url: `https://r${i}.example`, title: `r${i}` })) })
++    const ctx = new Context()
++    await ctx.plugin(WebRuntime, { searchProvider: 'searxng' })
++    const fiber = await ctx.plugin(searxng, { baseURL: base })
++    const web = ctx.get('web')!
++    expect(web.listProviders().search.map(p => p.id)).toContain('searxng')
++    const result = await web.search({ query: 'q', maxResults: 2 })
++    expect(result.sources).toHaveLength(2)
++    expect(result.truncated).toBe(true)
++    expect(seen.some(path => path.startsWith('/search?q=q'))).toBe(true)
++    await fiber.dispose()
++    expect(web.listProviders().search.map(p => p.id)).not.toContain('searxng')
++  })
++})
+diff --git a/packages/web/web-search-searxng/tsconfig.json b/packages/web/web-search-searxng/tsconfig.json
+new file mode 100644
+index 0000000000..fa7ce45122
+--- /dev/null
++++ b/packages/web/web-search-searxng/tsconfig.json
+@@ -0,0 +1,21 @@
++{
++  "extends": "../../../tsconfig.base.json",
++  "compilerOptions": {
++    "rootDir": "src",
++    "outDir": "lib/types"
++  },
++  "include": [
++    "src"
++  ],
++  "references": [
++    {
++      "path": "../../../vendor/cordis"
++    },
++    {
++      "path": "../../../vendor/schemastery"
++    },
++    {
++      "path": "../web"
++    }
++  ]
++}
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index 774164ab6d..96feab32d0 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -459,6 +459,9 @@ importers:
+       '@deepseek-ai/dsh-mcp-resources':
+         specifier: workspace:*
+         version: link:../../packages/mcp/mcp-resources
++      '@deepseek-ai/dsh-meenoe-agent':
++        specifier: workspace:*
++        version: link:../../packages/bundle/meenoe-agent
+       '@deepseek-ai/dsh-official-bundles':
+         specifier: workspace:*
+         version: link:../../packages/util/official-bundles
+@@ -2956,6 +2959,25 @@ importers:
+         specifier: workspace:*
+         version: link:../../interaction/user-approval
+ 
++  packages/bundle/meenoe-agent:
++    dependencies:
++      '@deepseek-ai/dsh-mcp-client':
++        specifier: workspace:*
++        version: link:../../mcp/mcp-client
++      '@deepseek-ai/dsh-web-search-searxng':
++        specifier: workspace:*
++        version: link:../../web/web-search-searxng
++    devDependencies:
++      '@deepseek-ai/cordis':
++        specifier: workspace:~
++        version: link:../../../vendor/cordis
++      '@deepseek-ai/cordis-plugin-include':
++        specifier: workspace:~
++        version: link:../../../vendor/include
++      '@deepseek-ai/dsh-official-bundles':
++        specifier: workspace:*
++        version: link:../../util/official-bundles
++
+   packages/bundle/sdk-app:
+     dependencies:
+       '@deepseek-ai/dsh-action-cards':
+@@ -20364,6 +20386,19 @@ importers:
+         specifier: workspace:*
+         version: link:../web
+ 
++  packages/web/web-search-searxng:
++    dependencies:
++      '@deepseek-ai/schemastery':
++        specifier: link:../../../vendor/schemastery
++        version: link:../../../vendor/schemastery
++    devDependencies:
++      '@deepseek-ai/cordis':
++        specifier: workspace:~
++        version: link:../../../vendor/cordis
++      '@deepseek-ai/dsh-web':
++        specifier: workspace:*
++        version: link:../web
++
+   packages/workflow/tool-workflow:
+     dependencies:
+       '@deepseek-ai/schemastery':
+diff --git a/tsconfig.base.json b/tsconfig.base.json
+index 38bced25a3..19074376d3 100644
+--- a/tsconfig.base.json
++++ b/tsconfig.base.json
+@@ -569,6 +569,7 @@
+       "@deepseek-ai/dsh-scope": ["./packages/core/scope/src"],
+       "@deepseek-ai/dsh-sdk-app": ["./packages/bundle/sdk-app/src"],
+       "@deepseek-ai/dsh-sdk-minimal": ["./packages/bundle/sdk-minimal/src"],
++      "@deepseek-ai/dsh-meenoe-agent": ["./packages/bundle/meenoe-agent/src"],
+       "@deepseek-ai/dsh-session": ["./packages/core/session/src"],
+       "@deepseek-ai/dsh-session-checkpoint-policy": ["./packages/session/session-checkpoint-policy/src"],
+       "@deepseek-ai/dsh-session-format": ["./packages/session/session-format/src"],
+@@ -667,6 +668,7 @@
+       "@deepseek-ai/dsh-web-deepseek-api": ["./packages/web/web-deepseek-api/src"],
+       "@deepseek-ai/dsh-web-fetch-http": ["./packages/web/web-fetch-http/src"],
+       "@deepseek-ai/dsh-web-search-deepseek": ["./packages/web/web-search-deepseek/src"],
++      "@deepseek-ai/dsh-web-search-searxng": ["./packages/web/web-search-searxng/src"],
+       "@deepseek-ai/dsh-webhook": ["./packages/experimental/webhook/src"],
+       "@deepseek-ai/dsh-webhook-github": ["./packages/experimental/webhook-github/src"],
+       "@deepseek-ai/dsh-wecom": ["./packages/connector/wecom/src"],
+diff --git a/tsconfig.host.json b/tsconfig.host.json
+index f2046d3412..c70b89a5e8 100644
+--- a/tsconfig.host.json
++++ b/tsconfig.host.json
+@@ -570,6 +570,7 @@
+     { "path": "./packages/compaction/compaction-image-offload" },
+     { "path": "./packages/web/web" },
+     { "path": "./packages/web/web-search-deepseek" },
++    { "path": "./packages/web/web-search-searxng" },
+     { "path": "./packages/web/web-deepseek-api" },
+     { "path": "./packages/web/web-fetch-http" },
+     { "path": "./packages/web/tool-web" },
+@@ -585,6 +586,7 @@
+     { "path": "./packages/bundle/headless" },
+     { "path": "./packages/bundle/sdk-app" },
+     { "path": "./packages/bundle/sdk-minimal" },
++    { "path": "./packages/bundle/meenoe-agent" },
+     { "path": "./packages/bundle/web-app" },
+     { "path": "./packages/util/official-bundles" },
+     { "path": "./packages/boot/app-boot" },
+-- 
+2.47.1.windows.1
+

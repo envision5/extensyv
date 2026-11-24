@@ -110,6 +110,11 @@ function Header({ me }: { me: Me }) {
               <Badge tone={system.data.llm.provider === 'mock' ? 'amber' : 'green'} title={system.data.llm.model ?? ''}>
                 LLM: {system.data.llm.provider}
               </Badge>
+              {system.data.agents && (
+                <Badge tone={system.data.agents.engine === 'harness' ? 'green' : 'slate'} title={system.data.agents.detail ?? system.data.agents.configured} data-testid="agents-badge">
+                  Agents: {system.data.agents.engine === 'harness' ? 'full' : 'single-call'}
+                </Badge>
+              )}
               <Badge tone={system.data.bus.connected && system.data.bus.bus === 'swarmchat' ? 'green' : 'slate'} title={system.data.bus.detail}>
                 Bus: {system.data.bus.bus}
               </Badge>

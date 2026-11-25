@@ -192,6 +192,9 @@ def build_server():  # noqa: ANN201
     def search_precedents(query: str, limit: int = 5) -> str:
         return as_text(precedents, query, limit)
 
+    from . import tools_formats, tools_integrations, tools_knowledge, tools_people
+    for extension in (tools_formats, tools_integrations, tools_knowledge, tools_people):
+        extension.register(server, as_text)
     return server
 
 

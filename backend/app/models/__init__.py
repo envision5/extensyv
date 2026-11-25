@@ -21,6 +21,11 @@ from .message import DeliberationMessage
 from .ops import Counter, EmailOutbox, Job, Lease, LlmUsage
 from .secrets import OrgLlmConfig, UserKey, Webhook, WebhookDelivery
 from .user import User
+from .work import *  # noqa: F401,F403
+from .formats import *  # noqa: F401,F403
+from .integrations import *  # noqa: F401,F403
+from .knowledge import *  # noqa: F401,F403
+from .people import *  # noqa: F401,F403
 
 __all__ = ["ADMIN_ROLES", "ORG_ROLES", "AuditEvent", "AuthSession", "BusIdentity", "Card", "Commitment", "Counter",
            "Decision", "DeliberationMessage", "EmailOutbox", "Identity", "Job", "Lease", "LedgerEvent", "LlmUsage",

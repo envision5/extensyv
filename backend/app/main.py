@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from . import metrics
 from .api import admin, auth, cards, decisions, ledger, mandates, meenoes, scim, system, users, ws
+from .api import formats_api, integrations_api, knowledge_api, people_api
 from .config import get_settings
 from .db import init_db
 from .events import hub
@@ -99,7 +100,8 @@ def create_app() -> FastAPI:
     app.mount("/mcp", Dispatcher(lambda: getattr(app.state, "mcp_app", None)))
 
     for r in (system.router, auth.router, users.router, admin.router, scim.router, meenoes.router, mandates.router,
-              decisions.router, cards.router, ledger.router, ws.router):
+              decisions.router, cards.router, ledger.router, ws.router, formats_api.router, integrations_api.router,
+              knowledge_api.router, people_api.router):
         app.include_router(r)
     return app
 

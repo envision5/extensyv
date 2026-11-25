@@ -36,6 +36,17 @@ def enqueue_iteration(decision_id: str) -> bool:
         return True
 
 
+def enqueue_format(meenoe_id: str) -> bool:
+    """Queue a run of a non-decision format (services/formats). `kind="format"` jobs carry the Meenoe id in the
+    `decision_id` column (the job's subject), so leases, reaping and claiming work unchanged."""
+    with session_scope() as s:
+        if s.exec(select(Job.id).where(Job.decision_id == meenoe_id, Job.status.in_(ACTIVE))).first():
+            return False
+        s.add(Job(kind="format", decision_id=meenoe_id))
+        s.commit()
+        return True
+
+
 def has_active_job(decision_id: str) -> bool:
     with session_scope() as s:
         return s.exec(select(Job.id).where(Job.decision_id == decision_id, Job.status.in_(ACTIVE))).first() is not None

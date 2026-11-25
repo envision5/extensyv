@@ -1,7 +1,7 @@
 from .bus import BusIdentity
 from .card import Card
 from .commitment import Commitment, Signoff
-from .decision import Decision
+from .decision import Decision, Vote
 from .identity import (
     ADMIN_ROLES,
     ORG_ROLES,

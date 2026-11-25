@@ -1,4 +1,5 @@
-"""Rights enforcement (v0.1: linear, one decider per decision).
+"""Rights enforcement. Rule "single" (default): one decider per decision. Other rules (majority, supermajority,
+unanimous, approvers, consent) close only on the humans' vote tally (services/governance.py).
 
 Agents are advocates, never principals. They may post evidence and objections, but only the decider's own
 card response (or a direct decision by the decider) closes a decision.
@@ -53,8 +54,20 @@ def check_agent(decision: Decision, mandate: Mandate, action: str) -> None:
                              f"a {level} agent may not {action} on this decision")
 
 
-def check_close(user_id: str, decision: Decision) -> None:
-    """Only the decider closes a decision."""
+def is_collective(decision: Decision) -> bool:
+    """Decisions governed by a voting rule close on the tally, not on one person's word."""
+    return (getattr(decision, "rule", None) or "single") != "single"
+
+
+def check_close(user_id: str, decision: Decision, via: str | None = None) -> None:
+    """Single rule: only the decider closes a decision. Other rules: only the vote tally (via="vote") does."""
+    if is_collective(decision):
+        if via != "vote":
+            raise AuthorityError(user_id, "commit",
+                                 f"this decision closes by {decision.rule} vote, not by one person")
+        return
+    if via == "vote":
+        raise AuthorityError(user_id, "commit", "this decision has a single decider and is not put to a vote")
     if user_id != decision.decider_id:
         raise AuthorityError(user_id, "commit", f"only the decider ({decision.decider_id}) can decide this")
 
@@ -70,6 +83,16 @@ def check_freeze(user_id: str, meenoe: Meenoe, target_user_id: str) -> None:
     """You can freeze your own agent; the owner can freeze anyone's."""
     if user_id not in (target_user_id, meenoe.owner_id):
         raise AuthorityError(user_id, "freeze", "you can only freeze your own agent")
+
+
+def check_vote(user_id: str, decision: Decision, eligible: set[str]) -> None:
+    """Only humans on the voter roll vote. Agents (actor ids "agent:...") may only recommend."""
+    if user_id.startswith("agent:") or user_id == "system":
+        raise AuthorityError(user_id, "vote", "only humans vote; agents may only recommend")
+    if not is_collective(decision):
+        raise AuthorityError(user_id, "vote", "this decision has a single decider and is not put to a vote")
+    if user_id not in eligible:
+        raise AuthorityError(user_id, "vote", "you are not on the voter roll for this decision")
 
 
 def check_takeover(user_id: str, decision: Decision) -> None:

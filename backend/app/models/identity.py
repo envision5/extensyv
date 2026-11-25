@@ -9,7 +9,7 @@ from sqlmodel import Field, SQLModel
 from ..util import new_id
 from .base import created_field, json_field, optional_dt, required_dt
 
-ORG_ROLES = ("owner", "admin", "member", "auditor")
+ORG_ROLES = ("owner", "admin", "member", "auditor", "guest")  # guest: an external person, see models/people.py
 ADMIN_ROLES = {"owner", "admin"}
 
 
@@ -37,10 +37,10 @@ class Membership(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(foreign_key="organizations.id", index=True)
     user_id: str = Field(foreign_key="users.id", index=True)
-    role: str = "member"  # owner | admin | member | auditor
+    role: str = "member"  # owner | admin | member | auditor | guest (external, limited to GuestGrant Meenoes)
     functional_roles: list[str] = json_field(list)
     status: str = "active"  # invited | active | deactivated
-    source: str = "manual"  # manual | invite | jit | scim
+    source: str = "manual"  # manual | invite | jit | scim | guest
     scim_external_id: str | None = None
     invited_by: str | None = None
     created_at: datetime = created_field()
@@ -68,7 +68,7 @@ class AuthSession(SQLModel, table=True):
     user_id: str = Field(foreign_key="users.id", index=True)
     org_id: str | None = Field(default=None, foreign_key="organizations.id")
     csrf_token: str
-    auth_method: str = "oidc"  # oidc | dev
+    auth_method: str = "oidc"  # oidc | dev | magic (guest sign-in link)
     id_token: str | None = None  # kept server-side for RP-initiated logout (id_token_hint)
     ip: str | None = None
     user_agent: str | None = None

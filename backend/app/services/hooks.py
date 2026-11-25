@@ -11,6 +11,9 @@ Events in use:
   decision_closed       decision_id, outcome ("decided" | "failed")
   card_created          card_id, decision_id, user_id
   checkin_created       checkin_id, user_id
+  live_meeting_requested meenoe_id, decision_id (None for conversation_prep), reason, suggested_minutes,
+                        attendee_ids, agenda (list of str)
+  outcome_ready         meenoe_id, outcome_id, kind (shortlist | digest | ranking | alignment | retro | agenda)
 """
 from __future__ import annotations
 

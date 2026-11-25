@@ -172,7 +172,7 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
   await asUser(page, 'carol')
   await page.goto(`/meenoes/${meenoe.id}/room`)
   await page.getByTestId('signoff-legal').click()
-  await expect(page.getByText('✓ legal sign-off')).toBeVisible()
+  await expect(page.getByTestId('signed-legal')).toBeVisible()
 
   // --- 9. Alice objects: "12 months or walk"; the decision returns to deliberation and a revised card comes back
   await asUser(page, 'alice')
@@ -197,7 +197,7 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
   await expect(shown.getByTestId('card-objection')).toContainText('amendment')
   await expect(page.getByTestId('ledger-decision_made')).toContainText('walk away')
   await page.getByTestId('verify').click()
-  await expect(page.getByTestId('verify-result')).toContainText('Chain intact')
+  await expect(page.getByTestId('verify-result')).toContainText('Chain verified')
   await shot(page, '7-ledger')
 })
 
@@ -242,7 +242,7 @@ test('administration: members, SCIM token, settings, model provider, integration
   await page.getByTestId('admin-tab-audit').click()
   await expect(page.getByTestId('audit-table')).toContainText('scim_token_created')
   await page.getByTestId('audit-verify').click()
-  await expect(page.getByTestId('audit-verify-result')).toContainText('Chain intact')
+  await expect(page.getByTestId('audit-verify-result')).toContainText('Chain verified')
   // Dana, the auditor, sees the audit log only and cannot create Meenoes
   await signOut(page)
   await page.goto('/login')

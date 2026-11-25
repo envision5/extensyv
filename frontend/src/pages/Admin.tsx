@@ -1,6 +1,6 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { canAuditRole, isAdminRole, useMe } from '../api/client'
-import { Empty, cn } from '../components/ui'
+import { EmptyState, PageHeader, Tabs } from '../components/ui'
 import Members from './admin/Members'
 import Sso from './admin/Sso'
 import AuditLog from './admin/AuditLog'
@@ -25,32 +25,31 @@ export default function Admin() {
   const role = me.membership.role
   const admin = isAdminRole(role)
   if (!canAuditRole(role)) {
-    return <Empty>Organization administration needs the owner, admin or auditor role.</Empty>
+    return (
+      <EmptyState title="Administration is not available to you">
+        Organization administration needs the owner, admin or auditor role. Ask an owner of {me.org.name} if you need it.
+      </EmptyState>
+    )
   }
   const tabs = TABS.filter((t) => admin || !t.admin)
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    cn('rounded-md px-3 py-1.5 text-sm font-medium', isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100')
   const home = admin ? 'members' : 'audit'
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Admin</h1>
-        <p className="text-sm text-slate-500">{me.org.name}</p>
+    <div className="mx-auto max-w-5xl">
+      <PageHeader eyebrow={me.org.name} title="Admin" lead="People, sign-in, limits, integrations and the audit trail for this organization." />
+      <Tabs label="Admin" items={tabs.map((t) => ({ to: `/admin/${t.path}`, label: t.label, testid: `admin-tab-${t.path}` }))} />
+      <div className="mt-8">
+        <Routes>
+          <Route index element={<Navigate to={home} replace />} />
+          {admin && <Route path="members" element={<Members />} />}
+          {admin && <Route path="sso" element={<Sso />} />}
+          <Route path="audit" element={<AuditLog />} />
+          {admin && <Route path="settings" element={<Settings />} />}
+          {admin && <Route path="usage" element={<UsagePage />} />}
+          {admin && <Route path="llm" element={<ModelProvider />} />}
+          {admin && <Route path="integrations" element={<Integrations />} />}
+          <Route path="*" element={<Navigate to={`/admin/${home}`} replace />} />
+        </Routes>
       </div>
-      <nav className="flex flex-wrap gap-1" aria-label="Admin">
-        {tabs.map((t) => <NavLink key={t.path} to={`/admin/${t.path}`} className={tab} data-testid={`admin-tab-${t.path}`}>{t.label}</NavLink>)}
-      </nav>
-      <Routes>
-        <Route index element={<Navigate to={home} replace />} />
-        {admin && <Route path="members" element={<Members />} />}
-        {admin && <Route path="sso" element={<Sso />} />}
-        <Route path="audit" element={<AuditLog />} />
-        {admin && <Route path="settings" element={<Settings />} />}
-        {admin && <Route path="usage" element={<UsagePage />} />}
-        {admin && <Route path="llm" element={<ModelProvider />} />}
-        {admin && <Route path="integrations" element={<Integrations />} />}
-        <Route path="*" element={<Navigate to={`/admin/${home}`} replace />} />
-      </Routes>
     </div>
   )
 }

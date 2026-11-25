@@ -136,6 +136,8 @@ def add_member(s: Session, org_id: str, user: User, *, role: str = "member", fun
                status: str = "active", source: str = "manual", invited_by: str | None = None) -> Membership:
     if role not in ORG_ROLES:
         raise Invalid(f"role must be one of {list(ORG_ROLES)}")
+    if (role == "guest") != (source == "guest"):  # guest memberships come only from services/guests.py
+        raise Invalid("Guest memberships are created by inviting a guest to a Meenoe")
     m = get_membership(s, org_id, user.id)
     if m:
         return m
@@ -178,6 +180,8 @@ def _guard_admin_change(s: Session, actor: Membership, target: Membership, new_r
 
 def invite_member(s: Session, actor: Membership, *, email: str, name: str = "", role: str = "member",
                   functional: list[str] | None = None, ip: str | None = None) -> Membership:
+    if role == "guest":
+        raise Invalid("Invite guests to a Meenoe, not to the organization")
     if role not in ORG_ROLES:
         raise Invalid(f"role must be one of {list(ORG_ROLES)}")
     if actor.role not in ADMIN_ROLES or (role == "owner" and actor.role != "owner"):
@@ -186,6 +190,8 @@ def invite_member(s: Session, actor: Membership, *, email: str, name: str = "", 
     if user.status == "erased":
         raise Conflict("That account was erased")
     existing = get_membership(s, actor.org_id, user.id)
+    if existing and existing.role == "guest":
+        raise Conflict("That person is a guest of this organization; guest access is managed per Meenoe")
     if existing and existing.status in ("active", "invited"):
         raise Conflict("That person is already a member or invited")
     if existing:  # previously deactivated: re-invite
@@ -213,6 +219,8 @@ def update_member(s: Session, actor: Membership, user_id: str, *, role: str | No
         raise NotFound("Member not found")
     if role is not None and role not in ORG_ROLES:
         raise Invalid(f"role must be one of {list(ORG_ROLES)}")
+    if role == "guest" or (target.role == "guest" and role not in (None, "guest")):
+        raise Conflict("Guest access is managed per Meenoe")
     _guard_admin_change(s, actor, target, role)
     before = {"role": target.role, "functional_roles": target.functional_roles}
     if role is not None:

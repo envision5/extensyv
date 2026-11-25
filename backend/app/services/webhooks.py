@@ -27,7 +27,7 @@ from . import audit, outbound
 from .errors import Invalid, NotFound
 
 log = logging.getLogger("meenoe.webhooks")
-EVENTS = ("card_created", "decision_made", "decision_failed", "meenoe_started")
+EVENTS = ("card_created", "decision_made", "decision_failed", "meenoe_started", "outcome_ready", "action_item_due")
 KINDS = {
     "slack": ("hooks.slack.com",),
     "teams": (".logic.azure.com", ".powerplatform.com", ".powerautomate.com"),

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, useMe } from '../../api/client'
-import { Badge, Button, ErrorNote, Field, Input, Panel, Select } from '../../components/ui'
+import { Badge, Button, ErrorNote, Field, Input, Loading, Notice, Section, Select, TABLE, TBODY, TD, TH, THEAD } from '../../components/ui'
 import { ROLE_TONE, type Tone, when } from '../../lib/format'
 import type { Member, OrgRole } from '../../types'
 
-const STATUS_TONE: Record<Member['status'], Tone> = { invited: 'sky', active: 'green', deactivated: 'slate' }
+const STATUS_TONE: Record<Member['status'], Tone> = { invited: 'warn', active: 'approve', deactivated: 'neutral' }
 
 export const parseRoles = (s: string) => [...new Set(s.split(',').map((r) => r.trim().toLowerCase()).filter(Boolean))]
 
@@ -35,9 +35,9 @@ function InviteForm({ myRole }: { myRole: OrgRole }) {
     },
   })
   return (
-    <Panel title="Invite someone">
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (email.trim()) invite.mutate() }}>
-        <div className="grid gap-3 sm:grid-cols-2">
+    <Section title="Invite someone" description="They join on their first sign-in, with the role you choose here.">
+      <form className="max-w-2xl space-y-6" onSubmit={(e) => { e.preventDefault(); if (email.trim()) invite.mutate() }}>
+        <div className="grid gap-6 sm:grid-cols-2">
           <Field label="Work email"><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@company.com" data-testid="invite-email" /></Field>
           <Field label="Name" hint="Optional; replaced by the identity provider's name at first sign-in."><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="Role">
@@ -48,10 +48,10 @@ function InviteForm({ myRole }: { myRole: OrgRole }) {
           <Field label="Functional roles" hint="Comma-separated, e.g. legal, finance."><Input value={functional} onChange={(e) => setFunctional(e.target.value)} /></Field>
         </div>
         <ErrorNote error={invite.error} />
-        {invite.data && <p role="status" className="text-sm text-emerald-700">Invited {invite.data.email}. They join on their first sign-in.</p>}
+        {invite.data && <Notice tone="approve" role="status">Invited {invite.data.email}. They join on their first sign-in.</Notice>}
         <Button type="submit" variant="primary" disabled={!email.trim() || invite.isPending} data-testid="invite-submit">Send invitation</Button>
       </form>
-    </Panel>
+    </Section>
   )
 }
 
@@ -74,50 +74,50 @@ function MemberRow({ m, myId, myRole }: { m: Member; myId: string; myRole: OrgRo
   return (
     <>
       <tr className="align-top" data-testid={`member-${m.email ?? m.user_id}`}>
-        <td className="py-2 pr-3">
-          <div className="font-medium text-slate-900">{m.name || '—'}{self && <span className="ml-1 text-xs text-slate-400">(you)</span>}</div>
-          <div className="text-xs text-slate-500">{m.email ?? '—'}{m.title && ` · ${m.title}`}</div>
+        <td className={TD}>
+          <div className="font-medium text-ink">{m.name || '—'}{self && <span className="ml-2 text-caption text-muted">(you)</span>}</div>
+          <div className="text-caption text-muted">{m.email ?? '—'}{m.title && ` · ${m.title}`}</div>
         </td>
-        <td className="py-2 pr-3">
+        <td className={TD}>
           {canEditRole ? (
-            <Select aria-label={`Role of ${m.name}`} className="!w-32 !py-1" value={m.role} disabled={busy}
+            <Select aria-label={`Role of ${m.name}`} className="!w-32" value={m.role} disabled={busy}
               onChange={(e) => update.mutate({ role: e.target.value as OrgRole })}>
               {rolesFor(myRole).map((r) => <option key={r} value={r}>{r}</option>)}
             </Select>
           ) : <Badge tone={ROLE_TONE[m.role]}>{m.role}</Badge>}
         </td>
-        <td className="py-2 pr-3">
-          <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); update.mutate({ functional_roles: parseRoles(functional) }) }}>
-            <Input aria-label={`Functional roles of ${m.name}`} className="!w-36 !py-1" value={functional} onChange={(e) => setFunctional(e.target.value)} placeholder="none" />
+        <td className={TD}>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); update.mutate({ functional_roles: parseRoles(functional) }) }}>
+            <Input aria-label={`Functional roles of ${m.name}`} className="!w-40" value={functional} onChange={(e) => setFunctional(e.target.value)} placeholder="none" />
             {functionalChanged && <Button size="sm" type="submit" disabled={busy}>Save</Button>}
           </form>
         </td>
-        <td className="py-2 pr-3">
+        <td className={TD}>
           <Badge tone={STATUS_TONE[m.status]}>{m.status}</Badge>
-          <div className="mt-1 text-xs text-slate-400">{m.source}</div>
+          <div className="mt-1 text-caption text-muted">{m.source}</div>
         </td>
-        <td className="py-2 pr-3 text-xs text-slate-500">{m.last_login_at ? when(m.last_login_at) : 'never'}</td>
+        <td className={`${TD} text-caption text-muted tabular-nums`}>{m.last_login_at ? when(m.last_login_at) : 'never'}</td>
         <td className="py-2 text-right whitespace-nowrap">
           {!self && m.status !== 'deactivated' && <Button size="sm" disabled={busy} onClick={() => deactivate.mutate()}>Deactivate</Button>}
           {!self && m.status === 'deactivated' && <Button size="sm" disabled={busy} onClick={() => reactivate.mutate()}>Reactivate</Button>}
-          {!self && myRole === 'owner' && <Button size="sm" variant="ghost" className="ml-1 !text-red-600" disabled={busy} onClick={() => setErasing(!erasing)}>Erase…</Button>}
+          {!self && myRole === 'owner' && <Button size="sm" variant="quiet" className="ml-1 !text-accent" disabled={busy} aria-expanded={erasing} onClick={() => setErasing(!erasing)}>Erase…</Button>}
         </td>
       </tr>
       {(erasing || error) && (
         <tr>
-          <td colSpan={6} className="pb-3">
+          <td colSpan={6} className="pb-4">
             <ErrorNote error={error} />
             {erasing && (
-              <form className="mt-2 space-y-2 rounded-lg bg-red-50 p-3 ring-1 ring-red-200"
+              <form className="mt-2 space-y-4 rounded-md bg-accent-soft p-4"
                 onSubmit={(e) => { e.preventDefault(); if (confirm === confirmText) erase.mutate() }}>
-                <p className="text-sm text-red-800">
+                <p className="text-body text-ink">
                   Erasing removes {m.name || 'this person'}'s personal data and cannot be undone. Decision records keep only a pseudonymous id.
                   Type <strong>{confirmText}</strong> to confirm.
                 </p>
-                <div className="flex gap-2">
-                  <Input aria-label="Confirm erase" className="!w-72 !py-1" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+                <div className="flex flex-wrap gap-2">
+                  <Input aria-label="Confirm erase" className="!w-72" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
                   <Button size="sm" type="submit" variant="danger" disabled={confirm !== confirmText || busy}>Erase permanently</Button>
-                  <Button size="sm" type="button" variant="ghost" onClick={() => { setErasing(false); setConfirm('') }}>Cancel</Button>
+                  <Button size="sm" type="button" variant="quiet" onClick={() => { setErasing(false); setConfirm('') }}>Cancel</Button>
                 </div>
               </form>
             )}
@@ -132,23 +132,23 @@ export default function Members() {
   const me = useMe().data!
   const members = useQuery({ queryKey: ['members'], queryFn: api.members })
   return (
-    <div className="space-y-4">
-      <Panel title="Members">
+    <div className="space-y-12">
+      <Section title="Members" description="Everyone with access to this organization. Changes apply at their next request.">
         <ErrorNote error={members.error} />
-        {members.isPending && <p className="text-sm text-slate-500">Loading…</p>}
+        {members.isPending && <Loading />}
         {members.data && (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-slate-500">
-                <tr><th className="pb-2 font-medium">Person</th><th className="pb-2 font-medium">Role</th><th className="pb-2 font-medium">Functional roles</th><th className="pb-2 font-medium">Status</th><th className="pb-2 font-medium">Last sign-in</th><th /></tr>
+            <table className={TABLE}>
+              <thead className={THEAD}>
+                <tr><th className={TH}>Person</th><th className={TH}>Role</th><th className={TH}>Functional roles</th><th className={TH}>Status</th><th className={TH}>Last sign-in</th><th className={TH}><span className="sr-only">Actions</span></th></tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className={TBODY}>
                 {members.data.map((m) => <MemberRow key={m.user_id} m={m} myId={me.user.id} myRole={me.membership.role} />)}
               </tbody>
             </table>
           </div>
         )}
-      </Panel>
+      </Section>
       <InviteForm myRole={me.membership.role} />
     </div>
   )

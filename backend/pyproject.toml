@@ -19,6 +19,13 @@ dependencies = [
   "pyjwt[crypto]>=2.9",
   "redis>=5.0",
   "prometheus-client>=0.20",
+  # knowledge: document extraction and multipart uploads
+  "pypdf>=4.2",
+  "python-docx>=1.1",
+  "openpyxl>=3.1",
+  "python-multipart>=0.0.9",
+  # governance: minutes and written resolutions as PDF
+  "fpdf2>=2.7",
 ]
 
 [project.optional-dependencies]

@@ -35,6 +35,23 @@ TOPICS = {
 }
 DEFAULT_WEIGHTS = {"cost": 0.4, "optionality": 0.25, "risk": 0.2, "speed": 0.2}
 POSITION_WEIGHTS = [1.0, 0.6, 0.35]
+# signs that the disagreement is between people rather than about facts: agents then ask for a live conversation
+INTERPERSONAL = re.compile(r"interpersonal|personal conflict|conflict between|conflict with \w+|tension|friction|"
+                           r"clash|bad blood|(?:don't|do not|doesn't|does not) trust|feel(?:s)? (?:unheard|ignored|"
+                           r"dismissed|undermined)|talk (?:to|with) \w+ directly", re.I)
+
+
+def interpersonal_reason(m: MandateView, directives: list[str] | None = None) -> str | None:
+    """Why this principal's agent thinks the humans should talk live, or None. Reads the principal's own notes and
+    rules and the human directives in the room; the reason names the signal, never quotes the mandate."""
+    own = " ".join([str((m.preferences or {}).get("notes", ""))] + [str(r) for r in m.rules])
+    if INTERPERSONAL.search(own):
+        return f"{m.name}'s agent sees a disagreement between people, not about the facts; a short live " \
+               "conversation will resolve it faster than more rounds."
+    for d in directives or []:
+        if INTERPERSONAL.search(d):
+            return "A human directive points to interpersonal conflict; agents should not negotiate that."
+    return None
 
 TERM_CAP = re.compile(r"(?:>|over|more than|longer than|exceed\w*|beyond|above)\s*(\d+(?:\.\d+)?)\s*-?\s*months?", re.I)
 TERM_CAP2 = re.compile(r"(\d+(?:\.\d+)?)\s*-?\s*months?\s*(?:max|maximum|or less|limit|cap)", re.I)
@@ -233,9 +250,11 @@ def offline_proposal(inp: ProposalInput, ctx: DeliberationContext) -> ProposalOu
     amended = draft_amendment(ctx) if inp.mode == "synthesis" else None
     if amended:
         text += f" Proposing an amendment from my principal's guidance: {amended.label}."
+    live = interpersonal_reason(ctx.mandate(inp.user_id), [m.content for m in ctx.directives()])
     return ProposalOutput(position=text, ranking=ranking, confidence=confidence,
                           red_lines=prof.red_lines, blocked_options=blocked,
-                          amended_option=amended)
+                          amended_option=amended, needs_live_conversation=live is not None,
+                          live_conversation_reason=live or "")
 
 
 # ------------------------------------------------------------------------------------------------ evidence
@@ -337,7 +356,9 @@ def offline_objection(inp: ObjectionInput, ctx: DeliberationContext) -> Objectio
                 if others else f"No strong objection found against {target.label}.")
         return ObjectionOutput(objection=text, severity=0.1, option_id=target.id)
     sev, text = max(cands, key=lambda c: c[0])
-    return ObjectionOutput(objection=text, severity=round(sev, 2), option_id=target.id)
+    live = interpersonal_reason(m, [d.content for d in ctx.directives()]) if not card else None
+    return ObjectionOutput(objection=text, severity=round(sev, 2), option_id=target.id,
+                           needs_live_conversation=live is not None, live_conversation_reason=live or "")
 
 
 # ------------------------------------------------------------------------------------------------ card

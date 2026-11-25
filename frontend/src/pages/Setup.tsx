@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { api, useMyId } from '../api/client'
-import { Badge, Button, ErrorNote, Field, Input, Panel, Select, Textarea, cn } from '../components/ui'
+import { Check, Plus, Scale, X } from 'lucide-react'
+import { Avatar, BackLink, Badge, Button, ErrorNote, Field, IconButton, Input, PageHeader, Section, Select, Textarea, cn } from '../components/ui'
 import { constraintLabel } from '../lib/format'
 import type { Authority, Constraint, ConstraintKind, DecisionInput, Option } from '../types'
 
@@ -100,54 +101,57 @@ export default function Setup() {
     true,
   ]
 
+  const goNext = () => setStep(step + 1)
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">New Meenoe</h1>
-        <p className="text-sm text-slate-500">Set it up like a meeting. Invitees configure their agents before it starts.</p>
-      </div>
-
-      <ol className="flex gap-1 text-sm" aria-label="Steps">
-        {STEPS.map((s, i) => (
-          <li key={s} className="flex-1">
-            <button
-              type="button" onClick={() => setStep(i)} data-testid={`step-${s.toLowerCase()}`}
-              className={cn('w-full rounded-lg px-2 py-2 text-center font-medium',
-                i === step ? 'bg-indigo-600 text-white' : i < step ? 'bg-indigo-50 text-indigo-700' : 'bg-white text-slate-500 ring-1 ring-slate-200')}
-            >
-              {i + 1}. {s}
-            </button>
-          </li>
-        ))}
-      </ol>
+    <div className="mx-auto max-w-3xl">
+      <PageHeader
+        back={<BackLink to="/">All Meenoes</BackLink>}
+        title="New Meenoe"
+        lead="Set it up like a meeting. Invitees write their agents' mandates before it starts."
+      />
+      <nav aria-label="Steps" className="-mx-4 mb-8 overflow-x-auto px-4">
+        <ol className="flex min-w-max gap-6 border-b border-rule sm:min-w-0 sm:justify-between">
+          {STEPS.map((s, i) => (
+            <li key={s}>
+              <button
+                type="button" onClick={() => setStep(i)} data-testid={`step-${s.toLowerCase()}`}
+                aria-current={i === step ? 'step' : undefined}
+                className={cn('-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 text-body transition-colors',
+                  i === step ? 'border-accent font-semibold text-ink' : 'border-transparent text-muted hover:text-ink')}
+              >
+                <span className={cn('font-mono text-micro', i < step ? 'text-approve' : '')}>{i < step ? <Check aria-hidden className="h-4 w-4" strokeWidth={2} /> : i + 1}</span>
+                {s}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
 
       {step === 0 && (
-        <Panel title="Basics">
-          <div className="space-y-4">
+        <Section title="Basics" description="What the meeting would have been called, and what it must decide.">
+          <div className="space-y-6">
             <Field label="Title"><Input data-testid="title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Q4 Vendor Consolidation" /></Field>
-            <Field label="Objective"><Textarea value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="Decide which vendors to consolidate" /></Field>
+            <Field label="Objective" hint="One sentence. Agents read it as the purpose of the deliberation."><Textarea value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="Decide which vendors to consolidate" /></Field>
             <Field label="Agenda" hint="One item per line."><Textarea value={agenda} onChange={(e) => setAgenda(e.target.value)} /></Field>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-6 sm:grid-cols-2">
               <Field label="Start time" hint="Mandates lock automatically at this time."><Input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-              <Field label="Duration (minutes)"><Input type="number" min={1} value={duration} onChange={(e) => setDuration(Number(e.target.value))} /></Field>
+              <Field label="Duration (minutes)"><Input type="number" min={1} value={duration} onChange={(e) => setDuration(Number(e.target.value))} className="tabular-nums" /></Field>
             </div>
           </div>
-        </Panel>
+        </Section>
       )}
-
       {step === 1 && (
-        <Panel title="Constraints">
-          <p className="mb-3 text-sm text-slate-500">Rules every agent must obey. The runtime enforces them: they are checked in code, not in a prompt.</p>
-          <ul className="mb-4 space-y-2">
+        <Section title="Constraints" description="Rules every agent must obey. The runtime enforces them: they are checked in code, not in a prompt.">
+          <ul className="mb-6 divide-y divide-rule border-y border-rule">
             {constraints.map((c, i) => (
-              <li key={i} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm ring-1 ring-slate-200">
-                <span>{c.label}</span>
-                <Button size="sm" variant="ghost" onClick={() => setConstraints(constraints.filter((_, j) => j !== i))}>Remove</Button>
+              <li key={i} className="flex min-h-11 items-center justify-between gap-4 py-1 text-body">
+                <span className="flex items-center gap-2"><Scale aria-hidden className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />{c.label}</span>
+                <Button size="sm" variant="quiet" onClick={() => setConstraints(constraints.filter((_, j) => j !== i))}>Remove</Button>
               </li>
             ))}
-            {constraints.length === 0 && <li className="text-sm text-slate-400">No constraints yet.</li>}
+            {constraints.length === 0 && <li className="py-2 text-body text-muted">No constraints yet.</li>}
           </ul>
-          <div className="grid gap-3 sm:grid-cols-[1.4fr_1fr_1fr_auto] sm:items-end">
+          <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr_1fr_auto] sm:items-end">
             <Field label="Rule">
               <Select value={ckind} onChange={(e) => setCkind(e.target.value as ConstraintKind)} data-testid="constraint-kind">
                 <option value="approval_above">Commitments above an amount need a specific approver</option>
@@ -160,7 +164,7 @@ export default function Setup() {
               <Field label="Role"><Input value={crole} onChange={(e) => setCrole(e.target.value)} /></Field>
             ) : (
               <Field label={ckind === 'max_term_months' ? 'Months' : 'Amount ($)'}>
-                <Input type="number" min={0} value={cval} onChange={(e) => setCval(e.target.value)} data-testid="constraint-value" />
+                <Input type="number" min={0} value={cval} onChange={(e) => setCval(e.target.value)} data-testid="constraint-value" className="tabular-nums" />
               </Field>
             )}
             {ckind === 'approval_above' ? (
@@ -170,20 +174,26 @@ export default function Setup() {
                 </Select>
               </Field>
             ) : <div />}
-            <Button onClick={addConstraint} data-testid="add-constraint">Add</Button>
+            <Button onClick={addConstraint} data-testid="add-constraint"><Plus aria-hidden className="h-4 w-4" strokeWidth={2} />Add</Button>
           </div>
-        </Panel>
+        </Section>
       )}
-
       {step === 2 && (
-        <Panel title="People">
-          <p className="mb-3 text-sm text-slate-500">You are the owner. Each invitee gets an advocate agent and sets its mandate before the start.</p>
-          <ul className="divide-y divide-slate-100">
-            <li className="flex items-center justify-between py-2 text-sm"><span>{nameOf(me)} <Badge tone="indigo">owner</Badge></span></li>
+        <Section title="People" description="You are the owner. Each invitee gets an advocate agent and sets its mandate before the start.">
+          <ul className="divide-y divide-rule border-y border-rule">
+            <li className="flex min-h-12 items-center gap-4 py-2 text-body">
+              <Avatar name={nameOf(me)} />
+              <span className="flex-1 font-medium text-ink">{nameOf(me)}</span>
+              <Badge tone="ink">owner</Badge>
+            </li>
             {users.data?.filter((u) => u.id !== me).map((u) => (
-              <li key={u.id} className="flex items-center justify-between py-2 text-sm">
-                <span>{u.name} <span className="text-slate-400">{u.title}</span></span>
-                <Select className="!w-40 !py-1" value={invitees[u.id] ?? ''} data-testid={`invite-${u.id}`}
+              <li key={u.id} className="flex flex-wrap items-center gap-4 py-2 text-body">
+                <Avatar name={u.name} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-ink">{u.name}</span>
+                  {u.title && <span className="block text-caption text-muted">{u.title}</span>}
+                </span>
+                <Select className="!w-44" value={invitees[u.id] ?? ''} data-testid={`invite-${u.id}`} aria-label={`Invitation for ${u.name}`}
                   onChange={(e) => setInvitees({ ...invitees, [u.id]: e.target.value as Authority | '' })}>
                   <option value="">Not invited</option>
                   <option value="consulted">Consulted</option>
@@ -193,18 +203,17 @@ export default function Setup() {
               </li>
             ))}
           </ul>
-        </Panel>
+        </Section>
       )}
-
       {step === 3 && (
-        <div className="space-y-4">
+        <div className="space-y-12">
           {decisions.map((d, i) => (
-            <Panel key={i} title={`Decision ${i + 1}`} action={decisions.length > 1 && (
-              <Button size="sm" variant="ghost" onClick={() => setDecisions(decisions.filter((_, j) => j !== i))}>Remove</Button>)}>
-              <div className="space-y-3">
+            <Section key={i} title={`Decision ${i + 1}`} action={decisions.length > 1 && (
+              <Button size="sm" variant="quiet" onClick={() => setDecisions(decisions.filter((_, j) => j !== i))}>Remove decision</Button>)}>
+              <div className="space-y-6">
                 <Field label="Title"><Input data-testid={`d${i}-title`} value={d.title} onChange={(e) => setDecision(i, { title: e.target.value })} placeholder="Acme renewal" /></Field>
-                <Field label="Description"><Textarea value={d.description} onChange={(e) => setDecision(i, { description: e.target.value })} /></Field>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Description" hint="The question, in the words you would use in the meeting invite."><Textarea value={d.description} onChange={(e) => setDecision(i, { description: e.target.value })} /></Field>
+                <div className="grid gap-6 sm:grid-cols-2">
                   <Field label="Type">
                     <Select value={d.type} onChange={(e) => setDecision(i, { type: e.target.value })}>
                       {['approval', 'vote', 'prioritization', 'resource', 'other'].map((t) => <option key={t}>{t}</option>)}
@@ -216,43 +225,61 @@ export default function Setup() {
                     </Select>
                   </Field>
                 </div>
-                <div className="space-y-2">
-                  <div className="text-xs font-medium text-slate-600">Options</div>
-                  {d.options.map((o, k) => (
-                    <div key={k} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
-                      <Input placeholder="Label" data-testid={`d${i}-o${k}-label`} value={o.label} onChange={(e) => setOption(i, k, { label: e.target.value })} />
-                      <Input placeholder="$ / year" type="number" value={o.amount} onChange={(e) => setOption(i, k, { amount: e.target.value })} />
-                      <Input placeholder="Term (months)" type="number" value={o.term} onChange={(e) => setOption(i, k, { term: e.target.value })} />
-                      <Button size="sm" variant="ghost" disabled={d.options.length <= 1}
-                        onClick={() => setDecision(i, { options: d.options.filter((_, j) => j !== k) })}>✕</Button>
-                    </div>
-                  ))}
-                  <Button size="sm" onClick={() => setDecision(i, { options: [...d.options, blankOption()] })}>Add option</Button>
-                </div>
+                <fieldset>
+                  <legend className="text-caption font-semibold text-ink">Options</legend>
+                  <p className="mt-1 text-caption text-muted">At least one. Amount per year and term in months are optional but let the runtime check constraints.</p>
+                  <div className="mt-2 hidden grid-cols-[2fr_1fr_1fr_2.75rem] gap-2 sm:grid" aria-hidden>
+                    <span className="text-micro font-semibold uppercase tracking-[0.06em] text-muted">Label</span>
+                    <span className="text-micro font-semibold uppercase tracking-[0.06em] text-muted">$ / year</span>
+                    <span className="text-micro font-semibold uppercase tracking-[0.06em] text-muted">Term (mo)</span>
+                    <span />
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    {d.options.map((o, k) => (
+                      <div key={k} className="grid grid-cols-[1fr_1fr_2.75rem] gap-2 sm:grid-cols-[2fr_1fr_1fr_2.75rem]">
+                        <Input placeholder="Label" aria-label={`Option ${k + 1} label`} className="col-span-3 sm:col-span-1" data-testid={`d${i}-o${k}-label`} value={o.label} onChange={(e) => setOption(i, k, { label: e.target.value })} />
+                        <Input placeholder="$ / year" aria-label={`Option ${k + 1} amount per year`} type="number" className="tabular-nums" value={o.amount} onChange={(e) => setOption(i, k, { amount: e.target.value })} />
+                        <Input placeholder="Months" aria-label={`Option ${k + 1} term in months`} type="number" className="tabular-nums" value={o.term} onChange={(e) => setOption(i, k, { term: e.target.value })} />
+                        <IconButton aria-label={`Remove option ${k + 1}`} disabled={d.options.length <= 1}
+                          onClick={() => setDecision(i, { options: d.options.filter((_, j) => j !== k) })}>
+                          <X aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+                        </IconButton>
+                      </div>
+                    ))}
+                  </div>
+                  <Button size="sm" variant="quiet" className="mt-2" onClick={() => setDecision(i, { options: [...d.options, blankOption()] })}>
+                    <Plus aria-hidden className="h-4 w-4" strokeWidth={2} />Add option
+                  </Button>
+                </fieldset>
               </div>
-            </Panel>
+            </Section>
           ))}
-          <Button onClick={() => setDecisions([...decisions, blankDecision(me)])}>Add another decision</Button>
+          <Button onClick={() => setDecisions([...decisions, blankDecision(me)])}><Plus aria-hidden className="h-4 w-4" strokeWidth={2} />Add another decision</Button>
         </div>
       )}
-
       {step === 4 && (
-        <Panel title="Review">
-          <dl className="space-y-3 text-sm">
-            <div><dt className="text-xs text-slate-500">Title</dt><dd className="font-medium">{title || '—'}</dd></div>
-            <div><dt className="text-xs text-slate-500">Starts</dt><dd>{new Date(start).toLocaleString()} · {duration} min</dd></div>
-            <div><dt className="text-xs text-slate-500">Participants</dt><dd>{participants.map(nameOf).join(', ')}</dd></div>
-            <div><dt className="text-xs text-slate-500">Constraints</dt><dd>{constraints.length ? constraints.map((c) => c.label).join(' · ') : 'None'}</dd></div>
-            <div><dt className="text-xs text-slate-500">Decisions</dt><dd>{decisions.filter((d) => d.title.trim()).map((d) => d.title).join(' · ') || 'None'}</dd></div>
+        <Section title="Review" description="Check that it reads right before you create it.">
+          <dl className="divide-y divide-rule border-y border-rule">
+            {[
+              ['Title', title || '—'],
+              ['Starts', `${new Date(start).toLocaleString()} · ${duration} min`],
+              ['Participants', participants.map(nameOf).join(', ')],
+              ['Constraints', constraints.length ? constraints.map((c) => c.label).join(' · ') : 'None'],
+              ['Decisions', decisions.filter((d) => d.title.trim()).map((d) => d.title).join(' · ') || 'None'],
+            ].map(([k, v]) => (
+              <div key={k} className="grid gap-x-6 gap-y-1 py-2 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                <dt className="text-micro font-semibold uppercase tracking-[0.06em] text-muted sm:pt-1">{k}</dt>
+                <dd className="text-body text-ink">{v}</dd>
+              </div>
+            ))}
           </dl>
-        </Panel>
+        </Section>
       )}
-
-      <ErrorNote error={create.error} />
-      <div className="flex justify-between">
-        <Button disabled={step === 0} onClick={() => setStep(step - 1)}>Back</Button>
+      <div className="mt-8"><ErrorNote error={create.error} /></div>
+      <div className="mt-8 flex justify-between border-t border-ink pt-6">
+        <Button variant="quiet" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</Button>
         {step < STEPS.length - 1 ? (
-          <Button variant="primary" disabled={!valid[step]} onClick={() => setStep(step + 1)} data-testid="next">Next</Button>
+          <Button variant="primary" disabled={!valid[step]} onClick={goNext} data-testid="next">Next: {STEPS[step + 1]}</Button>
         ) : (
           <Button variant="primary" disabled={!valid[0] || !valid[3] || create.isPending} onClick={() => create.mutate()} data-testid="create">
             Create Meenoe

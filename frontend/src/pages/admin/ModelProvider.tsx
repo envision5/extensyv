@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import { Badge, Button, ErrorNote, Field, Input, Panel, Select } from '../../components/ui'
+import { Badge, Button, Checkbox, ConfirmButton, ErrorNote, Field, Input, Loading, Notice, Section, Select } from '../../components/ui'
 import { when } from '../../lib/format'
 import type { LlmConfig, LlmConfigInput, LlmProvider } from '../../types'
 
@@ -37,7 +37,7 @@ function ProviderForm({ config }: { config: LlmConfig }) {
   const valid = !!baseUrl.trim() && !!model.trim()
   return (
     <form
-      className="max-w-lg space-y-4"
+      className="max-w-lg space-y-6"
       onSubmit={(e) => {
         e.preventDefault()
         if (!valid) return
@@ -67,20 +67,20 @@ function ProviderForm({ config }: { config: LlmConfig }) {
         />
       </Field>
       {own?.has_api_key && (
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={removeKey} onChange={(e) => setRemoveKey(e.target.checked)} data-testid="llm-remove-key" />
-          Remove stored key
-        </label>
+        <Checkbox checked={removeKey} onChange={(e) => setRemoveKey(e.target.checked)} data-testid="llm-remove-key" label="Remove stored key" />
       )}
       <ErrorNote error={save.error ?? reset.error} />
-      {save.isSuccess && <p role="status" className="text-sm text-emerald-700">Saved.</p>}
+      {save.isSuccess && <Notice tone="approve" role="status">Saved.</Notice>}
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={!valid || save.isPending} data-testid="llm-save">Save provider</Button>
         {own && (
-          <Button type="button" disabled={reset.isPending} data-testid="llm-reset"
-            onClick={() => { if (window.confirm('Go back to the platform default model provider? The stored settings and key are deleted.')) reset.mutate() }}>
+          <ConfirmButton
+            disabled={reset.isPending} data-testid="llm-reset" variant="danger"
+            title="Go back to the platform default?" body="The stored provider settings and API key are deleted."
+            confirmLabel="Use platform default" onConfirm={() => reset.mutate()}
+          >
             Use platform default
-          </Button>
+          </ConfirmButton>
         )}
       </div>
     </form>
@@ -90,20 +90,20 @@ function ProviderForm({ config }: { config: LlmConfig }) {
 export default function ModelProvider() {
   const config = useQuery({ queryKey: ['org-llm'], queryFn: api.llmConfig })
   if (config.error) return <ErrorNote error={config.error} />
-  if (!config.data) return <p className="text-sm text-slate-500">Loading…</p>
+  if (!config.data) return <Loading />
   const c = config.data
   return (
-    <Panel title="Model provider">
-      <div className="mb-4 space-y-2 text-sm text-slate-600">
+    <Section title="Model provider" description="The model endpoint your organization's agents use.">
+      <div className="mb-8 max-w-lg space-y-4 text-body text-ink">
         <p data-testid="llm-in-use">
           In use: {c.configured
-            ? <><Badge tone="indigo">Your organization's</Badge> {c.provider} · {c.model}</>
-            : <><Badge>Platform default</Badge> {c.provider}</>}
+            ? <><Badge tone="ink">Your organization's</Badge> <span className="ml-2">{c.provider} · <span className="font-mono text-caption">{c.model}</span></span></>
+            : <><Badge>Platform default</Badge> <span className="ml-2">{c.provider}</span></>}
         </p>
-        {c.configured && <p className="text-xs text-slate-400">Updated {when(c.updated_at)}</p>}
-        <p className="text-amber-800">Mandates and deliberation text are sent to this endpoint. Use a provider your data-processing agreement covers.</p>
+        {c.configured && <p className="text-caption text-muted">Updated {when(c.updated_at)}</p>}
+        <Notice tone="warn">Mandates and deliberation text are sent to this endpoint. Use a provider your data-processing agreement covers.</Notice>
       </div>
       <ProviderForm config={c} />
-    </Panel>
+    </Section>
   )
 }

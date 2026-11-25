@@ -27,6 +27,11 @@ class Auth:
     session: AuthSession
     org: Organization
     membership: Membership
+    guest_meenoes: frozenset[str] | None = None  # a guest's live GuestGrant Meenoes; None for members
+
+    @property
+    def is_guest(self) -> bool:
+        return self.membership.role == "guest"
 
     @property
     def role(self) -> str:
@@ -75,6 +80,13 @@ def load_auth(s: Session, token: str | None) -> Auth | None:
     if not org or org.status != "active" or not membership or membership.status != "active":
         sessions.revoke(s, row)
         return None
+    if membership.role == "guest":  # guests live only as long as a grant: expiry and revocation lock them out
+        from ..services import guests
+        live = frozenset(g.meenoe_id for g in guests.live_grants(s, org.id, user.id))
+        if not live:
+            sessions.revoke(s, row)
+            return None
+        return Auth(user, row, org, membership, live)
     return Auth(user, row, org, membership)
 
 
@@ -85,13 +97,35 @@ def _auth_sync(request: Request, s: Session = Depends(get_session)) -> Auth:
     if request.method not in SAFE_METHODS:
         check_csrf(request, auth.session)
     tenancy.bind(s, auth.org.id)  # the request session is RLS-scoped to the active organization from here on
+    if auth.is_guest:
+        from ..services import guests
+        guests.enforce_request(s, auth, request.method, request.url.path)
     request.state.auth = auth
     return auth
 
 
-async def auth_context(auth: Auth = Depends(_auth_sync)) -> Auth:
+async def _guard_guest_targets(request: Request, auth: Auth) -> None:
+    """Member-invite and decision-creation bodies must not make a guest a participant of a Meenoe they hold no
+    grant for, or a decider/approver/veto holder (see services/guests.enforce_body)."""
+    if request.method != "POST" or "json" not in request.headers.get("content-type", ""):
+        return
+    path = request.url.path.rstrip("/")
+    if not (path == "/api/meenoes" or path.endswith("/invite") or path.endswith("/decisions")):
+        return
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001 - malformed bodies are the endpoint's validation problem
+        return
+    from ..db import session_scope
+    from ..services import guests
+    with tenancy.as_tenant(auth.org.id), session_scope() as s:
+        guests.enforce_body(s, auth, request.method, path, body)
+
+
+async def auth_context(request: Request, auth: Auth = Depends(_auth_sync)) -> Auth:
     """The authenticated request. Async so that the context variables it sets reach the endpoint and the
     services it calls (sync dependencies run in a copied context)."""
+    await _guard_guest_targets(request, auth)
     tenancy.current_tenant.set(auth.org.id)
     user_id_var.set(auth.user.id)
     org_id_var.set(auth.org.id)
@@ -132,6 +166,8 @@ async def rate_limit(request: Request, bucket: str, limit: int) -> None:
 def meenoe_in_org(s: Session, meenoe_id: str, auth: Auth) -> Meenoe:
     m = s.get(Meenoe, meenoe_id)
     if not m or m.org_id != auth.org.id:
+        raise NotFound("Meenoe not found")
+    if auth.guest_meenoes is not None and meenoe_id not in auth.guest_meenoes:  # a guest: only granted Meenoes
         raise NotFound("Meenoe not found")
     return m
 

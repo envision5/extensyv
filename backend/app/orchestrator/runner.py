@@ -31,7 +31,7 @@ from ..services import cards, decisions, ledger, messages, meenoes, notify
 from ..services.errors import Conflict
 from ..util import to_utc, utcnow
 from .context import advocates, load_context
-from . import jobs
+from . import jobs, live
 from .protocol import Halted, Round, next_round
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -63,6 +63,7 @@ class Orchestrator:
         self._background: list[asyncio.Task] = []
         self._wake = asyncio.Event()
         self._last_hourly = 0.0
+        self._last_reminders = 0.0
         self.max_concurrent = 50
 
     # ------------------------------------------------------------------------------------ lifecycle
@@ -97,6 +98,7 @@ class Orchestrator:
             try:
                 if jobs.acquire_lease("scheduler", self.worker_id, self.rt.settings.scheduler_lease_seconds):
                     await self.tick()
+                    await self._reminders()
                     await self._reap()
                     await notify.deliver_pending()
                     from ..services import webhooks
@@ -126,7 +128,7 @@ class Orchestrator:
                 free = self.max_concurrent - sum(1 for t in self.tasks.values() if not t.done())
                 if free > 0:
                     for job in jobs.claim(self.worker_id, settings.job_lease_seconds, limit=min(free, 10)):
-                        self._start_job(job.id, job.decision_id)
+                        self._start_job(job.id, job.decision_id, job.kind)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
@@ -147,22 +149,68 @@ class Orchestrator:
             except Exception:  # noqa: BLE001
                 log.exception("lease renewal failed")
 
-    def _start_job(self, job_id: str, decision_id: str) -> None:
+    def _start_job(self, job_id: str, decision_id: str, kind: str = "iteration") -> None:
+        """`decision_id` is the job's subject: a decision for "iteration" jobs, a Meenoe for "format" jobs."""
         self._job_of[decision_id] = job_id
 
         async def run() -> None:
             ok, err = True, None
             try:
-                await self._guard(decision_id)
+                if kind == "format":
+                    await self._guard_format(decision_id)
+                else:
+                    await self._guard(decision_id)
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001 - _guard already handles iteration errors
                 ok, err = False, str(e)[:500]
             jobs.finish(job_id, ok, err)
-            metrics.jobs_total.labels("iteration", "ok" if ok else "error").inc()
+            metrics.jobs_total.labels(kind if kind == "format" else "iteration", "ok" if ok else "error").inc()
             self._job_of.pop(decision_id, None)
 
-        self.tasks[decision_id] = asyncio.get_running_loop().create_task(run(), name=f"decision-{decision_id[:8]}")
+        self.tasks[decision_id] = asyncio.get_running_loop().create_task(run(), name=f"{kind}-{decision_id[:8]}")
+
+    # ------------------------------------------------------------------------------------ meeting formats
+    def spawn_format(self, meenoe_id: str) -> None:
+        """Queue a run (or re-run) of a non-decision format. Any worker picks it up."""
+        if meenoe_id in self.tasks and not self.tasks[meenoe_id].done():
+            return
+        jobs.enqueue_format(meenoe_id)
+        self._wake.set()
+
+    async def _guard_format(self, meenoe_id: str) -> None:
+        from ..llm.metering import current_org
+        from .. import tenancy
+        from ..services.formats import engine
+        with session_scope() as s:
+            m = s.get(Meenoe, meenoe_id)
+        if m is None:
+            return
+        current_org.set(m.org_id)
+        tenancy.current_tenant.set(m.org_id)
+        try:
+            await engine.run(self.rt, meenoe_id)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            log.exception("format run failed for %s", meenoe_id)
+            ledger.record(meenoe_id, "format_failed", "system", {"error": str(e)[:500]})
+            engine.add_entry(meenoe_id, "system", "system", f"The {m.format} run stopped by an error: "
+                             f"{str(e)[:200]}. The owner can start it again.", {"error": True}, actor_kind="system")
+            raise
+        finally:
+            pool = getattr(self.rt.stations, "pool", None)
+            if pool is not None:
+                await asyncio.to_thread(pool.release, f"format-{meenoe_id}")
+
+    async def _reminders(self, now: datetime | None = None) -> int:
+        """Action item reminders, at most every `action_reminder_interval_seconds`."""
+        interval = self.rt.settings.action_reminder_interval_seconds
+        if self._last_reminders and time.monotonic() - self._last_reminders < interval:
+            return 0
+        self._last_reminders = time.monotonic()
+        from ..services.formats import reminders
+        return await asyncio.to_thread(reminders.run, now)
 
     async def _reap(self) -> None:
         for did in jobs.reap_expired():
@@ -221,18 +269,28 @@ class Orchestrator:
             title = meenoe.title
         actors = ["system"] + parts + [f"agent:{u}" for u in parts]
         channel_id = await self.rt.bus.ensure_channel(meenoe_id, title, actors) or f"local:{meenoe_id}"
+        from ..services import formats
         with session_scope() as s:
             meenoe = decisions.get_meenoe(s, meenoe_id)
             meenoe.status, meenoe.channel_id = "running", channel_id
+            all_decisions = s.exec(select(Decision).where(Decision.meenoe_id == meenoe_id)).all()
+            if meenoe.effort_auto:  # decisions may have been added since the Meenoe was created
+                meenoe.effort = formats.derive_effort(meenoe.format, [{"options": d.options} for d in all_decisions],
+                                                      meenoe.format_config)
             s.add(meenoe)
             s.commit()
-            open_ids = [d.id for d in s.exec(select(Decision).where(Decision.meenoe_id == meenoe_id)).all()
-                        if d.status not in decisions.FINAL]
+            open_ids = [d.id for d in all_decisions if d.status not in decisions.FINAL]
+            fmt, effort = meenoe.format, meenoe.effort
+        protocol = formats.uses_protocol(fmt)
         ledger.record(meenoe_id, "meenoe_started", actor_id, {"channel_id": channel_id, "bus": self.rt.bus.name,
-                                                              "decisions": open_ids})
+                                                              "decisions": open_ids, "format": fmt, "effort": effort})
         hub.publish({"type": "meenoe_updated"}, meenoe_id)
         decisions._emit(meenoe_id, "meenoe_started", f"Deliberation started: {title}",
-                        f"{len(open_ids)} decision(s) on the agenda.", f"/meenoes/{meenoe_id}/room")
+                        f"{len(open_ids)} decision(s) on the agenda." if protocol else
+                        f"{formats.get(fmt).label}: the agents are preparing.", f"/meenoes/{meenoe_id}/room")
+        if not protocol:  # brainstorm, status, prioritization, ...: the format's own rounds, in a worker job
+            self.spawn_format(meenoe_id)
+            return
         for did in open_ids:
             await self.start_decision(did)
         await decisions.maybe_close(self.rt, meenoe_id)
@@ -379,6 +437,16 @@ class Orchestrator:
                                        content=out.position, meta=_with_trace(out, ctx, "proposal", u))
             await self._pause()
 
+        # ---- incident format: R0 + R1, then straight to the card
+        if ctx.format == "incident":
+            await messages.post_system(rt, decision_id, "Incident mode: the evidence, objection and revision rounds "
+                                       "are skipped.", {"skipped_rounds": [int(Round.EVIDENCE), int(Round.OBJECTION),
+                                                                           int(Round.REVISION)]})
+            await self._checkpoint(decision_id)
+            conv = await self._converge(decision_id, int(rnd), "incident")
+            await self._finish(decision_id, meenoe_id, iteration, conv)
+            return
+
         # ---- R2: evidence, then the first convergence check
         rnd = next_round(rnd)
         await self._checkpoint(decision_id)
@@ -444,8 +512,17 @@ class Orchestrator:
         # ---- final convergence check, then the card
         await self._checkpoint(decision_id)
         conv = await self._converge(decision_id, int(rnd), "final")
+        await self._finish(decision_id, meenoe_id, iteration, conv)
+
+    async def _finish(self, decision_id: str, meenoe_id: str, iteration: int, conv: ConvergenceOutput) -> None:
+        """End of an iteration: recommend a live conversation when the room needs one, then the card."""
         await self._checkpoint(decision_id)
-        card = await cards.create_card(rt, decision_id, conv)
+        try:
+            await live.maybe_recommend(self.rt, self._ctx(decision_id), conv)
+        except Exception:  # noqa: BLE001 - a recommendation must never cost the decider their card
+            log.exception("live conversation check failed for %s", decision_id)
+        await self._checkpoint(decision_id)
+        card = await cards.create_card(self.rt, decision_id, conv)
         ledger.record(meenoe_id, "iteration_completed", "system",
                       {"iteration": iteration, "converged": conv.converged, "score": conv.score,
                        "card_id": card.id}, decision_id)

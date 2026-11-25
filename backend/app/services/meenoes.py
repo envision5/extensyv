@@ -1,7 +1,7 @@
 """Meenoe lifecycle: create -> invitees set mandates -> lock -> start -> (deliberate) -> closed."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from sqlmodel import Session, select
@@ -44,15 +44,26 @@ def _require_user(s: Session, user_id: str, org_id: str) -> User:
 
 def create_meenoe(s: Session, org_id: str, owner_id: str, *, title: str, objective: str = "", agenda: list[str] | None = None,
                   constraint_list: list[dict] | None = None, start_time: datetime, duration_minutes: int = 30,
-                  invitees: list[dict] | None = None, decision_specs: list[dict] | None = None) -> Meenoe:
+                  invitees: list[dict] | None = None, decision_specs: list[dict] | None = None,
+                  fmt: str = "decision", effort: str | None = None, format_config: dict | None = None) -> Meenoe:
+    from . import formats
     owner = _require_user(s, owner_id, org_id)
     try:
         cons = [c.model_dump() for c in constraints.parse(constraint_list or [])]
     except ValueError as e:
         raise Invalid(f"Invalid constraint: {e}") from e
+    decision_specs = [dict(d) for d in decision_specs or []]
+    config = formats.validate_config(fmt, format_config, objective=objective, has_decisions=bool(decision_specs))
+    if effort is not None and effort not in formats.EFFORTS:
+        raise Invalid(f"effort must be one of {list(formats.EFFORTS)}")
+    if fmt == "incident":  # short timeouts: the decision is due within the Meenoe's slot (at least an hour)
+        for spec in decision_specs:
+            if not spec.get("deadline"):
+                spec["deadline"] = to_utc(start_time) + timedelta(minutes=max(duration_minutes, 60))
     meenoe = Meenoe(title=title.strip(), objective=objective.strip(), agenda=[a for a in (agenda or []) if a.strip()],
                     constraints=cons, org_id=org_id, owner_id=owner_id, start_time=to_utc(start_time),
-                    duration_minutes=duration_minutes)
+                    duration_minutes=duration_minutes, format=fmt, format_config=config,
+                    effort=effort or formats.derive_effort(fmt, decision_specs, config), effort_auto=effort is None)
     s.add(meenoe)
     s.flush()  # the Meenoe row first: row-level security checks mandates against it
     s.add(Mandate(meenoe_id=meenoe.id, user_id=owner_id, authority_level="decider"))
@@ -66,14 +77,19 @@ def create_meenoe(s: Session, org_id: str, owner_id: str, *, title: str, objecti
             raise Invalid(f"authority_level must be one of {sorted(AUTHORITY_LEVELS)}")
         s.add(Mandate(meenoe_id=meenoe.id, user_id=uid, authority_level=level))
         seen.add(uid)
+    if config.get("decider_id") is not None and config["decider_id"] not in seen:
+        raise Invalid("format_config.decider_id must be a participant of this Meenoe")
     s.commit()
     ledger.record(meenoe.id, "meenoe_created", owner_id,
                   {"title": meenoe.title, "objective": meenoe.objective, "constraints": cons,
-                   "start_time": iso(meenoe.start_time), "participants": sorted(seen)})
-    for spec in decision_specs or []:
+                   "start_time": iso(meenoe.start_time), "participants": sorted(seen),
+                   "format": meenoe.format, "effort": meenoe.effort})
+    for spec in decision_specs:
         decisions.create_decision(s, meenoe, owner_id, **spec)
     for uid in seen - {owner_id}:
         notify.meenoe_invitation(org_id, uid, meenoe.title, meenoe.id, owner.name)
+    from . import hooks
+    hooks.emit("meenoe_created", meenoe_id=meenoe.id)
     return meenoe
 
 
@@ -216,6 +232,8 @@ def meenoe_out(s: Session, meenoe: Meenoe, viewer_id: str) -> dict[str, Any]:
         "constraints": meenoe.constraints, "owner_id": meenoe.owner_id, "start_time": iso(meenoe.start_time),
         "duration_minutes": meenoe.duration_minutes, "status": meenoe.status, "channel_id": meenoe.channel_id,
         "created_at": iso(meenoe.created_at),
+        "format": meenoe.format, "effort": meenoe.effort, "effort_auto": meenoe.effort_auto,
+        "format_config": meenoe.format_config or {}, "outcome_status": _outcome_status(s, meenoe.id),
         "participants": [{**mandate_out(m, full=(m.user_id == viewer_id)),
                           "name": users[m.user_id].name if m.user_id in users else m.user_id,
                           "title": users[m.user_id].title if m.user_id in users else "",
@@ -223,6 +241,11 @@ def meenoe_out(s: Session, meenoe: Meenoe, viewer_id: str) -> dict[str, Any]:
         "decision_summaries": [{"id": d.id, "title": d.title, "status": d.status, "phase": d.phase,
                                 "decider_id": d.decider_id} for d in decs],
     }
+
+
+def _outcome_status(s: Session, meenoe_id: str) -> str | None:
+    from ..models import FormatOutcome
+    return s.exec(select(FormatOutcome.status).where(FormatOutcome.meenoe_id == meenoe_id)).first()
 
 
 def decision_out(s: Session, d: Decision) -> dict[str, Any]:

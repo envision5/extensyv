@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import { Badge, Button, ErrorNote, Field, Input, Panel, Select } from '../../components/ui'
+import { Badge, Button, Checkbox, ConfirmButton, ErrorNote, Field, Input, Loading, Notice, Section, Select, TABLE, TBODY, TH, THEAD } from '../../components/ui'
 import { when, type Tone } from '../../lib/format'
 import type { NewWebhook, Webhook, WebhookDelivery, WebhookKind } from '../../types'
 import { CopyButton } from './Sso'
@@ -21,27 +21,27 @@ const EVENT_LABELS: Record<string, string> = {
 }
 const eventLabel = (e: string) => EVENT_LABELS[e] ?? e
 
-const STATUS_TONE: Record<string, Tone> = { sent: 'green', failed: 'red', queued: 'amber', sending: 'sky' }
+const STATUS_TONE: Record<string, Tone> = { sent: 'approve', failed: 'accent', queued: 'warn', sending: 'ink' }
 
 function Deliveries({ id }: { id: string }) {
   const q = useQuery({ queryKey: ['webhook-deliveries', id], queryFn: () => api.webhookDeliveries(id) })
   if (q.error) return <ErrorNote error={q.error} />
-  if (!q.data) return <p className="text-xs text-slate-500">Loading…</p>
-  if (q.data.length === 0) return <p className="text-xs text-slate-400">No deliveries yet.</p>
+  if (!q.data) return <Loading />
+  if (q.data.length === 0) return <p className="text-caption text-muted">No deliveries yet.</p>
   return (
-    <table className="w-full text-xs" data-testid={`webhook-deliveries-${id}`}>
-      <thead className="text-left text-slate-500">
-        <tr><th className="pb-1 font-medium">Event</th><th className="pb-1 font-medium">Status</th><th className="pb-1 font-medium">Attempts</th><th className="pb-1 font-medium">Queued</th><th className="pb-1 font-medium">Sent</th><th className="pb-1 font-medium">Last error</th></tr>
+    <table className={`${TABLE} text-caption`} data-testid={`webhook-deliveries-${id}`}>
+      <thead className={THEAD}>
+        <tr><th className={TH}>Event</th><th className={TH}>Status</th><th className={TH}>Attempts</th><th className={TH}>Queued</th><th className={TH}>Sent</th><th className={TH}>Last error</th></tr>
       </thead>
-      <tbody className="divide-y divide-slate-100">
+      <tbody className={TBODY}>
         {q.data.map((d: WebhookDelivery) => (
           <tr key={d.id}>
-            <td className="py-1 pr-2">{d.event === 'test' ? 'Test' : eventLabel(d.event)}</td>
-            <td className="py-1 pr-2"><Badge tone={STATUS_TONE[d.status] ?? 'slate'}>{d.status}</Badge></td>
-            <td className="py-1 pr-2">{d.attempts}</td>
-            <td className="py-1 pr-2 text-slate-500">{when(d.created_at)}</td>
-            <td className="py-1 pr-2 text-slate-500">{d.sent_at ? when(d.sent_at) : '—'}</td>
-            <td className="py-1 text-red-700">{d.last_error ?? ''}</td>
+            <td className="py-2 pr-4">{d.event === 'test' ? 'Test' : eventLabel(d.event)}</td>
+            <td className="py-2 pr-4"><Badge tone={STATUS_TONE[d.status] ?? 'neutral'}>{d.status}</Badge></td>
+            <td className="py-2 pr-4 tabular-nums">{d.attempts}</td>
+            <td className="py-2 pr-4 text-muted tabular-nums">{when(d.created_at)}</td>
+            <td className="py-2 pr-4 text-muted tabular-nums">{d.sent_at ? when(d.sent_at) : '—'}</td>
+            <td className="py-2 text-accent">{d.last_error ?? ''}</td>
           </tr>
         ))}
       </tbody>
@@ -61,34 +61,37 @@ function WebhookRow({ w }: { w: Webhook }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['webhooks'] }),
   })
   return (
-    <li className="py-3" data-testid={`webhook-${w.id}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <li className="py-4" data-testid={`webhook-${w.id}`}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-2">
-            <Badge tone="indigo">{KIND_LABEL[w.kind]}</Badge>
-            <span className="font-medium text-slate-800">{w.name || KIND_LABEL[w.kind]}</span>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge tone="ink" dot={false}>{KIND_LABEL[w.kind]}</Badge>
+            <span className="font-semibold text-ink">{w.name || KIND_LABEL[w.kind]}</span>
             {!w.active && <Badge>inactive</Badge>}
           </div>
-          <p className="truncate text-xs text-slate-500"><code>{w.url_hint}</code></p>
-          <p className="text-xs text-slate-500">{w.events.map(eventLabel).join(' · ') || 'No events'}</p>
-          <p className="text-xs text-slate-500">
+          <p className="truncate font-mono text-micro text-muted">{w.url_hint}</p>
+          <p className="text-caption text-muted">{w.events.map(eventLabel).join(' · ') || 'No events'}</p>
+          <p className="flex flex-wrap items-center gap-2 text-caption text-muted">
             Last delivery: {w.last_status
-              ? <><Badge tone={STATUS_TONE[w.last_status] ?? 'slate'}>{w.last_status}</Badge>{w.last_delivery_at && ` ${when(w.last_delivery_at)}`}</>
+              ? <><Badge tone={STATUS_TONE[w.last_status] ?? 'neutral'}>{w.last_status}</Badge>{w.last_delivery_at && ` ${when(w.last_delivery_at)}`}</>
               : 'none yet'}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={test.isPending} onClick={() => test.mutate()}>Send test</Button>
-          <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide deliveries' : 'Deliveries'}</Button>
-          <Button size="sm" variant="danger" disabled={remove.isPending}
-            onClick={() => { if (window.confirm(`Delete "${w.name || KIND_LABEL[w.kind]}"? Notifications to it stop immediately.`)) remove.mutate() }}>
+          <Button size="sm" variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide deliveries' : 'Deliveries'}</Button>
+          <ConfirmButton
+            size="sm" variant="danger" disabled={remove.isPending}
+            title={`Delete “${w.name || KIND_LABEL[w.kind]}”?`} body="Notifications to it stop immediately."
+            confirmLabel="Delete integration" onConfirm={() => remove.mutate()}
+          >
             Delete
-          </Button>
+          </ConfirmButton>
         </div>
       </div>
-      {test.isSuccess && <p role="status" className="mt-2 text-xs text-emerald-700">Test queued; it is delivered within a few seconds.</p>}
+      {test.isSuccess && <p role="status" className="mt-2 text-caption text-approve">Test queued; it is delivered within a few seconds.</p>}
       <div className="mt-2"><ErrorNote error={test.error ?? remove.error} /></div>
-      {open && <div className="mt-2 rounded-lg bg-slate-50 p-3"><Deliveries id={w.id} /></div>}
+      {open && <div className="mt-4 overflow-x-auto"><Deliveries id={w.id} /></div>}
     </li>
   )
 }
@@ -111,7 +114,7 @@ function AddIntegration({ events, onCreated }: { events: string[]; onCreated: (w
   const k = KINDS.find((x) => x.value === kind)!
   const valid = !!url.trim() && selected.length > 0
   return (
-    <form className="max-w-lg space-y-4" onSubmit={(e) => { e.preventDefault(); if (valid) create.mutate() }}>
+    <form className="max-w-lg space-y-6" onSubmit={(e) => { e.preventDefault(); if (valid) create.mutate() }}>
       <Field label="Kind" hint={k.help}>
         <Select value={kind} onChange={(e) => setKind(e.target.value as WebhookKind)} data-testid="webhook-kind">
           {KINDS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
@@ -123,14 +126,11 @@ function AddIntegration({ events, onCreated }: { events: string[]; onCreated: (w
       <Field label="URL">
         <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={k.placeholder} maxLength={2000} data-testid="webhook-url" />
       </Field>
-      <fieldset className="space-y-1">
-        <legend className="mb-1 text-xs font-medium text-slate-600">Notify when</legend>
+      <fieldset>
+        <legend className="text-caption font-semibold text-ink">Notify when</legend>
         {events.map((e) => (
-          <label key={e} className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={selected.includes(e)} data-testid={`webhook-event-${e}`}
-              onChange={(ev) => setSelected(ev.target.checked ? [...selected, e] : selected.filter((x) => x !== e))} />
-            {eventLabel(e)}
-          </label>
+          <Checkbox key={e} checked={selected.includes(e)} data-testid={`webhook-event-${e}`} label={eventLabel(e)}
+            onChange={(ev) => setSelected(ev.target.checked ? [...selected, e] : selected.filter((x) => x !== e))} />
         ))}
       </fieldset>
       <ErrorNote error={create.error} />
@@ -143,35 +143,34 @@ export default function Integrations() {
   const list = useQuery({ queryKey: ['webhooks'], queryFn: api.webhooks })
   const [created, setCreated] = useState<NewWebhook | null>(null)
   return (
-    <div className="space-y-4">
-      <Panel title="Integrations">
-        <p className="mb-3 text-sm text-slate-500">Messages contain titles and a link only; deliberation content stays in Meenoe.</p>
+    <div className="space-y-12">
+      <Section title="Integrations" description="Messages contain titles and a link only; deliberation content stays in Meenoe.">
         {created?.signing_secret && (
-          <div className="mb-4 space-y-2 rounded-lg bg-amber-50 p-3 ring-1 ring-amber-200" role="status" data-testid="webhook-secret-created">
-            <p className="text-sm font-medium text-amber-900">Copy this signing secret now. It will not be shown again.</p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 truncate rounded bg-white px-2 py-1 text-sm ring-1 ring-amber-200" data-testid="webhook-secret-value">{created.signing_secret}</code>
+          <Notice tone="warn" className="mb-6" role="status" data-testid="webhook-secret-created">
+            <p className="font-semibold">Copy this signing secret now. It will not be shown again.</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-sm bg-surface px-2 py-1 font-mono text-caption" data-testid="webhook-secret-value">{created.signing_secret}</code>
               <CopyButton value={created.signing_secret} />
-              <Button size="sm" variant="ghost" onClick={() => setCreated(null)}>Done</Button>
+              <Button size="sm" variant="quiet" onClick={() => setCreated(null)}>Done</Button>
             </div>
-            <p className="text-xs text-amber-900">
+            <p className="mt-2 text-caption">
               Receivers verify the header <code>X-Meenoe-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;</code>, where the hex value is
               HMAC-SHA256 with this secret over <code>"&lt;t&gt;.&lt;raw body&gt;"</code>.
             </p>
-          </div>
+          </Notice>
         )}
         <ErrorNote error={list.error} />
         {list.data && (
           list.data.webhooks.length === 0
-            ? <p className="text-sm text-slate-400">No integrations yet.</p>
-            : <ul className="divide-y divide-slate-100" data-testid="webhook-list">{list.data.webhooks.map((w) => <WebhookRow key={w.id} w={w} />)}</ul>
+            ? <p className="text-body text-muted">No integrations yet.</p>
+            : <ul className="divide-y divide-rule border-y border-rule" data-testid="webhook-list">{list.data.webhooks.map((w) => <WebhookRow key={w.id} w={w} />)}</ul>
         )}
-        {!list.data && !list.error && <p className="text-sm text-slate-500">Loading…</p>}
-      </Panel>
+        {!list.data && !list.error && <Loading />}
+      </Section>
       {list.data && (
-        <Panel title="Add integration">
+        <Section title="Add integration" description="Slack, Microsoft Teams, or any endpoint that accepts a signed JSON POST.">
           <AddIntegration events={list.data.events} onCreated={setCreated} />
-        </Panel>
+        </Section>
       )}
     </div>
   )

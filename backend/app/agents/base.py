@@ -71,6 +71,8 @@ class DeliberationContext:
     settings: Settings | None = None
     # agent harness traces of this context's station runs, keyed by (station, user id); see agents/agentic.py
     traces: dict = field(default_factory=dict)
+    format: str = "decision"  # the Meenoe's format (decision | governance | incident)
+    effort: str = "standard"  # fast | standard | thorough (only the harness stations read it)
 
     # ---- lookups
     def name(self, user_id: str) -> str:

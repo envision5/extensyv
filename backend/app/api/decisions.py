@@ -1,19 +1,21 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlmodel import Session, select
 
 from ..db import get_session
 from ..models import Card, Commitment, DeliberationMessage, User
 from ..runtime import Runtime
-from ..schemas.api import DecideIn, DecisionCreate, MessageIn, SignoffIn
+from ..schemas.api import DecideIn, DecisionCreate, MessageIn, SignoffIn, VoteIn
 from ..services import cards as cards_svc
 from ..services import decisions as svc
+from ..services import governance as gov_svc
+from ..services import minutes as minutes_svc
 from ..services import messages as msg_svc
 from ..services import meenoes as meenoe_svc
 from ..services.errors import NotFound
 from ..util import iso
-from .deps import Auth, auth_context, require_participant, runtime
+from .deps import Auth, auth_context, require_participant, require_reader, runtime
 
 router = APIRouter(prefix="/api", tags=["decisions"])
 
@@ -41,13 +43,73 @@ def _check_access(s: Session, decision_id: str, auth: Auth):
     return d
 
 
+def _out(s: Session, d) -> dict:
+    """decision_out plus the governance fields (rule, voters, quorum, ..., live `tally`)."""
+    return {**meenoe_svc.decision_out(s, d), **gov_svc.decision_fields(s, d)}
+
+
+def _reader_access(s: Session, decision_id: str, auth: Auth):
+    d = s.get(svc.Decision, decision_id)
+    if not d:
+        raise NotFound("Decision not found")
+    try:
+        require_reader(s, d.meenoe_id, auth)
+    except NotFound as e:
+        raise NotFound("Decision not found") from e
+    return d
+
+
+@router.post("/decisions/{decision_id}/votes")
+async def cast_vote(decision_id: str, body: VoteIn, auth: Auth = Depends(auth_context),
+                    rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
+    """A human's vote on a voting-rule decision. Returns the live tally."""
+    _check_access(s, decision_id, auth)
+    return await gov_svc.cast_vote(rt, decision_id, auth.user.id, body.choice, body.option_id, body.note)
+
+
+@router.get("/decisions/{decision_id}/votes")
+def list_votes(decision_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    d = _reader_access(s, decision_id, auth)
+    return {"rule": d.rule, "tally": gov_svc.tally(s, d), "votes": gov_svc.list_votes(s, d)}
+
+
+def _export(content: bytes, media: str, name: str, fmt: str) -> Response:
+    ext = "pdf" if fmt == "pdf" else "html"
+    return Response(content, media_type=media,
+                    headers={"Content-Disposition": f'{"attachment" if fmt == "pdf" else "inline"}; '
+                                                    f'filename="{name}.{ext}"', "Cache-Control": "no-store"})
+
+
+@router.get("/meenoes/{meenoe_id}/minutes")
+def minutes(meenoe_id: str, format: str = Query("pdf", pattern="^(pdf|html)$"), auth: Auth = Depends(auth_context),
+            s: Session = Depends(get_session)):
+    """Formal minutes. Participants, admins and auditors. Audited as minutes_exported."""
+    from ..services import audit
+    m = require_reader(s, meenoe_id, auth)
+    content, media = minutes_svc.render_minutes(s, m, format)
+    audit.record(auth.org.id, "minutes_exported", auth.user.id, target_id=meenoe_id, payload={"format": format})
+    return _export(content, media, f"minutes-{meenoe_id}", format)
+
+
+@router.get("/decisions/{decision_id}/resolution")
+def resolution(decision_id: str, format: str = Query("pdf", pattern="^(pdf|html)$"),
+               auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    """Written resolution for one decision. Same readers as the minutes. Audited as resolution_exported."""
+    from ..services import audit
+    d = _reader_access(s, decision_id, auth)
+    content, media = minutes_svc.render_resolution(s, d, format)
+    audit.record(auth.org.id, "resolution_exported", auth.user.id, target_id=decision_id,
+                 payload={"format": format, "meenoe_id": d.meenoe_id})
+    return _export(content, media, f"resolution-{decision_id}", format)
+
+
 @router.get("/meenoes/{meenoe_id}/decisions")
 def list_decisions(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     require_participant(s, meenoe_id, auth)
     from ..models import Decision
 
     rows = s.exec(select(Decision).where(Decision.meenoe_id == meenoe_id).order_by(Decision.created_at)).all()
-    return [meenoe_svc.decision_out(s, d) for d in rows]
+    return [_out(s, d) for d in rows]
 
 
 @router.post("/meenoes/{meenoe_id}/decisions", status_code=201)
@@ -58,13 +120,13 @@ async def create_decision(meenoe_id: str, body: DecisionCreate, auth: Auth = Dep
     d = svc.create_decision(s, meenoe, user.id, **body.model_dump())
     if meenoe.status == "running":
         await rt.orchestrator.start_decision(d.id)
-    return meenoe_svc.decision_out(s, d)
+    return _out(s, d)
 
 
 @router.get("/decisions/{decision_id}")
 def get_decision(decision_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     d = _check_access(s, decision_id, auth)
-    out = meenoe_svc.decision_out(s, d)
+    out = _out(s, d)
     out["commitment"] = None
     c = s.exec(select(Commitment).where(Commitment.decision_id == d.id)).first()
     if c:
@@ -115,7 +177,7 @@ async def takeover(decision_id: str, auth: Auth = Depends(auth_context), rt: Run
     user = auth.user
     _check_access(s, decision_id, auth)
     d = await svc.takeover(rt, decision_id, user.id)
-    return meenoe_svc.decision_out(s, d)
+    return _out(s, d)
 
 
 @router.post("/decisions/{decision_id}/resume")
@@ -124,7 +186,7 @@ async def resume(decision_id: str, auth: Auth = Depends(auth_context), rt: Runti
     user = auth.user
     _check_access(s, decision_id, auth)
     d = await svc.resume(rt, decision_id, user.id)
-    return meenoe_svc.decision_out(s, d)
+    return _out(s, d)
 
 
 @router.post("/decisions/{decision_id}/decide")
@@ -135,7 +197,7 @@ async def decide(decision_id: str, body: DecideIn, auth: Auth = Depends(auth_con
     _check_access(s, decision_id, auth)
     d = await svc.commit(rt, decision_id=decision_id, user_id=user.id, option_id=body.option_id, note=body.note,
                          via="direct")
-    return meenoe_svc.decision_out(s, d)
+    return _out(s, d)
 
 
 @router.post("/decisions/{decision_id}/signoffs", status_code=201)

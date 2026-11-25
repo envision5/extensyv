@@ -20,19 +20,20 @@ export function clock(iso?: string | null): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
-export type Tone = 'slate' | 'indigo' | 'green' | 'amber' | 'red' | 'sky' | 'violet'
+/** Semantic tones; see docs/brand-spec.md. */
+export type Tone = 'neutral' | 'ink' | 'accent' | 'approve' | 'warn'
 
 export const meenoeTone: Record<MeenoeStatus, Tone> = {
-  setup: 'slate', locked: 'sky', running: 'indigo', closed: 'green',
+  setup: 'neutral', locked: 'ink', running: 'accent', closed: 'approve',
 }
 
 export function decisionState(status: DecisionStatus, phase: DecisionPhase): { label: string; tone: Tone } {
-  if (status === 'decided') return { label: 'Decided', tone: 'green' }
-  if (status === 'failed') return { label: 'Failed', tone: 'red' }
-  if (phase === 'takeover') return { label: 'Human has the floor', tone: 'violet' }
-  if (phase === 'awaiting_human') return { label: status === 'escalated' ? 'Split: needs you' : 'Card ready', tone: 'amber' }
-  if (phase === 'running') return { label: 'Deliberating', tone: 'indigo' }
-  return { label: 'Not running', tone: 'slate' }
+  if (status === 'decided') return { label: 'Decided', tone: 'approve' }
+  if (status === 'failed') return { label: 'Failed', tone: 'accent' }
+  if (phase === 'takeover') return { label: 'Human has the floor', tone: 'ink' }
+  if (phase === 'awaiting_human') return { label: status === 'escalated' ? 'Split: needs you' : 'Card ready', tone: 'warn' }
+  if (phase === 'running') return { label: 'Deliberating', tone: 'accent' }
+  return { label: 'Not running', tone: 'neutral' }
 }
 
 export const ROUND_NAMES: Record<number, string> = {
@@ -62,15 +63,10 @@ export function groupByRound(messages: Message[]): MessageGroup[] {
   return groups
 }
 
-export const KIND_STYLE: Record<string, string> = {
-  proposal: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
-  evidence: 'bg-sky-50 text-sky-700 ring-sky-200',
-  objection: 'bg-red-50 text-red-700 ring-red-200',
-  revision: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  directive: 'bg-violet-50 text-violet-700 ring-violet-200',
-  convergence: 'bg-slate-100 text-slate-600 ring-slate-200',
-  system: 'bg-slate-100 text-slate-500 ring-slate-200',
-  position: 'bg-slate-100 text-slate-500 ring-slate-200',
+/** How each message kind is labelled in the Room. */
+export const KIND_TONE: Record<string, Tone> = {
+  proposal: 'ink', evidence: 'ink', objection: 'accent', revision: 'approve', directive: 'warn',
+  convergence: 'neutral', system: 'neutral', position: 'neutral',
 }
 
 export function constraintLabel(c: Constraint): string {
@@ -83,4 +79,4 @@ export function constraintLabel(c: Constraint): string {
     case 'required_signoff': return `Requires ${p.role} sign-off`
   }
 }
-export const ROLE_TONE: Record<OrgRole, Tone> = { owner: 'violet', admin: 'indigo', member: 'slate', auditor: 'amber' }
+export const ROLE_TONE: Record<OrgRole, Tone> = { owner: 'ink', admin: 'ink', member: 'neutral', auditor: 'warn' }

@@ -47,7 +47,7 @@ def load_context(s: Session, decision_id: str, llm: LLMClient | None = None,
                               iteration=m.iteration, round=m.round, kind=m.kind, content=m.content,
                               meta=m.meta or {}, visible=m.visible) for m in msgs],
         signoff_roles={x.role for x in signoffs},
-        llm=llm, settings=settings,
+        llm=llm, settings=settings, format=meenoe.format, effort=meenoe.effort,
     )
 
 

@@ -6,6 +6,8 @@
     R3 objection  red-team objections against the leading option
     R4 revision   decider's agent synthesizes (may amend an option), the others revise; final convergence check
     -> card       recommendation card if converged, disagreement card otherwise
+The incident format runs R0 + R1, a convergence check, then the card. Before any card, the orchestrator may
+recommend a live conversation (orchestrator/live.py). Non-decision formats have their own rounds (services/formats).
 """
 from __future__ import annotations
 

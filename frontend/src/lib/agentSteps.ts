@@ -19,7 +19,7 @@ const TOOL_LABEL: Record<string, string> = {
 }
 
 const MCP_PREFIX = 'mcp__meenoe__'
-const shortTool = (tool: string) => (tool.startsWith(MCP_PREFIX) ? tool.slice(MCP_PREFIX.length) : tool)
+export const shortTool = (tool: string) => (tool.startsWith(MCP_PREFIX) ? tool.slice(MCP_PREFIX.length) : tool)
 
 /** Friendly name for a tool; unknown tools keep their raw name. */
 export function toolLabel(tool: string): string {
@@ -98,7 +98,7 @@ export function describeStep(s: AgentStep): StepView {
     case 'tool_call':
       return { label: toolLabel(s.tool), detail: toolDetail(s.tool, s.input) || undefined, tone: 'normal', subagent }
     case 'tool_result':
-      return { label: s.error ? 'Tool failed' : '↳', detail: oneLine(s.output || '(no output)'), tone: s.error ? 'error' : 'muted', subagent }
+      return { label: s.error ? 'Tool failed' : '', detail: oneLine(s.output || '(no output)'), tone: s.error ? 'error' : 'muted', subagent }
     case 'subagent':
       return { label: 'Started a subagent', detail: s.label, tone: 'normal', subagent }
     case 'message':

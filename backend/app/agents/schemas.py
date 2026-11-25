@@ -59,6 +59,9 @@ class ProposalOutput(BaseModel):
     red_lines: list[str] = Field(default_factory=list)
     blocked_options: list[BlockedOption] = Field(default_factory=list)  # options that cross one of those lines
     amended_option: AmendedOption | None = None
+    # the room needs the humans to talk (interpersonal conflict, not a question of facts); see orchestrator/live.py
+    needs_live_conversation: bool = False
+    live_conversation_reason: str = ""
 
 
 # ----------------------------------------------------------------------------------------------- evidence
@@ -87,6 +90,8 @@ class ObjectionOutput(BaseModel):
     objection: str = Field(min_length=1)
     severity: Prob = 0.5
     option_id: str | None = None
+    needs_live_conversation: bool = False
+    live_conversation_reason: str = ""
 
 
 # ----------------------------------------------------------------------------------------------- convergence

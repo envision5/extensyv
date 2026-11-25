@@ -40,9 +40,9 @@ describe('agent trace on a message', () => {
     expect(steps.getByText('Computed costs').closest('li')).toHaveTextContent('pricing')
     // truncated JSON input still shows the key arguments
     expect(steps.getByText('Checked terms against constraints').closest('li')).toHaveTextContent('Acme · $240,000/yr · 18 mo')
-    expect(steps.getByText('Tool failed').closest('span.text-red-700')).toBeInTheDocument()
+    expect(steps.getByText('Tool failed').closest('[data-tone="error"]')).toBeInTheDocument()
     expect(steps.getByText(/Acme lists \$20k per seat more text/)).toBeInTheDocument()
-    expect(steps.getByText('Acme is cheaper over the term.').closest('span.italic')).toBeInTheDocument()
+    expect(steps.getByText('Acme is cheaper over the term.').closest('[data-tone="italic"]')).toBeInTheDocument()
     expect(steps.getByText('grep')).toBeInTheDocument()
 
     const link = within(screen.getByTestId('agent-sources')).getByRole('link')

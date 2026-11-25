@@ -87,6 +87,15 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
         "convergence": {"score": conv.score, "reason": conv.reason, "converged": conv.converged},
         "iteration": ctx.iteration,
     }
+    # the neutral rule judge looks at every option on the card; its violations show as blockers
+    with session_scope() as s:
+        d0 = s.get(Decision, decision_id)
+        raw_options, collective = list(d0.options), authority.is_collective(d0)
+    for o in raw_options:
+        await decisions.judge_option(rt, decision_id, o)
+    if collective:
+        return await _create_vote_cards(rt, ctx, decision_id, conv, kind, leader_id, payload)
+
     with session_scope() as s:
         d = s.get(Decision, decision_id)
         if d.takeover_by or d.status in decisions.FINAL:  # a human stepped in while the card was being written
@@ -119,6 +128,59 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
     return card
 
 
+async def _create_vote_cards(rt: "Runtime", ctx, decision_id: str, conv: ConvergenceOutput, kind: str,
+                             leader_id: str, payload: dict[str, Any]) -> Card:
+    """Voting rules: every eligible voter gets the card, with their own agent's recommendation. Humans vote."""
+    from . import governance
+
+    with session_scope() as s:
+        d = s.get(Decision, decision_id)
+        if d.takeover_by or d.status in decisions.FINAL:
+            raise Halted()
+        roll = governance.eligible_voters(s, d)
+        rule = d.rule
+        if rule == "consent":
+            actions = [{"id": "approve", "label": f"Consent to {ctx.label(leader_id)}", "option_id": leader_id},
+                       {"id": "reject", "label": "Object (say why)"}, {"id": "abstain", "label": "Abstain"}]
+        else:
+            actions = [{"id": "approve", "label": f"Vote for {o.label}", "option_id": o.id} for o in ctx.options]
+            actions += [{"id": "reject", "label": "Vote against all options"}, {"id": "abstain", "label": "Abstain"}]
+        base = {**payload, "options": actions, "vote": True, "rule": rule, "threshold": d.threshold,
+                "approver_ids": list(d.approver_ids or []), "veto_ids": list(d.veto_ids or []),
+                "quorum": d.quorum, "eligible": roll, "proposal_option_id": leader_id if rule == "consent" else None,
+                "opens_at": iso(governance.opens_at(d)), "closes_at": iso(governance.closes_at(d)),
+                "recommended_option_id": leader_id if kind == "recommendation" or rule == "consent" else None}
+        for old in s.exec(select(Card).where(Card.decision_id == decision_id, Card.status == "pending")).all():
+            old.status = "superseded"
+            s.add(old)
+        made: list[Card] = []
+        for uid in roll:
+            p = {**base, "agent_recommendation": governance.agent_recommendation(ctx, uid, leader_id, rule)}
+            card = Card(decision_id=decision_id, meenoe_id=d.meenoe_id, user_id=uid, card_type=kind,
+                        iteration=d.iteration, recommendation=payload["recommendation"],
+                        confidence=payload["confidence"], strongest_objection=payload["strongest_objection"],
+                        options_shown=payload["options_shown"], payload=p)
+            s.add(card)
+            made.append(card)
+        governance.mark_voting_opened(s, d, leader_id)
+        s.commit()
+        meenoe_id, title = d.meenoe_id, d.title
+        org_id = s.get(Meenoe, meenoe_id).org_id
+    for card in made:
+        ledger.record(meenoe_id, "card_shown", card.user_id, {"card_id": card.id, "card": card.payload}, decision_id)
+        hub.publish({"type": "card_created", "card_id": card.id, "decision_id": decision_id}, meenoe_id,
+                    {card.user_id})
+    await messages.post_system(
+        rt, decision_id, f"Put to a {rule} vote: {len(made)} voter(s) have the card. Agents may recommend; "
+                         "only people vote.", {"card_ids": [c.id for c in made], "card_type": kind, "vote": True})
+    hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+    governance.notify_if_open(decision_id)
+    from . import webhooks
+    webhooks.emit(org_id, "card_created", f"Vote needed: {title}",
+                  f"A {rule} vote is open for {len(made)} voter(s).", "/inbox")
+    return made[0]
+
+
 # ----------------------------------------------------------------------------------------------- reading
 def get_card(s: Session, card_id: str) -> Card:
     c = s.get(Card, card_id)
@@ -132,11 +194,24 @@ def view(s: Session, card: Card) -> dict[str, Any]:
     d = s.get(Decision, card.decision_id)
     m = s.get(Meenoe, card.meenoe_id)
     blockers: dict[str, list[str]] = {}
+    collective = authority.is_collective(d)
     if card.status == "pending":
+        from . import governance
         for o in d.options:
             if any(a.get("option_id") == o["id"] for a in card.payload.get("options", [])):
-                blockers[o["id"]] = [v.reason for v in decisions.commit_blockers(s, d, o, card.user_id)]
-    return {
+                if collective:
+                    vs = decisions.commit_blockers(s, d, o, governance.VOTE_ACTOR,
+                                                   endorsed_by=governance.endorsers(s, d, o["id"]))
+                else:
+                    vs = decisions.commit_blockers(s, d, o, card.user_id)
+                blockers[o["id"]] = [v.reason for v in vs]
+    extra: dict[str, Any] = {}
+    if collective:
+        from . import governance
+        mine = next((v for v in governance.list_votes(s, d) if v["user_id"] == card.user_id
+                     and v["iteration"] == card.iteration), None)
+        extra = {"rule": d.rule, "tally": governance.tally(s, d), "my_vote": mine}
+    return {**extra,
         "id": card.id, "decision_id": card.decision_id, "meenoe_id": card.meenoe_id, "meenoe_title": m.title,
         "org_id": m.org_id,
         "decision_title": d.title, "user_id": card.user_id, "card_type": card.card_type, "status": card.status,
@@ -168,6 +243,8 @@ async def respond(rt: "Runtime", card_id: str, user_id: str, response: str, opti
         d = decisions.get_decision(s, card.decision_id)
         meenoe_id, decision_id, payload = card.meenoe_id, card.decision_id, card.payload
         card_user, status = card.user_id, card.status
+        if authority.is_collective(d):
+            raise Conflict(f"This decision is put to a {d.rule} vote: vote with POST /api/decisions/{d.id}/votes")
         try:
             authority.check_close(user_id, d)  # only the decider's response counts
             if card_user != user_id:

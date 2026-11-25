@@ -66,7 +66,11 @@ def _normalise_options(raw: list[dict]) -> list[dict]:
 
 def create_decision(s: Session, meenoe: Meenoe, actor_id: str, *, title: str, description: str = "",
                     decision_type: str = "approval", options: list[dict], decider_id: str | None = None,
-                    deadline: datetime | None = None) -> Decision:
+                    deadline: datetime | None = None, rule: str = "single", threshold: float | None = None,
+                    approver_ids: list[str] | None = None, veto_ids: list[str] | None = None,
+                    quorum: float | None = None, voters: list[str] | None = None, notice_hours: float = 0,
+                    voting_deadline: datetime | None = None) -> Decision:
+    from . import governance
     if actor_id != meenoe.owner_id:
         raise AuthorityError(actor_id, "create_decision", "only the owner can add decisions")
     if meenoe.status == "closed":
@@ -84,34 +88,89 @@ def create_decision(s: Session, meenoe: Meenoe, actor_id: str, *, title: str, de
         raise Blocked("Decision breaks owner constraints: " + "; ".join(v.reason for v in violations), violations)
     deadline = to_utc(deadline) if deadline else to_utc(meenoe.start_time) + timedelta(
         minutes=max(meenoe.duration_minutes, 1440))
+    now = utcnow()
+    gov = governance.validate_spec(s, meenoe, rule=rule, threshold=threshold, approver_ids=approver_ids or [],
+                                   veto_ids=veto_ids or [], quorum=quorum, voters=voters or [],
+                                   notice_hours=notice_hours, voting_deadline=voting_deadline, deadline=deadline,
+                                   created_at=now)
     d = Decision(meenoe_id=meenoe.id, title=title.strip(), description=description.strip(),
-                 decision_type=decision_type, options=options, decider_id=decider_id, deadline=deadline)
+                 decision_type=decision_type, options=options, decider_id=decider_id, deadline=deadline,
+                 created_at=now, **gov)
     s.add(d)
     s.commit()
-    ledger.record(meenoe.id, "decision_created", actor_id,
-                  {"title": d.title, "decider_id": decider_id, "decision_type": decision_type, "options": options,
-                   "deadline": iso(deadline)}, d.id)
+    payload = {"title": d.title, "decider_id": decider_id, "decision_type": decision_type, "options": options,
+               "deadline": iso(deadline)}
+    if gov["rule"] != "single":  # single-rule payloads stay exactly as in v0.1
+        payload["governance"] = {**gov, "voting_deadline": iso(gov["voting_deadline"]),
+                                 "eligible": governance.eligible_voters(s, d)}
+    ledger.record(meenoe.id, "decision_created", actor_id, payload, d.id)
     return d
 
 
 # ----------------------------------------------------------------------------------------------- commit
-def commit_blockers(s: Session, decision: Decision, option: dict, actor_id: str) -> list[constraints.Violation]:
+def _rules_key(cons: list[constraints.Constraint], option: dict) -> str:
+    import hashlib
+    import json
+    raw = json.dumps([[c.id, c.params.get("text")] for c in constraints.rule_constraints(cons)] + [option],
+                     sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+def cached_rule_violations(s: Session, decision: Decision, option: dict) -> list[constraints.Violation]:
+    """Rule-judge verdicts already computed for this option (see judge_option); [] if none or stale."""
+    meenoe = s.get(Meenoe, decision.meenoe_id)
+    cons = constraints.parse(meenoe.constraints)
+    if not constraints.rule_constraints(cons):
+        return []
+    hit = (decision.rule_verdicts or {}).get(option["id"])
+    if not hit or hit.get("key") != _rules_key(cons, option):
+        return []
+    return [constraints.Violation.model_validate(v) for v in hit.get("violations", [])]
+
+
+async def judge_option(rt: "Runtime", decision_id: str, option: dict) -> list[constraints.Violation]:
+    """Run the neutral rule judge for one option (cached on the decision until rules or option change)."""
+    with session_scope() as s:
+        d = get_decision(s, decision_id)
+        meenoe = s.get(Meenoe, d.meenoe_id)
+        cons = constraints.parse(meenoe.constraints)
+        if not constraints.rule_constraints(cons):
+            return []
+        key = _rules_key(cons, option)
+        hit = (d.rule_verdicts or {}).get(option["id"])
+        if hit and hit.get("key") == key:
+            return [constraints.Violation.model_validate(v) for v in hit.get("violations", [])]
+    out = await constraints.judge_rules(cons, option, rt.llm if rt else None)
+    with session_scope() as s:
+        d = get_decision(s, decision_id)
+        d.rule_verdicts = {**(d.rule_verdicts or {}),
+                           option["id"]: {"key": key, "violations": [v.model_dump() for v in out]}}
+        s.add(d)
+        s.commit()
+    return out
+
+
+def commit_blockers(s: Session, decision: Decision, option: dict, actor_id: str,
+                    endorsed_by: set[str] | None = None) -> list[constraints.Violation]:
     meenoe = s.get(Meenoe, decision.meenoe_id)
     return constraints.check_commit(
         constraints.parse(meenoe.constraints), decision_type=decision.decision_type, option=option,
-        actor_id=actor_id, owner_id=meenoe.owner_id, signoff_roles=signoff_roles(s, decision.id))
+        actor_id=actor_id, owner_id=meenoe.owner_id, signoff_roles=signoff_roles(s, decision.id),
+        endorsed_by=endorsed_by) + cached_rule_violations(s, decision, option)
 
 
 async def commit(rt: "Runtime", *, decision_id: str, user_id: str, option_id: str, note: str | None = None,
-                 card_id: str | None = None, via: str = "card") -> Decision:
-    """Close a decision on behalf of its decider. Authority, constraints and sign-offs are checked here."""
+                 card_id: str | None = None, via: str = "card", endorsed_by: set[str] | None = None) -> Decision:
+    """Close a decision. Single rule: on behalf of its decider. Voting rules: only via="vote" (the tally, see
+    services/governance.py), with `endorsed_by` the voters who approved the option. Authority, constraints,
+    sign-offs and the rule judge are checked here."""
     from . import messages
 
     with session_scope() as s:
         d = get_decision(s, decision_id)
         meenoe_id = d.meenoe_id
         try:
-            authority.check_close(user_id, d)
+            authority.check_close(user_id, d, via)
         except AuthorityError as e:
             ledger.record(meenoe_id, "authority_denied", user_id, {"action": e.action, "reason": e.reason}, decision_id)
             raise
@@ -120,7 +179,13 @@ async def commit(rt: "Runtime", *, decision_id: str, user_id: str, option_id: st
         option = next((o for o in d.options if o["id"] == option_id), None)
         if option is None:
             raise Invalid(f"Unknown option {option_id}")
-        violations = commit_blockers(s, d, option, user_id)
+    judged = await judge_option(rt, decision_id, option)
+    with session_scope() as s:
+        d = get_decision(s, decision_id)
+        if d.status in FINAL:
+            raise Conflict(f"Decision already {d.status}")
+        violations = commit_blockers(s, d, option, user_id, endorsed_by)
+        violations += [v for v in judged if v.constraint_id not in {x.constraint_id for x in violations}]
         if violations:
             ledger.record(meenoe_id, "commit_blocked", user_id,
                           {"option_id": option_id, "violations": [v.model_dump() for v in violations]}, decision_id)
@@ -137,7 +202,8 @@ async def commit(rt: "Runtime", *, decision_id: str, user_id: str, option_id: st
                      "card": card.payload}
         for other in s.exec(select(Card).where(Card.decision_id == d.id, Card.status == "pending")).all():
             if not card or other.id != card.id:
-                other.status = "superseded"
+                # a voter's card was answered by their vote; anything else is superseded
+                other.status = "answered" if via == "vote" and other.response else "superseded"
                 s.add(other)
         d.status, d.phase, d.chosen_option_id, d.takeover_by = "decided", "idle", option_id, None
         s.add(d)
@@ -146,17 +212,21 @@ async def commit(rt: "Runtime", *, decision_id: str, user_id: str, option_id: st
                                                                            if k not in ("id", "label", "detail")},
                          card_id=card_id))
         s.commit()
-        label, title = option["label"], d.title
+        label, title, rule = option["label"], d.title, d.rule
 
-    ledger.record(meenoe_id, "decision_made", user_id,
-                  {"decision_title": title, "option_id": option_id, "option": option, "via": via, "note": crypto.seal(user_id, note),
-                   "response": "approve", "card_shown": shown,
-                   "signoffs": sorted(_roles(decision_id))}, decision_id)
-    await messages.post_system(rt, decision_id, f"Decision made by {_name(user_id)}: {label}.",
+    payload = {"decision_title": title, "option_id": option_id, "option": option, "via": via,
+               "note": crypto.seal(user_id, note), "response": "approve", "card_shown": shown,
+               "signoffs": sorted(_roles(decision_id))}
+    if via == "vote":
+        payload.update(rule=rule, endorsed_by=sorted(endorsed_by or []))
+    ledger.record(meenoe_id, "decision_made", user_id, payload, decision_id)
+    who = f"{rule} vote" if via == "vote" else _name(user_id)
+    await messages.post_system(rt, decision_id, f"Decision made by {who}: {label}.",
                                {"decision": True, "option_id": option_id})
-    _emit(meenoe_id, "decision_made", f"Decided: {title}", f"{_name(user_id)} chose {label}.",
-          f"/meenoes/{meenoe_id}/ledger")
+    _emit(meenoe_id, "decision_made", f"Decided: {title}", f"{who} chose {label}." if via != "vote"
+          else f"Carried by {who}: {label}.", f"/meenoes/{meenoe_id}/ledger")
     hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+    _closed(decision_id, "decided")
     await maybe_close(rt, meenoe_id)
     with session_scope() as s:
         return get_decision(s, decision_id)
@@ -173,6 +243,11 @@ def _emit(meenoe_id: str, event: str, title: str, text: str, path: str) -> None:
     except Exception:  # noqa: BLE001
         import logging
         logging.getLogger("meenoe.webhooks").exception("could not queue %s", event)
+
+
+def _closed(decision_id: str, outcome: str) -> None:
+    from . import hooks
+    hooks.emit("decision_closed", decision_id=decision_id, outcome=outcome)
 
 
 def _roles(decision_id: str) -> set[str]:
@@ -277,6 +352,12 @@ async def signoff(rt: "Runtime", decision_id: str, user_id: str, role: str, note
     ledger.record(meenoe_id, "signoff_recorded", user_id, {"role": role, "note": crypto.seal(user_id, note)}, decision_id)
     await messages.post_system(rt, decision_id, f"{name} signed off as {role}.", {"signoff": role})
     hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+    with session_scope() as s:
+        d = get_decision(s, decision_id)
+        waiting = authority.is_collective(d) and d.voting_opened_at is not None and d.status not in FINAL
+    if waiting:  # a passed vote may have been waiting for this sign-off
+        from . import governance
+        await governance.settle(rt, decision_id)
     return row
 
 
@@ -286,6 +367,8 @@ async def expire_overdue(rt: "Runtime", now: datetime | None = None) -> int:
     expired: list[tuple[str, str]] = []
     with session_scope() as s:
         for d in s.exec(select(Decision).where(Decision.status.not_in(FINAL))).all():
+            if authority.is_collective(d) and d.voting_opened_at is not None:
+                continue  # an open vote is settled by its tally (governance.tick below)
             meenoe = s.get(Meenoe, d.meenoe_id)
             if meenoe.status == "running" and to_utc(d.deadline) < now:
                 d.status, d.phase = "failed", "idle"
@@ -303,23 +386,33 @@ async def expire_overdue(rt: "Runtime", now: datetime | None = None) -> int:
         _emit(meenoe_id, "decision_failed", "A decision expired", "The deadline passed without a decision.",
               f"/meenoes/{meenoe_id}/room")
         hub.publish({"type": "decision_updated", "decision_id": did}, meenoe_id)
+        _closed(did, "failed")
         await maybe_close(rt, meenoe_id)
+    from . import governance
+    await governance.tick(rt, now)
     return len(expired)
 
 
-async def fail(rt: "Runtime", decision_id: str, reason: str) -> None:
+async def fail(rt: "Runtime", decision_id: str, reason: str, record: bool = True) -> None:
+    """Mark a decision failed. `record=False` when the caller already ledgered decision_failed (with a tally)."""
     from . import messages
 
     with session_scope() as s:
         d = get_decision(s, decision_id)
         if d.status in FINAL:
             return
-        d.status, d.phase = "failed", "idle"
+        d.status, d.phase, d.outcome_reason = "failed", "idle", reason
         s.add(d)
+        if authority.is_collective(d):  # voters' cards close with the vote
+            for c in s.exec(select(Card).where(Card.decision_id == d.id, Card.status == "pending")).all():
+                c.status = "answered" if c.response else "superseded"
+                s.add(c)
         s.commit()
         meenoe_id = d.meenoe_id
-    ledger.record(meenoe_id, "decision_failed", "system", {"reason": reason}, decision_id)
+    if record:
+        ledger.record(meenoe_id, "decision_failed", "system", {"reason": reason}, decision_id)
     await messages.post_system(rt, decision_id, f"Decision failed: {reason}", {"failed": True})
     _emit(meenoe_id, "decision_failed", "A decision failed", reason, f"/meenoes/{meenoe_id}/room")
     hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+    _closed(decision_id, "failed")
     await maybe_close(rt, meenoe_id)

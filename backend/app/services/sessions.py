@@ -20,14 +20,14 @@ class Issued:
 
 
 def create(s: Session, user_id: str, org_id: str | None, *, method: str, ip: str | None = None,
-           user_agent: str | None = None, id_token: str | None = None) -> Issued:
+           user_agent: str | None = None, id_token: str | None = None, absolute_hours: float | None = None) -> Issued:
     settings = get_settings()
     token = random_token(32)
     now = utcnow()
     row = AuthSession(id=sha256_hex(token), user_id=user_id, org_id=org_id, csrf_token=random_token(24),
                       auth_method=method, id_token=id_token, ip=ip, user_agent=(user_agent or "")[:300],
                       created_at=now, last_seen_at=now,
-                      expires_at=now + timedelta(hours=settings.session_absolute_hours))
+                      expires_at=now + timedelta(hours=absolute_hours or settings.session_absolute_hours))
     s.add(row)
     s.commit()
     return Issued(token, row)

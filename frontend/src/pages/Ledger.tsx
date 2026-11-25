@@ -1,43 +1,49 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { ChevronDown, Download, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
 import Card from '../components/Card'
-import { Badge, Button, Empty, Select, buttonClass } from '../components/ui'
-import { when } from '../lib/format'
+import { BackLink, Button, EmptyState, ErrorNote, Eyebrow, PageHeader, Select, buttonClass, cn } from '../components/ui'
 import type { CardView, LedgerEvent } from '../types'
 import type { Tone } from '../lib/format'
 
-const TYPES: Record<string, { label: string; tone: Tone }> = {
-  meenoe_created: { label: 'Meenoe created', tone: 'slate' },
-  participant_invited: { label: 'Invited', tone: 'slate' },
-  mandate_configured: { label: 'Mandate set', tone: 'sky' },
-  mandate_locked: { label: 'Mandate locked', tone: 'sky' },
-  meenoe_locked: { label: 'Meenoe locked', tone: 'sky' },
-  meenoe_started: { label: 'Started', tone: 'indigo' },
-  decision_created: { label: 'Decision created', tone: 'slate' },
-  iteration_started: { label: 'Deliberation began', tone: 'indigo' },
-  iteration_completed: { label: 'Deliberation ended', tone: 'indigo' },
-  iteration_halted: { label: 'Deliberation halted', tone: 'violet' },
-  iteration_failed: { label: 'Deliberation error', tone: 'red' },
-  option_amended: { label: 'Option amended', tone: 'violet' },
-  card_shown: { label: 'Card shown', tone: 'amber' },
-  card_viewed: { label: 'Card seen', tone: 'amber' },
-  card_response: { label: 'Card answered', tone: 'amber' },
-  human_intervention: { label: 'Human guidance', tone: 'violet' },
-  takeover_started: { label: 'Takeover', tone: 'violet' },
-  handback: { label: 'Handed back', tone: 'violet' },
-  signoff_recorded: { label: 'Sign-off', tone: 'green' },
-  commit_blocked: { label: 'Commit blocked', tone: 'red' },
-  constraint_rejected: { label: 'Constraint rejected', tone: 'red' },
-  authority_denied: { label: 'Authority denied', tone: 'red' },
-  agent_frozen: { label: 'Agent frozen', tone: 'violet' },
-  agent_unfrozen: { label: 'Agent unfrozen', tone: 'violet' },
-  decision_made: { label: 'Decision made', tone: 'green' },
-  decision_failed: { label: 'Decision failed', tone: 'red' },
-  meenoe_closed: { label: 'Meenoe closed', tone: 'green' },
+const TYPES: Record<string, { label: string; tone?: Tone }> = {
+  meenoe_created: { label: 'Meenoe created' },
+  participant_invited: { label: 'Invited' },
+  mandate_configured: { label: 'Mandate set' },
+  mandate_locked: { label: 'Mandate locked' },
+  meenoe_locked: { label: 'Meenoe locked' },
+  meenoe_started: { label: 'Started' },
+  decision_created: { label: 'Decision created' },
+  iteration_started: { label: 'Deliberation began' },
+  iteration_completed: { label: 'Deliberation ended' },
+  iteration_halted: { label: 'Deliberation halted', tone: 'warn' },
+  iteration_failed: { label: 'Deliberation error', tone: 'accent' },
+  option_amended: { label: 'Option amended' },
+  card_shown: { label: 'Card shown', tone: 'warn' },
+  card_viewed: { label: 'Card seen' },
+  card_response: { label: 'Card answered', tone: 'warn' },
+  human_intervention: { label: 'Human guidance' },
+  takeover_started: { label: 'Takeover', tone: 'warn' },
+  handback: { label: 'Handed back' },
+  signoff_recorded: { label: 'Sign-off', tone: 'approve' },
+  commit_blocked: { label: 'Commit blocked', tone: 'accent' },
+  constraint_rejected: { label: 'Constraint rejected', tone: 'accent' },
+  authority_denied: { label: 'Authority denied', tone: 'accent' },
+  agent_frozen: { label: 'Agent frozen' },
+  agent_unfrozen: { label: 'Agent unfrozen' },
+  decision_made: { label: 'Decision made', tone: 'approve' },
+  decision_failed: { label: 'Decision failed', tone: 'accent' },
+  meenoe_closed: { label: 'Meenoe closed', tone: 'approve' },
 }
+const TONE_TEXT: Record<Tone, string> = {
+  neutral: 'text-muted', ink: 'text-ink', accent: 'text-accent', approve: 'text-approve', warn: 'text-warn-ink',
+}
+const GRID = 'grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4 sm:grid-cols-[5rem_minmax(0,1fr)_6rem] sm:gap-x-6'
+const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 export function describe(e: LedgerEvent): string {
   const p = e.payload
@@ -74,6 +80,7 @@ function shownCard(e: LedgerEvent, answered?: LedgerEvent): CardView {
   }
 }
 
+/** The record, set like printed minutes: numbered paragraphs, the time in the left margin, the hash in the right. */
 export default function Ledger() {
   const { id } = useParams()
   const me = useMyId()
@@ -82,75 +89,140 @@ export default function Ledger() {
   const verify = useMutation({ mutationFn: (mid: string) => api.verifyLedger(mid) })
   const [type, setType] = useState('')
   const [open, setOpen] = useState<string | null>(null)
-
-  const events = useMemo(() => {
-    const list = [...data].sort((a, b) => a.seq - b.seq)
-    return type ? list.filter((e) => e.event_type === type) : list
-  }, [data, type])
+  const sorted = useMemo(() => [...data].sort((a, b) => a.seq - b.seq), [data])
+  const events = useMemo(() => (type ? sorted.filter((e) => e.event_type === type) : sorted), [sorted, type])
   const types = useMemo(() => [...new Set(data.map((e) => e.event_type))].sort(), [data])
-  const meenoeId = id ?? data[0]?.meenoe_id
-
+  const head = sorted[sorted.length - 1]
+  const broken = verify.data && !verify.data.ok ? verify.data.broken_at : null
+  const brokenEvent = broken ? sorted.find((e) => e.id === broken || String(e.seq) === String(broken)) : undefined
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          {id && <Link to={`/meenoes/${id}`} className="text-sm text-indigo-600 hover:underline">← Meenoe</Link>}
-          <h1 className="text-2xl font-semibold text-slate-900">Ledger</h1>
-          <p className="text-sm text-slate-500">Append-only. Decisions, commitments and the exact cards humans saw. The channel is evidence; this is the record.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Select aria-label="Filter" value={type} onChange={(e) => setType(e.target.value)} className="!w-48">
-            <option value="">All events</option>
-            {types.map((t) => <option key={t} value={t}>{TYPES[t]?.label ?? t}</option>)}
-          </Select>
-          {id && (
-            <>
-              <Button onClick={() => verify.mutate(id)} disabled={verify.isPending} data-testid="verify">Verify chain</Button>
-              <a href={api.ledgerExportUrl(id)} download className={buttonClass()} data-testid="export-ledger"
-                title="Download the full chain as JSON">Export</a>
-            </>
-          )}
-        </div>
+    <div className="mx-auto max-w-5xl">
+      <PageHeader
+        back={id ? <BackLink to={`/meenoes/${id}`}>Back to the Meenoe</BackLink> : undefined}
+        eyebrow="The record"
+        title="Ledger"
+        lead="Append-only and hash-chained: decisions, commitments and the exact cards people saw. The Room is evidence; this is the record."
+        actions={
+          <>
+            <div className="flex items-center gap-2">
+              <label htmlFor="ledger-filter" className="text-caption text-muted">Show</label>
+              <Select id="ledger-filter" value={type} onChange={(e) => setType(e.target.value)} className="!w-48">
+                <option value="">All entries</option>
+                {types.map((t) => <option key={t} value={t}>{TYPES[t]?.label ?? t}</option>)}
+              </Select>
+            </div>
+            {id && (
+              <>
+                <Button onClick={() => verify.mutate(id)} disabled={verify.isPending} data-testid="verify">
+                  <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.75} />Verify chain
+                </Button>
+                <a href={api.ledgerExportUrl(id)} download className={buttonClass('quiet')} data-testid="export-ledger"
+                  title="Download the full chain as JSON">
+                  <Download aria-hidden className="h-4 w-4" strokeWidth={1.75} />Export
+                </a>
+              </>
+            )}
+          </>
+        }
+      />
+
+      <div aria-live="polite">
+        {verify.data && (
+          <div
+            role="status" data-testid="verify-result"
+            className={cn('mb-8 flex items-center gap-4 border-y-2 py-4', verify.data.ok ? 'border-approve' : 'border-accent')}
+          >
+            {verify.data.ok
+              ? <ShieldCheck aria-hidden className="h-6 w-6 shrink-0 text-approve" strokeWidth={1.75} />
+              : <ShieldAlert aria-hidden className="h-6 w-6 shrink-0 text-accent" strokeWidth={1.75} />}
+            <p className="font-serif text-lead text-ink">
+              {verify.data.ok ? (
+                <>
+                  Chain verified · <span className="tabular-nums">{verify.data.events}</span> entries
+                  {head && <> · head <span className="font-mono text-caption text-muted">{head.hash.slice(0, 4)}…</span></>}
+                </>
+              ) : (
+                <>
+                  Chain broken at entry {brokenEvent ? <span className="tabular-nums">{brokenEvent.seq}</span> : broken}
+                  <span className="text-muted"> · it, or one before it, was altered after it was written.</span>
+                </>
+              )}
+            </p>
+          </div>
+        )}
+        <ErrorNote error={verify.error} />
       </div>
-      {verify.data && (
-        <div role="status" data-testid="verify-result" className={`rounded-lg px-3 py-2 text-sm ring-1 ${verify.data.ok ? 'bg-emerald-50 text-emerald-800 ring-emerald-200' : 'bg-red-50 text-red-800 ring-red-200'}`}>
-          {verify.data.ok ? `Chain intact: ${verify.data.events} events, none altered.` : `Chain broken at event ${verify.data.broken_at}.`}
+
+      {events.length === 0 && <EmptyState title="No entries yet">Entries appear as soon as someone acts on a Meenoe.</EmptyState>}
+      {events.length > 0 && (
+        <div className={cn(GRID, 'border-b border-ink pb-2')} aria-hidden>
+          <Eyebrow>Time</Eyebrow>
+          <Eyebrow>Entry</Eyebrow>
+          <Eyebrow className="hidden text-right sm:block">Hash</Eyebrow>
         </div>
       )}
-      {events.length === 0 && <Empty>No events yet.</Empty>}
-      <ol className="space-y-2" data-testid="ledger-list">
-        {events.map((e) => {
-          const t = TYPES[e.event_type] ?? { label: e.event_type, tone: 'slate' as Tone }
+      <ol data-testid="ledger-list">
+        {events.map((e, i) => {
+          const t = TYPES[e.event_type] ?? { label: e.event_type }
           const isOpen = open === e.id
+          const isBroken = brokenEvent?.id === e.id
+          const newDay = i === 0 || day(events[i - 1].created_at) !== day(e.created_at)
           const answered = e.event_type === 'card_shown' ? data.find((x) => x.event_type === 'decision_made' && x.payload.card_shown?.card_id === e.payload.card_id) : undefined
           const showCard = (e.event_type === 'card_shown' && isOpen) || (e.event_type === 'decision_made' && isOpen && e.payload.card_shown)
+          const text = describe(e)
           return (
-            <li key={e.id} className="rounded-xl bg-white ring-1 ring-slate-200" data-testid={`ledger-${e.event_type}`}>
-              <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left" onClick={() => setOpen(isOpen ? null : e.id)} aria-expanded={isOpen}>
-                <Badge tone={t.tone}>{t.label}</Badge>
-                <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{describe(e)}</span>
-                <span className="hidden text-xs text-slate-400 sm:inline">{e.actor_name}</span>
-                <span className="text-xs text-slate-400">{when(e.created_at)}</span>
+            <li
+              key={e.id} data-testid={`ledger-${e.event_type}`}
+              className={cn('border-b border-rule', isBroken && 'bg-accent-soft')}
+            >
+              <button
+                className={cn(GRID, 'min-h-11 w-full py-4 text-left transition-colors hover:bg-sunken')}
+                onClick={() => setOpen(isOpen ? null : e.id)} aria-expanded={isOpen}
+              >
+                <span className="text-caption text-muted tabular-nums">
+                  {newDay && <span className="block text-micro font-semibold uppercase tracking-[0.06em]">{day(e.created_at)}</span>}
+                  <time dateTime={e.created_at}>{time(e.created_at)}</time>
+                </span>
+                <span className="min-w-0 text-body text-ink">
+                  <span className="mr-2 font-semibold tabular-nums">{e.seq}.</span>
+                  <span className={cn('font-semibold', t.tone ? TONE_TEXT[t.tone] : 'text-ink')}>{t.label}.</span>
+                  {text && <> {text}</>}
+                  <span className="text-muted"> — {e.actor_name}</span>
+                  {isBroken && <span className="ml-2 text-micro font-semibold uppercase tracking-[0.06em] text-accent">Broken here</span>}
+                  <span className="mt-1 block font-mono text-micro text-muted sm:hidden">{e.hash.slice(0, 8)}</span>
+                </span>
+                <span className="hidden items-start justify-end gap-2 font-mono text-micro leading-[1.6rem] text-muted sm:flex">
+                  {e.hash.slice(0, 8)}
+                  <ChevronDown aria-hidden className={cn('mt-1 h-4 w-4 shrink-0 transition-transform', isOpen && 'rotate-180')} strokeWidth={1.75} />
+                </span>
               </button>
               {isOpen && (
-                <div className="space-y-3 border-t border-slate-100 px-4 py-3">
-                  {showCard && (
-                    <div>
-                      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">The card as shown</div>
-                      <Card readOnly card={e.event_type === 'card_shown' ? shownCard(e, answered) : shownCard({ ...e, payload: { ...e.payload, card: e.payload.card_shown.card, card_id: e.payload.card_shown.card_id }, created_at: e.payload.card_shown.shown_at }, e)} />
-                    </div>
-                  )}
-                  <details>
-                    <summary className="cursor-pointer text-xs text-slate-500">Raw event · #{e.seq} · hash {e.hash.slice(0, 12)}…</summary>
-                    <pre className="mt-2 max-h-72 overflow-auto rounded-lg bg-slate-900 p-3 text-xs text-slate-100">{JSON.stringify(e.payload, null, 2)}</pre>
-                  </details>
+                <div className={cn(GRID, 'pb-8')}>
+                  <div />
+                  <div className="min-w-0 space-y-4">
+                    {showCard && (
+                      <div>
+                        <Eyebrow className="mb-2">The card as shown</Eyebrow>
+                        <Card readOnly card={e.event_type === 'card_shown' ? shownCard(e, answered) : shownCard({ ...e, payload: { ...e.payload, card: e.payload.card_shown.card, card_id: e.payload.card_shown.card_id }, created_at: e.payload.card_shown.shown_at }, e)} />
+                      </div>
+                    )}
+                    <details className="text-caption">
+                      <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted hover:text-ink">
+                        Raw entry · #{e.seq} · <span className="ml-1 font-mono text-micro">{e.hash.slice(0, 16)}…</span>
+                      </summary>
+                      <dl className="mb-2 grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-1 font-mono text-micro text-muted">
+                        <dt>hash</dt><dd className="break-all text-ink">{e.hash}</dd>
+                        <dt>prev</dt><dd className="break-all">{e.prev_hash}</dd>
+                      </dl>
+                      <pre className="max-h-72 overflow-auto rounded-md bg-sunken p-4 text-micro text-ink">{JSON.stringify(e.payload, null, 2)}</pre>
+                    </details>
+                  </div>
                 </div>
               )}
             </li>
           )
         })}
       </ol>
-      {!id && meenoeId && null}
     </div>
   )
 }

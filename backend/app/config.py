@@ -60,6 +60,53 @@ class Settings(BaseSettings):
     # Outbound URLs that organizations configure (LLM endpoints, webhooks): extra hosts allowed besides public ones
     outbound_allow_hosts: str = ""
 
+    # --- integrations (app/integrations). Client secrets can be secret files, e.g. /run/secrets/jira_client_secret.
+    # Redirect URI registered at every OAuth provider: {PUBLIC_URL}/integrations/callback/{provider}
+    integrations_timeout: float = 20.0
+    integrations_max_file_bytes: int = 20_000_000
+    jira_client_id: str = ""
+    jira_client_secret: str = ""
+    jira_scopes: str = "read:jira-work write:jira-work read:jira-user offline_access"
+    jira_auth_url: str = "https://auth.atlassian.com"
+    jira_api_url: str = "https://api.atlassian.com"
+    jira_webhook_secret: str = ""  # fallback when an organization has not set its own
+    linear_client_id: str = ""
+    linear_client_secret: str = ""
+    linear_scopes: str = "read,write"
+    linear_auth_url: str = "https://linear.app"
+    linear_api_url: str = "https://api.linear.app"
+    linear_webhook_secret: str = ""
+    asana_client_id: str = ""
+    asana_client_secret: str = ""
+    asana_scopes: str = "default"
+    asana_auth_url: str = "https://app.asana.com"
+    asana_api_url: str = "https://app.asana.com/api/1.0"
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_scopes: str = ("openid email https://www.googleapis.com/auth/calendar.events "
+                          "https://www.googleapis.com/auth/calendar.freebusy https://www.googleapis.com/auth/drive.readonly")
+    google_auth_url: str = "https://accounts.google.com"
+    google_token_url: str = "https://oauth2.googleapis.com"
+    google_api_url: str = "https://www.googleapis.com"
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
+    microsoft_tenant: str = "organizations"
+    microsoft_scopes: str = "offline_access openid email User.Read Calendars.ReadWrite Files.Read.All Sites.Read.All"
+    microsoft_login_url: str = "https://login.microsoftonline.com"
+    microsoft_graph_url: str = "https://graph.microsoft.com/v1.0"
+    slack_client_id: str = ""
+    slack_client_secret: str = ""
+    slack_signing_secret: str = ""
+    slack_scopes: str = "chat:write im:write users:read users:read.email"
+    slack_auth_url: str = "https://slack.com"
+    slack_api_url: str = "https://slack.com/api"
+    teams_app_id: str = ""
+    teams_app_password: str = ""
+    teams_app_tenant: str = "botframework.com"  # home tenant of a single-tenant bot registration
+    teams_openid_url: str = "https://login.botframework.com/v1/.well-known/openidconfiguration"
+    teams_issuer: str = "https://api.botframework.com"
+    teams_service_hosts: str = "smba.trafficmanager.net,.botframework.com,.teams.microsoft.com"
+
     # --- abuse protection
     rate_limit_auth_per_minute: int = 30
     rate_limit_api_per_minute: int = 600
@@ -114,6 +161,12 @@ class Settings(BaseSettings):
     harness_max_parallel: int = 2  # agents working at the same time (protects the provider's rate limit)
     harness_llm_retries: int = 10  # model-request retries inside an agent turn (rate limits, 5xx), with backoff
     harness_fallback: bool = True  # on a harness failure, the classic single-call station answers (and says so)
+    # effort modes (Meenoe.effort): per-turn harness time limits; "standard" uses harness_timeout_seconds
+    harness_timeout_fast_seconds: float = 90.0
+    harness_timeout_thorough_seconds: float = 360.0
+    # --- meeting formats (services/formats)
+    format_decider_weight: float = 2.0  # prioritization: weight of the decider's ranking in the weighted Borda count
+    action_reminder_interval_seconds: float = 300.0  # how often the scheduler looks for due / overdue action items
     mcp_internal_url: str = "http://127.0.0.1:8000/mcp/"  # how agent runtimes reach Meenoe's tool server
     searxng_url: str = "http://127.0.0.1:8888"
 
@@ -129,6 +182,19 @@ class Settings(BaseSettings):
     objection_threshold: float = 0.3  # objections below this severity are not posted
     convergence_threshold: float = 0.85
     max_iterations: int = 4  # object -> re-deliberate loops before a decision is marked failed
+    # --- knowledge: company documents and agent check-ins
+    knowledge_storage_dir: str = ""  # encrypted originals (default ../.data/documents/<org>/<id>)
+    knowledge_max_bytes: int = 15_000_000
+    checkin_wait_seconds: float = 90.0  # how long ask_my_person waits for an answer before the default applies
+    checkin_ttl_hours: float = 24.0  # pending check-ins older than this expire
+
+    # --- people: external guests and trust measurement (services/guests.py, services/trust.py)
+    guest_magic_link_minutes: int = 15  # single-use sign-in links e-mailed to guests
+    guest_session_hours: int = 8  # absolute lifetime of a guest's session
+    guest_default_days: int = 14  # grant lifetime when the inviter does not say
+    guest_max_days: int = 90
+    trust_minutes_per_action: float = 3.0  # human time per card view, check-in answer, post or vote
+    trust_follow_up_days: int = 30  # "was it the right call?" becomes available this long after the rating
 
     @model_validator(mode="after")
     def _production_guard(self) -> "Settings":

@@ -1,149 +1,135 @@
-# Meenoe brand spec: "Editorial — the record"
+# Meenoe interface spec
 
-Meenoe replaces meetings. Participants write a private mandate, their advocate agents deliberate in the Room,
-the decider gets one decision card, and everything lands in a hash-chained ledger. The interface should read like
-a well-run organization's typeset memo: calm, authoritative, spacious. The product is the record; the UI is its
-typesetting.
+Meenoe is an operational tool. People open it to answer "what needs me?" and to act on it. The interface is dense, quiet and table-first, and color is used only to show state. Tokens live in `frontend/src/index.css`. Primitives live in `frontend/src/components/ui/`, and the shell lives in `frontend/src/components/shell/`.
 
-Implementation: tokens live in `frontend/src/index.css` (`:root` variables, exposed to Tailwind through
-`@theme inline`). Tailwind's default palette, type scale, radii and shadows are switched off (`--color-*: initial`
-etc.), so only the tokens below exist as utility classes. Base components are in `frontend/src/components/ui.tsx`.
+## Principles
 
-## 1. Color
+- **One verdict per screen.** Each screen has one verdict, top left, in the largest type: "3 things need you", "Chain verified · 32 entries", "1 item waiting for you".
+- **Density is a feature.** Records go in tables with sticky headers, right-aligned tabular figures and muted gridlines. Hierarchy comes from weight and spacing, not from boxes inside boxes.
+- **Make action cheap.** Every item that waits on a person shows what it is, where it came from, how old it is and its one action, inline.
+- **Color only for state.** A status color always comes with an icon and a label.
+- **No dead ends.** Every screen has designed loading, empty and error states with a next step.
+- **The URL is the state.** Tabs, filters, the selected Inbox item, the Room's decision and Ledger filters are all deep-linkable.
 
-One accent. Everything else is paper, ink and hairlines. Components use semantic tokens only.
+## Type
 
-| Token (`--color-…`) | Role | Light | Dark |
+| Role | Face | Size / line | Weight |
 |---|---|---|---|
-| `paper` | Page background | `#F7F4EE` | `#161412` |
-| `surface` | Raised: card, menu, input | `#FFFDF9` | `#1E1B18` |
-| `sunken` | Code, raw JSON, hover wash | `#EFEAE1` | `#24201C` |
-| `ink` | Primary text | `#1C1A17` | `#EDE8DF` |
-| `muted` | Secondary text, captions | `#6E675D` | `#A39B8F` |
-| `rule` | Hairlines, dividers | `#E3DDD2` | `#34302B` |
-| `line` | Input and control borders (3:1 non-text) | `#8F877B` | `#776F64` |
-| `accent` | Oxblood: primary action, focus ring, the objection | `#A23B2A` | `#D4664F` |
-| `accent-hover` | Pressed / hover accent | `#8A3022` | `#E07A64` |
-| `on-accent` | Text on accent fill | `#FFFDF9` | `#161412` |
-| `accent-soft` | Wash behind a broken ledger entry, danger notes | `#F6E9E4` | `#2A1F1B` |
-| `approve` | Approve, verified, locked, decided | `#2E6B4F` | `#5FA683` |
-| `on-approve` | Text on approve fill | `#FFFDF9` | `#161412` |
-| `approve-soft` | Wash behind success notices | `#E8F0EA` | `#1C2A22` |
-| `warn` | Ochre rules and icons | `#9A6A12` | `#D9A441` |
-| `warn-ink` | Ochre text (AA on paper) | `#8A5D0E` | `#D9A441` |
-| `warn-soft` | Wash behind "needs you" notices | `#F3EADA` | `#2A2418` |
+| Page title (the verdict) | Geist Sans | 24 / 32 (`text-xl`) | 600 |
+| Section / panel title | Geist Sans | 20 (`text-lg`), 14 (`text-base`) | 600 |
+| Lead, objective | Geist Sans | 16 / 24 (`text-md`) | 400 |
+| Body, controls, table cells | Geist Sans | 14 / 20 (`text-base`) | 400–500 |
+| Meta, secondary lines | Geist Sans | 13 / 20 (`text-sm`) | 400 |
+| Labels, chips, column heads | Geist Sans | 12 / 16 (`text-xs`) | 500 |
+| Ids, hashes, durations | Geist Mono | 11–12 | 400 |
+| Wordmark, decision card title | Newsreader | 17–28, 22 on the card | 500 |
 
-Measured contrast (WCAG 2.x):
+Newsreader appears only in the wordmark and the decision card's memo title. All numbers use `tabular-nums`. Text is in sentence case. A pending label uses the ellipsis character ("Saving…"). Inputs are 16px on phones so iOS does not zoom.
 
-| Pair | Light | Dark |
+## Color
+
+Neutrals are on a 12-step scale. Light has a slight warm undertone. Dark is true neutral. In dark mode a lighter surface means closer to the viewer: bg < sidebar < panel < raised.
+
+| Token | Light | Dark |
 |---|---|---|
-| ink on paper | 15.8 | 15.1 |
-| muted on paper | 5.1 | 6.7 |
-| muted on surface | 5.5 | 6.2 |
-| accent on paper | 6.0 | 5.1 |
-| on-accent on accent | 6.5 | 5.1 |
-| approve on paper | 5.7 | 6.4 |
-| warn-ink on paper | 5.2 | 8.2 |
-| line on surface (control border) | 3.5 | 3.5 |
+| `bg` | #FBFAF9 | #0F0F0E |
+| `sidebar` | #F4F2EF | #131312 |
+| `panel` | #FFFFFF | #181817 |
+| `raised` (menus, dialogs) | #FFFFFF + shadow | #1F1E1D + 1px ring |
+| `subtle` / `hover` | #F1EFEC | #1F1E1D / #232221 |
+| `selected` | #EBE8E4 | #2A2927 |
+| `border` | #E6E3DE | #2A2927 |
+| `border-strong` | #D6D2CB | #3A3835 |
+| `fg` | #1A1918 | #ECEAE6 |
+| `muted` | #6B6762 | #A19C94 |
+| `faint` | #9A958E | #6F6B65 |
 
-Ochre `#9A6A12` measures 4.3 on paper, below AA for body text, so text uses `warn-ink`; `warn` is for rules and icons.
+**Accent, vermilion** #C8462B (dark #E06446). It is used only for primary buttons, the focus ring, the active nav marker and the strongest objection on the decision card, nowhere else. The current tab and the selected list row are marked in `fg`, not in vermilion.
 
-Theme: follows `prefers-color-scheme` by default. The user menu offers System / Light / Dark; the choice is stored
-in `localStorage["meenoe-theme"]` and applied as a `light` or `dark` class on `<html>` before first render.
+**Status** colors are desaturated. Each has a tint (`*-subtle`) for chip and notice backgrounds.
 
-## 2. Type
+| Tone | Light | Dark | Icon |
+|---|---|---|---|
+| success | #2F7D57 | #56AE80 | CircleCheck |
+| warning | #B07A12 | #D5A043 | CircleAlert / Hourglass |
+| danger | #B42318 | #EC6A5C | CircleX |
+| info | #3B6FB6 | #74A1E2 | CircleDot |
+| neutral | `faint` | `faint` | Circle |
 
-| Token (`text-…`) | Size | Use |
-|---|---|---|
-| `display` | clamp 32–40px, Newsreader 500, -0.01em | Page titles |
-| `title` | 28px, Newsreader | Card headline, Meenoe titles in the index |
-| `heading` | 20px, sans 600 | Section headings |
-| `lead` | 17px | Lead paragraphs, pull-quote |
-| `body` | 15px | Body text (the base size) |
-| `caption` | 13px, muted | Helper text, metadata |
-| `micro` | 12px, 600, uppercase, +0.06em | Eyebrows, status labels, table heads |
+Chip labels stay in `fg`. Only the icon carries the tone, so the chip text always passes contrast.
 
-- Display serif: **Newsreader** (variable, self-hosted via `@fontsource-variable/newsreader`). Only for page titles,
-  Meenoe titles, the decision card headline, the pull-quote and the wordmark.
-- Body: system UI stack `-apple-system, "Segoe UI", system-ui, sans-serif`. Inter and Roboto are not used.
-- Figures: amounts, counts, times and durations use `tabular-nums`.
-- Monospace (`ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace`) only for hashes, ids, URLs
-  and tokens.
+**Agent hues.** Eight muted hues, `--glyph-0` to `--glyph-7`, with one set per theme. None of them is vermilion.
 
-## 3. Space, radius, elevation
+## Shape, space and elevation
 
-- 8px grid: `4, 8, 16, 24, 32, 48, 64` (Tailwind `1, 2, 4, 6, 8, 12, 16`). Nothing else for padding, margin or gap.
-- Radius: `sm 4px` (badges, code), `md 6px` (buttons, inputs), `lg 8px` (the card, menus, dialogs). `full` only for
-  avatars and status dots.
-- Elevation: none on the page. Hairline rules (`rule`) separate sections instead of boxed cards. Only floating
-  layers (menu, dialog, toast) get a shadow (`shadow-pop`).
-- Measure: running text max ~68ch; the Room's message column max 42rem.
+- Radius: 6px for controls, 8px for panels, 10px for dialogs. Corners nest concentrically: a panel holds 6px controls with its padding in between.
+- Spacing is on a 4px base: 4 / 8 / 12 / 16 / 20 / 24 / 32 / 48.
+- Elevation in light mode is a two-layer shadow on popovers and dialogs, plus a 1px hairline on panels. In dark mode it is a lighter surface plus a 1px ring, with no drop shadow.
+- No gradients, no emoji, no decorative illustration.
 
-## 4. Components
+## Density
 
-`Button` (primary, secondary, quiet, danger, approve; sizes sm, md, lg; every size at least 44px tall), `IconButton`,
-`Input`, `Textarea`, `Select`, `Checkbox`, `Field` (label + hint), `Badge` (status: dot + small caps),
-`Section` (heading, description, action, top hairline), `Rule`, `Avatar` (initials; agents get a square
-with a bot glyph), `EmptyState`, `Notice`, `ErrorNote`, `Dialog` / `ConfirmDialog` (native `<dialog>`), `Tabs`,
-`Toast`, `PageHeader`, `BackLink`, `Wordmark`, `Loading`.
+- Comfortable rows are 40px. Compact rows are 32px.
+- The setting lives in the user menu and on the Account page. It is persisted in `localStorage` and applied as `<html data-density>`. Tables read `--row-h` and `--cell-y`.
 
-## 5. Icons
+## Controls and targets
 
-- lucide-react only, 16px in text, 20px in icon buttons, stroke 1.75, `aria-hidden` unless the icon is the only
-  label (then the button carries `aria-label`).
-- Agent tool steps: search `Search`, read page `Globe`, mandate/context `FileText`, costs `Calculator`,
-  constraints `Scale`, precedents `History`, subagents `GitBranch`, plan `ListChecks`, result `CornerDownRight`,
-  error `CircleAlert`, retry `RotateCcw`, unknown tool `Wrench`.
-- No emoji or pictographic characters as icons anywhere (no ✓ ⚑ ⏳ ⚙ ▪ ✕ ↑ ← →).
+- Buttons come in primary, secondary, ghost and danger. Sizes are sm 28px, md 32px and lg 40px.
+- Icon-only buttons carry an `aria-label`.
+- A loading button shows a spinner and keeps its label.
+- On touch screens (`pointer: coarse`) every control grows to 44px. On desktop no target is smaller than 24px.
+- Icons are lucide at 16px with a 1.5 stroke.
 
-## 6. Voice and microcopy
+## Shell
 
-- Plain, declarative, short. Say what happened and what to do next: "Your mandate is not locked.", "A card is waiting."
-- Sentence case everywhere. Small caps (`micro`) only for eyebrows and status.
-- Name people, not roles, when we know them: "Alice Chen's agent", "Waiting for Bob Rivera".
-- No exclamation marks, no "Welcome!", no "Oops". Errors state the cause and the fix.
-- Numbers as numerals with units: "$240k/yr", "18 mo", "3 of 4 locked".
-- Ledger language is past tense ("Decision made", "Card shown"); actions are imperative ("Lock mandate", "Verify chain").
+**Sidebar**
+- 248px wide. It collapses to a 56px icon rail (persisted), and becomes a drawer below 1024px.
+- Top: the workspace switcher shows the org tile, name and role, and switches orgs with `POST /api/me/org`.
+- Primary items: Home, Inbox (badge = pending cards + pending check-ins), Meenoes, Action items, Ledger.
+- An "Organization" group follows: People, Documents, Insights, Integrations, Settings. It only lists what the role can use.
+- Footer: the time-returned meter, help and shortcuts, and the user menu (profile, organization settings, theme, density, sign out).
+- Guests see only Meenoes and Inbox.
 
-## 7. Banned
+**Top bar**
+- 48px tall.
+- Holds the breadcrumbs, "Search or jump to… ⌘K", the live connection dot (its popover shows model, agent engine and bus) and "New Meenoe". The New Meenoe button is hidden for auditors and guests.
 
-- Purple or blue gradients; any gradient backgrounds.
-- Emoji icons.
-- Cards with colored left-border accents.
-- Centered hero over a gradient; "Welcome" heroes. Real content shows immediately.
-- Neon on dark.
-- Symmetric 3-column feature grids.
-- AI-drawn SVG illustrations. The logo is the typographic wordmark "Meenoe" in Newsreader with a short oxblood rule.
-- Raw palette classes (`slate-*`, `indigo-*`, `bg-white` …). They do not exist in the build.
+**Keyboard**
+- ⌘K or Ctrl+K opens the command palette. It jumps to Meenoes and pages, and runs actions: new Meenoe, open inbox, toggle theme, toggle density, switch organization.
+- `g h / g i / g m / g a / g l` navigate. `?` opens the shortcuts dialog.
+- In the Inbox, `j / k` move, `Enter` opens, and `a / o / t` approve, object or take over.
 
-## 8. Accessibility
+## Signature details
 
-- Interactive controls are at least 44×44px.
-- Focus: 2px accent outline, 2px offset, on every focusable element (`:focus-visible`).
-- AA contrast in both themes (table above).
-- Every input has a visible label or an `aria-label`.
-- Live regions: inbox count, agents working, chain verification, toasts (`aria-live="polite"`).
-- Menus: arrow keys, Home/End, Escape returns focus to the trigger. Dialogs: native modal `<dialog>` (focus trap, Escape).
-- `prefers-reduced-motion`: animations and smooth scrolling are switched off.
-- Responsive from 375px: the main navigation collapses into a menu below 768px.
+**Agent identity glyph**
+- Every person's agent gets one of 16 geometric marks in one of 8 hues, derived from an FNV-1a hash of the user id.
+- Wherever an agent acts (Room messages, the Agents panel, ledger rows whose actor is `agent:<id>`), its avatar shows the initials inside a 1.5px ring in the agent's hue, with the glyph as a small badge at the lower right.
+- Humans show plain initials. The tooltip ("Alice Chen's agent", with lucide `Bot`) is the only place the bot icon appears.
 
-## 9. Signature detail per screen
+**Round rail**
+- A sticky stepper at the top of the Room thread: Sealed · Reveal · Evidence · Objections · Revision · Card.
+- Completed rounds are checked and the current round has a ring. A skipped round has a dashed marker and a struck-through label.
+- The glyphs of agents working right now pulse under their round. The rail is derived from message rounds and the `agent_working` events.
 
-- **Decision card / Inbox.** A one-page typeset memo: To / From / Re / Decide-by header lines, a serif headline,
-  the recommendation as the lead, facts (confidence, stakes, reversibility) as a hairline row, the options as a tight
-  table with tabular figures. The strongest objection is a pull-quote in the right margin under a 2px oxblood rule,
-  stacked directly under the lead on phones. Approve (green, primary), Object (secondary), Take over (quiet).
-  A blocked approve shows its reason inline under the button.
-- **Ledger.** Printed minutes: numbered paragraphs, the time in the left margin, each entry's short hash in the right
-  margin in muted monospace. "Verify chain" prints a seal line, "Chain verified · 128 entries · head 3f9a…", or
-  highlights the broken entry.
-- **Room.** A horizontal round track at the top (R0 Sealed → R1 Reveal → R2 Evidence → R3 Objections → R4 Revision →
-  Card) marking the current round; messages in a single readable column; the live "agents working" panel and the
-  "Show work" trace as a quiet list with one lucide icon per tool.
-- **Home.** An editorial index: one row per Meenoe with the serif title, status, the next action for me
-  ("Your mandate is not locked", "A card is waiting") and participants as initials. The empty state names the next step.
-- **Setup / Mandate / Admin / Account.** Forms with section headings, helper text under each field, hairlines between
-  sections, one primary action per form.
-- **Login.** Wordmark, one-line value proposition, SSO button, development sign-in list. No hero.
-- **Colophon.** System status (model provider, agent engine, message bus) sits in a quiet footer line, like a
-  printer's colophon, instead of competing with navigation.
+**Decision memo card**
+- Header: To / From / Re / Due lines with small-caps labels.
+- The Newsreader title comes next, then the recommendation as the lead paragraph and a three-fact strip (confidence, stakes, reversibility).
+- Options are a tight table with tabular figures. The recommended row is checked.
+- The strongest objection sits in the right margin behind a 2px vermilion rule, labelled "Strongest objection". On narrow cards it stacks below the lead.
+- Blockers are listed with an hourglass icon.
+- The actions form a bottom toolbar with keyboard hints.
+- The login page shows a real card rendered by the same component.
+
+**Time returned**
+- The sidebar footer reads "0.5 h returned this month" next to a sparkline of hours returned per month.
+- Admins and auditors get it from `GET /api/trust/org`. Others get it from `GET /api/trust/me` when the server reports it. Otherwise the meter is hidden.
+
+## States
+
+- Skeletons mirror the content they replace and wait 200ms before showing.
+- Empty states are an icon, one sentence and the primary next step.
+- Errors say what failed and offer "Try again".
+- Endpoints a server does not have yet (404) hide their block instead of erroring.
+- Toasts and new Room messages are announced through `aria-live`.
+- `prefers-reduced-motion` turns animation off.
+- `color-scheme` and `theme-color` follow the resolved theme.

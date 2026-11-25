@@ -176,6 +176,64 @@ def test_teams_install_details_and_settings_validation(client, people, fake):
     assert client.put("/api/integrations/settings", json={}, headers=h("bob")).status_code == 403
 
 
+OAUTH_FAKES = {  # provider: (authorize URL prefix, token endpoint, account fakes, expected account_id, label, PKCE)
+    "linear": ("https://linear.app/oauth/authorize?", r"https://api\.linear\.app/oauth/token",
+               [("POST", r"https://api\.linear\.app/graphql",
+                 {"data": {"viewer": {"id": "v1", "email": "alice@acme.example"},
+                           "organization": {"id": "lin-org", "name": "Acme Linear", "urlKey": "acme"}}})],
+               "lin-org", "Acme Linear", True),
+    "asana": ("https://app.asana.com/-/oauth_authorize?", r"https://app\.asana\.com/-/oauth_token",
+              [("GET", r"https://app\.asana\.com/api/1\.0/users/me",
+                {"data": {"gid": "as-1", "email": "alice@acme.example", "workspaces": [{"gid": "w1", "name": "Acme"}]}})],
+              "as-1", "alice@acme.example", True),
+    "microsoft": ("https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize?",
+                  r"https://login\.microsoftonline\.com/organizations/oauth2/v2\.0/token",
+                  [("GET", r"https://graph\.microsoft\.com/v1\.0/me",
+                    {"id": "aad-alice", "displayName": "Alice", "mail": "Alice@acme.example"})],
+                  "aad-alice", "alice@acme.example", True),
+    "slack": ("https://slack.com/oauth/v2/authorize?", r"https://slack\.com/api/oauth\.v2\.access", [],
+              "T-ACME", "Acme Slack", False),
+}
+
+
+@pytest.mark.parametrize("provider", sorted(OAUTH_FAKES))
+def test_oauth_connect_each_provider(client, people, fake, provider):
+    prefix, token_url, account_fakes, account_id, label, pkce = OAUTH_FAKES[provider]
+    seen: dict = {}
+
+    @fake.on("POST", token_url)
+    def token(r):
+        seen["form"], seen["auth"] = form(r), r.headers.get("authorization", "")
+        out = {"access_token": f"{provider}-at", "refresh_token": f"{provider}-rt", "expires_in": 3600}
+        if provider == "slack":
+            out = {"ok": True, "access_token": "xoxb-1", "scope": "chat:write,users:read.email",
+                   "team": {"id": "T-ACME", "name": "Acme Slack"}, "bot_user_id": "B1", "app_id": "A1"}
+        return out
+    for method, pattern, payload in account_fakes:
+        fake.json(method, pattern, payload)
+
+    url = client.post(f"/api/integrations/{provider}/connect", json={}, headers=h("alice")).json()["authorize_url"]
+    q = _query(url)
+    assert url.startswith(prefix) and q["client_id"] == f"{provider}-id"
+    assert q["redirect_uri"] == f"http://localhost:5173/integrations/callback/{provider}"
+    assert ("code_challenge" in q) is pkce
+    r = _callback(client, provider, "alice", q["state"], code="c-9")
+    assert "status=connected" in r.headers["location"], r.headers["location"]
+    assert seen["form"]["code"] == "c-9" and seen["form"]["grant_type"] == "authorization_code"
+    if pkce:
+        assert b64url_sha256(seen["form"]["code_verifier"]) == q["code_challenge"]
+    if provider == "slack":
+        assert seen["auth"].startswith("Basic ") and "client_secret" not in seen["form"]
+    else:
+        assert seen["form"]["client_secret"] == f"{provider}-secret"
+    with session_scope() as s:
+        conn = s.exec(select(IntegrationConnection).where(IntegrationConnection.provider == provider)).one()
+        assert conn.owner_key == "org" and conn.account_id == account_id and conn.account_label == label
+        plain = "xoxb-1" if provider == "slack" else f"{provider}-at"
+        assert plain not in conn.access_token_enc
+        assert connections._dec(conn, "access", conn.access_token_enc) == plain
+
+
 # ----------------------------------------------------------------------------------------------- signatures
 def test_slack_signature_v0_accept_and_reject():
     raw = b"payload=%7B%7D"

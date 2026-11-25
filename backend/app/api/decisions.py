@@ -44,8 +44,8 @@ def _check_access(s: Session, decision_id: str, auth: Auth):
 
 
 def _out(s: Session, d) -> dict:
-    """decision_out plus the governance fields (rule, voters, quorum, ..., live `tally`)."""
-    return {**meenoe_svc.decision_out(s, d), **gov_svc.decision_fields(s, d)}
+    """decision_out, which includes the governance fields (rule, voters, quorum, ..., live `tally`)."""
+    return meenoe_svc.decision_out(s, d)
 
 
 def _reader_access(s: Session, decision_id: str, auth: Auth):

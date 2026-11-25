@@ -18,6 +18,9 @@ request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id
 user_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("user_id", default="-")
 org_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("org_id", default="-")
 _RID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+# Multipart document uploads may exceed the general body limit, up to `upload_max` (plus multipart framing).
+UPLOAD_PATHS = re.compile(r"^/api/(meenoes/[^/]+|library)/documents/?$")
+MULTIPART_OVERHEAD = 64 * 1024
 
 
 # ----------------------------------------------------------------------------------------------- logging
@@ -108,9 +111,16 @@ class SecurityMiddleware:
     """Request id, access log, security headers, body size limit and global rate limit, as one ASGI layer."""
 
     def __init__(self, app: ASGIApp, *, max_body: int, hsts: bool, limiter: RateLimiter | None = None,
-                 api_limit: int = 0, metrics=None):  # noqa: ANN001
+                 api_limit: int = 0, metrics=None, upload_max: int = 0):  # noqa: ANN001
         self.app, self.max_body, self.hsts, self.limiter, self.api_limit = app, max_body, hsts, limiter, api_limit
         self.metrics = metrics
+        self.upload_max = max(max_body, upload_max + MULTIPART_OVERHEAD if upload_max else 0)
+
+    def body_limit(self, method: str, path: str, content_type: str) -> int:
+        """The hard cap for this request: larger only for multipart POSTs to the document upload endpoints."""
+        if method == "POST" and content_type.lower().startswith("multipart/form-data") and UPLOAD_PATHS.match(path):
+            return self.upload_max
+        return self.max_body
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
@@ -159,7 +169,8 @@ class SecurityMiddleware:
             declared = int(headers.get("content-length") or 0)
         except ValueError:
             declared = 0
-        if declared > self.max_body:
+        max_body = self.body_limit(method, path, headers.get("content-type", ""))
+        if declared > max_body:
             await send_json(413, {"detail": "Request body too large"})
             self._log(method, path, 413, start, scope)
             return
@@ -176,7 +187,7 @@ class SecurityMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_body:
+                if received > max_body:
                     raise _BodyTooLarge()
             return message
 

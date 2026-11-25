@@ -37,23 +37,23 @@ export default function Sso() {
   const scimUrl = location.origin + (created?.scim_base_url ?? '/scim/v2')
   return (
     <div className="space-y-12">
-      <Section title="Single sign-on" description="The identity provider is configured by the operator (OIDC settings in the backend environment).">
+      <Section layout="settings" title="Single sign-on" description="The identity provider is configured by the operator (OIDC settings in the backend environment).">
         {config.data && (
-          <p className="flex flex-wrap items-center gap-2 text-body text-ink">
-            SSO on this server: <Badge tone={config.data.sso ? 'approve' : 'neutral'}>{config.data.sso ? 'enabled' : 'not configured'}</Badge>
+          <p className="flex flex-wrap items-center gap-2 text-base text-fg">
+            SSO on this server: <Badge tone={config.data.sso ? 'success' : 'neutral'}>{config.data.sso ? 'enabled' : 'not configured'}</Badge>
           </p>
         )}
       </Section>
-      <Section title="SCIM provisioning" description="Point your identity provider's SCIM 2.0 connector at this URL, with a bearer token from below.">
+      <Section layout="settings" title="SCIM provisioning" description="Point your identity provider's SCIM 2.0 connector at this URL, with a bearer token from below.">
         <div className="mb-6 flex items-center gap-2">
-          <code className="flex min-h-11 flex-1 items-center truncate rounded-md bg-sunken px-4 font-mono text-caption text-ink" data-testid="scim-url">{scimUrl}</code>
+          <code className="flex min-h-8 pointer-coarse:min-h-11 flex-1 items-center truncate rounded-md bg-subtle px-4 font-mono text-sm text-fg" data-testid="scim-url">{scimUrl}</code>
           <CopyButton value={scimUrl} />
         </div>
         {created && (
-          <Notice tone="warn" role="status" className="mb-6" data-testid="scim-token-created">
+          <Notice tone="warning" role="status" className="mb-6" data-testid="scim-token-created">
             <p className="font-semibold">Copy this token now. It will not be shown again.</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-sm bg-surface px-2 py-1 font-mono text-caption" data-testid="scim-token-value">{created.token}</code>
+              <code className="min-w-0 flex-1 truncate rounded-sm bg-panel px-2 py-1 font-mono text-sm" data-testid="scim-token-value">{created.token}</code>
               <CopyButton value={created.token} />
               <Button size="sm" variant="quiet" onClick={() => setCreated(null)}>Done</Button>
             </div>
@@ -72,10 +72,10 @@ export default function Sso() {
             <tbody className={TBODY}>
               {tokens.data?.map((t) => (
                 <tr key={t.id}>
-                  <td className={`${TD} font-medium text-ink`}>{t.name}</td>
-                  <td className={`${TD} text-caption text-muted tabular-nums`}>{when(t.created_at)}</td>
-                  <td className={`${TD} text-caption text-muted tabular-nums`}>{t.last_used_at ? when(t.last_used_at) : 'never'}</td>
-                  <td className={TD}>{t.revoked_at ? <Badge>revoked</Badge> : <Badge tone="approve">active</Badge>}</td>
+                  <td className={`${TD} font-medium text-fg`}>{t.name}</td>
+                  <td className={`${TD} text-sm text-muted tabular-nums`}>{when(t.created_at)}</td>
+                  <td className={`${TD} text-sm text-muted tabular-nums`}>{t.last_used_at ? when(t.last_used_at) : 'never'}</td>
+                  <td className={TD}>{t.revoked_at ? <Badge>revoked</Badge> : <Badge tone="success">active</Badge>}</td>
                   <td className="py-1 text-right">
                     {!t.revoked_at && (
                       <ConfirmButton
@@ -89,7 +89,7 @@ export default function Sso() {
                   </td>
                 </tr>
               ))}
-              {tokens.data?.length === 0 && <tr><td colSpan={5} className="py-4 text-body text-muted">No tokens yet.</td></tr>}
+              {tokens.data?.length === 0 && <tr><td colSpan={5} className="py-4 text-base text-muted">No tokens yet.</td></tr>}
             </tbody>
           </table>
         </div>

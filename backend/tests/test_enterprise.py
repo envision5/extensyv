@@ -264,10 +264,13 @@ def test_job_claims_and_leases_are_exclusive(client, people):
 def test_email_outbox_is_delivered_by_the_worker(client, people):
     from app.services import notify
     notify.enqueue("someone@acme.example", "hello", "body", "acme-org")
-    sent = asyncio.run(notify.deliver_pending())
-    assert sent >= 1
-    with session_scope() as s:
-        assert s.exec(select(EmailOutbox).where(EmailOutbox.to_email == "someone@acme.example")).one().status == "sent"
+    asyncio.run(notify.deliver_pending())  # the test app's scheduler (every 0.05 s) may have sent it already
+
+    def status() -> str | None:
+        with session_scope() as s:
+            row = s.exec(select(EmailOutbox).where(EmailOutbox.to_email == "someone@acme.example")).one()
+            return row.status if row.status == "sent" else None
+    assert wait_for(status, timeout=5, what="email sent") == "sent"
 
 
 # ----------------------------------------------------------------------------------------------- hardening

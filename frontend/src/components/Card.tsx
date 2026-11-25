@@ -1,8 +1,8 @@
-import { useId, useState } from 'react'
-import { Flag, Hourglass } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
+import { Check, Flag, Hand, Hourglass, MessageSquareQuote, Users } from 'lucide-react'
 import type { CardView } from '../types'
-import { money, pct, when } from '../lib/format'
-import { Badge, Button, Eyebrow, Textarea, cn } from './ui'
+import { fullDate, money, pct, when } from '../lib/format'
+import { Badge, Button, Kbd, Textarea, cn } from './ui'
 
 interface Props {
   card: CardView
@@ -10,32 +10,36 @@ interface Props {
   onRespond?: (response: 'approve' | 'object' | 'takeover', optionId?: string, note?: string) => void
   busy?: boolean
   readOnly?: boolean
+  /** show the single-key hints (the Inbox binds a / o / t) */
+  shortcuts?: boolean
+  /** who the memo is addressed to */
+  to?: string
 }
 
 const STAKES = { low: 'Low', medium: 'Medium', high: 'High' } as const
 
-/** One memo-line of the To / From / Re header. */
-function HeadLine({ k, children }: { k: string; children: React.ReactNode }) {
+/** One line of the To / From / Re header, labels set like small caps. */
+function HeadLine({ k, children }: { k: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-4 py-1">
-      <dt className="text-micro font-semibold uppercase tracking-[0.06em] text-muted">{k}</dt>
-      <dd className="min-w-0 text-caption text-ink">{children}</dd>
+    <div className="grid grid-cols-[3.25rem_minmax(0,1fr)] items-baseline gap-x-3 py-[3px]">
+      <dt className="text-[11px] font-medium tracking-[0.09em] text-faint uppercase">{k}</dt>
+      <dd className="min-w-0 truncate text-sm text-fg">{children}</dd>
     </div>
   )
 }
 
-function Fact({ k, children, title }: { k: string; children: React.ReactNode; title?: string }) {
+function Fact({ k, children, title }: { k: string; children: ReactNode; title?: string }) {
   return (
-    <div className="py-2 pr-4" title={title}>
-      <dt className="text-micro font-semibold uppercase tracking-[0.06em] text-muted">{k}</dt>
-      <dd className="mt-1 text-body font-medium text-ink tabular-nums">{children}</dd>
+    <div className="min-w-0" title={title}>
+      <dt className="text-xs text-muted">{k}</dt>
+      <dd className="mt-0.5 text-base font-medium text-fg tabular-nums">{children}</dd>
     </div>
   )
 }
 
-/** The one-page artifact, set like a memo: who it is for, the recommendation, the facts, the options, and the
- * strongest case against it in the margin where it cannot be missed. */
-export default function Card({ card, onRespond, busy, readOnly }: Props) {
+/** The decision card, set as a memo: who it is for, the recommendation as the lead, the options as a tight table,
+ * and the strongest case against it in the margin, ruled in vermilion, where it cannot be missed. */
+export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }: Props) {
   const p = card.payload
   const noteId = useId()
   const [mode, setMode] = useState<'idle' | 'object' | 'takeover'>('idle')
@@ -51,86 +55,94 @@ export default function Card({ card, onRespond, busy, readOnly }: Props) {
     setNote('')
   }
   const chosen = card.response_option_id ? p.options_shown.find((o) => o.id === card.response_option_id) : undefined
+  const RESPONSE = { approve: 'Approved', object: 'Objected', takeover: 'Taken over' } as const
 
   return (
-    <article data-testid="card" className="rounded-lg border border-rule bg-surface">
+    <article data-testid="card" className="@container rounded-lg border border-border bg-panel shadow-panel">
       {/* memo header */}
-      <header className="px-4 pt-6 sm:px-8 sm:pt-8">
+      <header className="px-5 pt-4 @xl:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Eyebrow>
+          <p className="text-xs font-medium text-muted">
             Decision card · {isSplit ? 'The agents disagree' : 'Recommendation'}
             {p.iteration > 1 && <> · Revision {p.iteration}</>}
-          </Eyebrow>
-          {card.status !== 'pending' && (
-            <Badge tone={card.response === 'approve' ? 'approve' : 'neutral'}>
-              {card.status}{card.response ? ` · ${card.response}` : ''}
-            </Badge>
-          )}
+          </p>
+          {card.status !== 'pending'
+            ? <Badge tone={card.response === 'approve' ? 'success' : 'neutral'}>{card.response ? RESPONSE[card.response] : card.status}</Badge>
+            : !readOnly && <Badge tone="warning" icon={Hourglass}>Awaiting you</Badge>}
         </div>
-        <dl className="mt-4 border-y border-rule py-2">
-          <HeadLine k="To">{readOnly ? 'The decider' : 'You, as decider'}</HeadLine>
-          <HeadLine k="From">The advocate agents{card.meenoe_title ? <> · <span className="text-muted">{card.meenoe_title}</span></> : null}</HeadLine>
-          <HeadLine k="Re"><span className="font-semibold">{p.title}</span></HeadLine>
-          <HeadLine k="By"><span className="tabular-nums">{when(p.deadline)}</span></HeadLine>
+        <dl className="mt-3 border-y border-border py-1.5">
+          <HeadLine k="To">{to ?? (readOnly ? 'The decider' : 'You, as decider')}</HeadLine>
+          <HeadLine k="From">
+            The advocate agents{card.meenoe_title ? <span className="text-muted"> · {card.meenoe_title}</span> : null}
+          </HeadLine>
+          <HeadLine k="Re"><span className="font-medium">{p.title}</span></HeadLine>
+          <HeadLine k="Due"><time dateTime={p.deadline} title={fullDate(p.deadline)} className="tabular-nums">{when(p.deadline)}</time></HeadLine>
         </dl>
       </header>
 
-      <div className="grid gap-x-8 px-4 pt-6 pb-6 sm:px-8 sm:pb-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="grid gap-x-8 px-5 pt-4 pb-5 @xl:px-6 @2xl:grid-cols-[minmax(0,1fr)_15rem]">
         {/* lead */}
         <div className="min-w-0">
-          <h3 className="font-serif text-title font-medium text-ink" data-testid="card-summary">{p.summary}</h3>
-          <p className="mt-4 text-lead text-ink">
-            <span className="text-muted">{isSplit ? 'Status: ' : 'We recommend: '}</span>
+          <h3 className="font-serif text-[22px] leading-[1.25] font-medium tracking-[-0.005em] text-fg" data-testid="card-summary">{p.summary}</h3>
+          <p className="mt-3 text-md text-fg">
+            <span className="text-muted">{isSplit ? 'Status: ' : 'We recommend '}</span>
             <strong className="font-semibold" data-testid="card-recommendation">{p.recommendation}</strong>
           </p>
-          <dl className="mt-4 grid grid-cols-2 border-y border-rule sm:grid-cols-3">
+          <dl className="mt-4 grid grid-cols-3 gap-4 rounded-md border border-border px-3 py-2.5">
             <Fact k="Confidence" title={p.convergence.reason}>{pct(p.confidence)}</Fact>
             <Fact k="Stakes">{STAKES[p.stakes]}</Fact>
             <Fact k="Reversibility">{p.reversible ? 'Reversible' : 'Hard to reverse'}</Fact>
           </dl>
         </div>
 
-        {/* the strongest objection: a pull-quote in the right margin, directly under the lead on phones */}
+        {/* the strongest objection: in the right margin on wide cards, directly under the lead on narrow ones */}
         <aside
-          className="mt-8 border-t-2 border-accent pt-4 lg:row-span-3 lg:mt-0 lg:self-start"
-          data-testid="card-objection" aria-label="The strongest case against"
+          className="mt-5 border-t-2 border-accent pt-3 @2xl:row-span-3 @2xl:mt-0 @2xl:self-start @2xl:border-t-0 @2xl:border-l-2 @2xl:pt-0.5 @2xl:pl-4"
+          data-testid="card-objection" aria-label="Strongest objection"
         >
-          <p className="text-micro font-semibold uppercase tracking-[0.06em] text-accent">The strongest case against</p>
-          <blockquote className="mt-2 font-serif text-lead leading-snug text-ink italic">
-            {p.strongest_objection}
-          </blockquote>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.09em] text-accent uppercase">
+            <MessageSquareQuote aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />Strongest objection
+          </p>
+          <blockquote className="mt-2 text-base leading-6 text-fg">{p.strongest_objection}</blockquote>
           {p.objection_severity != null && (
-            <p className="mt-2 text-caption text-muted tabular-nums">Severity {pct(p.objection_severity)}</p>
+            <p className="mt-2 text-xs text-muted tabular-nums">Severity {pct(p.objection_severity)}</p>
           )}
         </aside>
 
-        {/* options */}
+        {/* options and the rest of the case */}
         <div className="min-w-0">
           {p.options_shown.length > 0 && (
-            <div className="mt-8 overflow-x-auto">
-              <table className="w-full border-collapse text-body">
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
                 <caption className="sr-only">Options on the table</caption>
-                <thead className="border-b border-ink text-left">
-                  <tr>
-                    <th scope="col" className="pb-2 pr-4 text-micro font-semibold uppercase tracking-[0.06em] text-muted">Option</th>
-                    <th scope="col" className="pb-2 pr-4 text-right whitespace-nowrap text-micro font-semibold uppercase tracking-[0.06em] text-muted">Per year</th>
-                    <th scope="col" className="pb-2 text-right whitespace-nowrap text-micro font-semibold uppercase tracking-[0.06em] text-muted">Term</th>
+                <thead>
+                  <tr className="border-b border-border-strong text-left">
+                    <th scope="col" className="pb-1.5 pr-3 text-xs font-medium text-muted">Option</th>
+                    <th scope="col" className="pb-1.5 pr-3 text-right text-xs font-medium whitespace-nowrap text-muted">Per year</th>
+                    <th scope="col" className="pb-1.5 text-right text-xs font-medium whitespace-nowrap text-muted">Term</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-rule">
+                <tbody className="divide-y divide-border">
                   {p.options_shown.map((o) => {
                     const rec = !isSplit && o.id === p.recommended_option_id
                     const faction = isSplit ? factionFor(o.id) : undefined
                     return (
-                      <tr key={o.id} className="align-top">
-                        <td className="py-2 pr-4">
-                          <span className={cn(rec && 'font-semibold')}>{o.label}</span>
-                          {rec && <span className="ml-2 text-micro font-semibold uppercase tracking-[0.06em] text-approve">Recommended</span>}
-                          {o.amended && <span className="ml-2 text-micro font-semibold uppercase tracking-[0.06em] text-muted">Amended</span>}
-                          {faction && <span className="block text-caption text-muted">Backed by {faction.agents.join(', ')}</span>}
+                      <tr key={o.id} className={cn('align-top', rec && 'bg-subtle')}>
+                        <td className="py-1.5 pr-3 pl-1">
+                          <span className="flex items-start gap-1.5">
+                            {rec
+                              ? <Check aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-fg" strokeWidth={2.25} />
+                              : <span aria-hidden className="w-3.5 shrink-0" />}
+                            <span className="min-w-0">
+                              <span className={cn('text-fg', rec && 'font-medium')}>{o.label}</span>
+                              {rec && <span className="ml-1.5 text-xs font-medium text-muted">Recommended</span>}
+                              {o.amended && <span className="ml-1.5 text-xs text-muted">Amended</span>}
+                              {faction && <span className="flex items-center gap-1 text-xs text-muted"><Users aria-hidden className="h-3 w-3" strokeWidth={1.5} />{faction.agents.join(', ')}</span>}
+                            </span>
+                          </span>
                         </td>
-                        <td className="py-2 pr-4 text-right tabular-nums whitespace-nowrap">{money(o.amount)}</td>
-                        <td className="py-2 text-right tabular-nums whitespace-nowrap">{o.term_months != null ? (o.term_months === 0 ? 'Monthly' : `${o.term_months} mo`) : '—'}</td>
+                        <td className="py-1.5 pr-3 text-right whitespace-nowrap text-fg tabular-nums">{money(o.amount)}</td>
+                        <td className="py-1.5 pr-1 text-right whitespace-nowrap text-fg tabular-nums">{o.term_months != null ? (o.term_months === 0 ? 'Monthly' : `${o.term_months} mo`) : '—'}</td>
                       </tr>
                     )
                   })}
@@ -140,14 +152,16 @@ export default function Card({ card, onRespond, busy, readOnly }: Props) {
           )}
 
           {isSplit && (
-            <section className="mt-8" data-testid="card-factions" aria-label="Where the agents split">
-              <Eyebrow>Where the agents split</Eyebrow>
-              <ol className="mt-2 divide-y divide-rule border-y border-rule">
+            <section className="mt-5" data-testid="card-factions" aria-label="Where the agents split">
+              <h4 className="text-xs font-medium text-muted">Where the agents split</h4>
+              <ol className="mt-1.5 divide-y divide-border border-y border-border">
                 {p.factions.map((f) => (
                   <li key={f.option_id} className="py-2">
-                    <div className="font-semibold text-ink">{f.label}</div>
-                    <div className="text-caption text-muted">{f.agents.join(', ')}</div>
-                    {f.summary && <p className="mt-1 text-body text-ink">{f.summary}</p>}
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="text-sm font-medium text-fg">{f.label}</span>
+                      <span className="text-xs text-muted">{f.agents.join(', ')}</span>
+                    </div>
+                    {f.summary && <p className="mt-0.5 text-sm text-muted">{f.summary}</p>}
                   </li>
                 ))}
               </ol>
@@ -155,10 +169,10 @@ export default function Card({ card, onRespond, busy, readOnly }: Props) {
           )}
 
           {p.escalations.length > 0 && (
-            <ul className="mt-6 space-y-2 text-body text-ink" data-testid="card-escalations">
+            <ul className="mt-4 space-y-1.5 text-sm text-fg" data-testid="card-escalations">
               {p.escalations.map((e) => (
                 <li key={e.user_id} className="flex gap-2">
-                  <Flag aria-hidden className="mt-1 h-4 w-4 shrink-0 text-warn" strokeWidth={1.75} />
+                  <Flag aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={1.75} />
                   <span>{e.note}</span>
                 </li>
               ))}
@@ -166,34 +180,37 @@ export default function Card({ card, onRespond, busy, readOnly }: Props) {
           )}
 
           {card.status === 'answered' && card.user_note && (
-            <p className="mt-6 border-t border-rule pt-4 text-body text-ink">
-              <span className="font-semibold">Your note:</span> {card.user_note}
+            <p className="mt-4 rounded-md bg-subtle px-3 py-2 text-sm text-fg">
+              <span className="font-medium">Your note:</span> {card.user_note}
             </p>
           )}
         </div>
       </div>
 
       {pending && (
-        <footer className="border-t border-rule px-4 py-6 sm:px-8">
+        <footer className="rounded-b-lg border-t border-border bg-subtle/50 px-5 py-3 @xl:px-6">
           {mode === 'idle' && (
-            <div className="flex flex-wrap items-start gap-4">
+            <div className="flex flex-wrap items-start gap-2" role="toolbar" aria-label="Respond to the card">
               {approveActions.map((a, i) => {
                 const blockers = blockersFor(a.option_id)
                 return (
-                  <div key={`${a.option_id}-${i}`} className="flex max-w-full flex-col gap-2">
+                  <div key={`${a.option_id}-${i}`} className="flex max-w-full flex-col gap-1.5">
                     <Button
-                      variant="approve" size="lg" disabled={busy || blockers.length > 0}
+                      variant="primary" disabled={busy || blockers.length > 0}
                       data-testid={`card-approve-${a.option_id}`}
                       aria-describedby={blockers.length ? `${noteId}-block-${i}` : undefined}
+                      aria-keyshortcuts={shortcuts && approveActions.length === 1 ? 'a' : undefined}
                       onClick={() => onRespond!('approve', a.option_id)}
                     >
+                      <Check aria-hidden className="h-4 w-4" strokeWidth={1.75} />
                       {isSplit ? a.label : `Approve — ${a.label.replace(/^Approve /, '')}`}
+                      {shortcuts && approveActions.length === 1 && <Kbd className="ml-1 border-on-accent/30 bg-transparent text-on-accent/80">A</Kbd>}
                     </Button>
                     {blockers.length > 0 && (
                       <ul id={`${noteId}-block-${i}`} className="space-y-1">
                         {blockers.map((b) => (
-                          <li key={b} className="flex items-start gap-2 text-caption text-warn-ink" data-testid="card-blocker">
-                            <Hourglass aria-hidden className="mt-[2px] h-4 w-4 shrink-0" strokeWidth={1.75} />
+                          <li key={b} className="flex items-start gap-1.5 text-sm text-fg" data-testid="card-blocker">
+                            <Hourglass aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={1.75} />
                             <span>{b}</span>
                           </li>
                         ))}
@@ -202,42 +219,51 @@ export default function Card({ card, onRespond, busy, readOnly }: Props) {
                   </div>
                 )
               })}
-              <Button size="lg" disabled={busy} data-testid="card-object" onClick={() => setMode('object')}>Object</Button>
-              <Button size="lg" variant="quiet" disabled={busy} data-testid="card-takeover" onClick={() => setMode('takeover')}>Take over</Button>
+              <Button disabled={busy} data-testid="card-object" onClick={() => setMode('object')} aria-keyshortcuts={shortcuts ? 'o' : undefined}>
+                Object{shortcuts && <Kbd className="ml-1">O</Kbd>}
+              </Button>
+              <Button variant="ghost" disabled={busy} data-testid="card-takeover" onClick={() => setMode('takeover')} aria-keyshortcuts={shortcuts ? 't' : undefined}>
+                <Hand aria-hidden className="h-4 w-4" strokeWidth={1.5} />Take over{shortcuts && <Kbd className="ml-1">T</Kbd>}
+              </Button>
             </div>
           )}
           {mode !== 'idle' && (
-            <div className="max-w-[60ch] space-y-4">
+            <div className="max-w-[60ch] space-y-3">
               <div>
-                <label htmlFor={noteId} className="mb-1 block text-body font-semibold text-ink">
+                <label htmlFor={noteId} className="mb-1.5 block text-sm font-medium text-fg">
                   {mode === 'object' ? 'Tell your agents why. They will deliberate again.' : 'Pause the agents. Optionally leave a first message.'}
                 </label>
                 <Textarea
                   id={noteId} autoFocus value={note} onChange={(e) => setNote(e.target.value)} data-testid="card-note"
                   placeholder={mode === 'object' ? 'e.g. 12 months or walk.' : 'e.g. I will talk to Acme directly.'}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') { e.preventDefault(); setMode('idle'); setNote('') }
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && (mode !== 'object' || note.trim())) { e.preventDefault(); submit(mode) }
+                  }}
                 />
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="primary" disabled={busy || (mode === 'object' && !note.trim())}
                   data-testid="card-submit" onClick={() => submit(mode)}
                 >
                   {mode === 'object' ? 'Send objection' : 'Take over'}
                 </Button>
-                <Button variant="quiet" onClick={() => { setMode('idle'); setNote('') }}>Cancel</Button>
+                <Button variant="ghost" onClick={() => { setMode('idle'); setNote('') }}>Cancel</Button>
+                <span className="ml-auto hidden text-xs text-muted sm:inline"><Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> sends · <Kbd>Esc</Kbd> cancels</span>
               </div>
             </div>
           )}
         </footer>
       )}
       {!pending && card.status === 'pending' && (
-        <footer className="border-t border-rule px-4 py-4 text-caption text-muted sm:px-8">Shown {when(card.shown_at)}.</footer>
+        <footer className="border-t border-border px-5 py-2.5 text-xs text-muted @xl:px-6">Shown {when(card.shown_at)}</footer>
       )}
       {card.status === 'answered' && (
-        <footer className="border-t border-rule px-4 py-4 text-caption text-muted tabular-nums sm:px-8">
+        <footer className="border-t border-border px-5 py-2.5 text-xs text-muted tabular-nums @xl:px-6">
           Shown {when(card.shown_at)}{card.viewed_at ? ` · seen ${when(card.viewed_at)}` : ''} · answered {when(card.response_at)}
           {card.response === 'approve' && chosen && (
-            <> · chose <span className="font-semibold text-ink">{chosen.label}</span> ({money(chosen.amount)})</>
+            <> · chose <span className="font-medium text-fg">{chosen.label}</span> ({money(chosen.amount)})</>
           )}
         </footer>
       )}

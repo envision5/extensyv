@@ -67,6 +67,9 @@ export interface Meenoe {
   start_time: string
   duration_minutes: number
   status: MeenoeStatus
+  /** decision | governance | incident | …; older servers leave it out ("decision") */
+  format?: string
+  updated_at?: string
   channel_id: string | null
   created_at: string
   participants: Participant[]
@@ -253,7 +256,97 @@ export interface DecisionInput {
 }
 
 // ---- identity, organizations, administration
-export type OrgRole = 'owner' | 'admin' | 'member' | 'auditor'
+export type OrgRole = 'owner' | 'admin' | 'member' | 'auditor' | 'guest'
+
+// ---- work that waits for a person: agent check-ins, action items, representation ratings
+export interface CheckIn {
+  id: string
+  meenoe_id: string
+  decision_id: string
+  decision_title?: string | null
+  question: string
+  options: string[] | null
+  default_answer: string | null
+  status: 'pending' | 'answered' | 'expired' | 'defaulted'
+  answer?: string | null
+  asked_at: string
+  wait_until?: string | null
+  answered_at?: string | null
+  expires_at: string | null
+}
+export interface ActionItem {
+  id: string
+  meenoe_id: string
+  meenoe_title?: string | null
+  decision_id?: string | null
+  title: string
+  detail?: string | null
+  owner_id: string | null
+  owner_name?: string | null
+  due_date: string | null
+  status: 'open' | 'in_progress' | 'done' | 'cancelled'
+  proposed: boolean
+  created_at?: string
+}
+export interface PendingRating {
+  decision_id: string
+  decision_title: string
+  meenoe_id?: string
+  meenoe_title: string
+  question: string
+  requested_at?: string
+}
+export interface TrustPending {
+  ratings: PendingRating[]
+  follow_ups?: PendingRating[]
+}
+export interface TrustMe {
+  average_score: number | null
+  ratings_count: number
+  pending_count?: number
+  alignment_rate: number | null
+  alignment_samples?: number
+  /** only on servers that also report time returned per person */
+  hours_returned?: number
+  trend?: TrustTrendPoint[]
+}
+export interface TrustTrendPoint {
+  month: string
+  decisions?: number
+  average_score?: number | null
+  decider_alignment_rate?: number | null
+  hours_returned?: number
+}
+export interface TrustOrg {
+  decisions: number
+  decided: number
+  ratings_count: number
+  average_score: number | null
+  decider_alignment_rate: number | null
+  average_minutes_to_decision: number | null
+  average_iterations: number | null
+  human_interventions: number
+  minutes_returned: number
+  hours_returned: number
+  users: { user_id: string; name: string; ratings_count: number; average_score: number | null; agent_alignment_rate: number | null }[]
+  trend: TrustTrendPoint[]
+}
+export interface LibraryDocument {
+  id: string
+  meenoe_id: string | null
+  owner_id: string
+  owner_name: string | null
+  filename: string
+  mime: string
+  kind: string
+  size: number
+  sha256: string
+  source: string
+  visibility: string
+  status: string
+  chunks: number
+  created_at: string
+}
 export interface DirectoryUser extends User {
   email: string | null
 }

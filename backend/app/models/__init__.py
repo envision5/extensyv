@@ -30,5 +30,5 @@ from .people import *  # noqa: F401,F403
 __all__ = ["ADMIN_ROLES", "ORG_ROLES", "AuditEvent", "AuthSession", "BusIdentity", "Card", "Commitment", "Counter",
            "Decision", "DeliberationMessage", "EmailOutbox", "Identity", "Job", "Lease", "LedgerEvent", "LlmUsage",
            "LoginState", "Mandate", "Meenoe", "Membership", "OrgLlmConfig", "Organization", "ScimGroup", "ScimToken",
-           "Signoff", "UserKey", "Webhook", "WebhookDelivery",
+           "Signoff", "UserKey", "Vote", "Webhook", "WebhookDelivery",
            "User"]

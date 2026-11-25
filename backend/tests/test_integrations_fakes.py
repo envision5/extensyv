@@ -75,6 +75,10 @@ def fake(client, monkeypatch) -> Fake:
         monkeypatch.setattr(st, k, v)
     f = Fake()
     monkeypatch.setattr(ihttp, "client_factory", lambda: httpx.AsyncClient(transport=httpx.MockTransport(f.handler)))
+
+    async def scheduler_paused(limit: int = 25) -> int:  # tests deliver with run_jobs(), after the fakes exist
+        return 0
+    monkeypatch.setattr(jobs, "deliver_pending", scheduler_paused)
     teams.validator.reset()
     teams._tokens.clear()
     return f
@@ -95,8 +99,11 @@ def connect(provider: str, owner_key: str = ORG_OWNER, *, account_id: str | None
         return conn.id
 
 
+_deliver_pending = jobs.deliver_pending  # the real one; the `fake` fixture pauses the scheduler's copy
+
+
 def run_jobs() -> int:
-    return asyncio.run(jobs.deliver_pending())
+    return asyncio.run(_deliver_pending())
 
 
 def sign_hex(secret: str, raw: bytes) -> str:

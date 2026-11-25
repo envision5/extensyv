@@ -41,14 +41,8 @@ async def find_meeting_slot(attendee_names: list[str], minutes: int = 30) -> dic
         users, unresolved = _resolve(s, scope.org_id, list(attendee_names or []))
         if principal and principal.id not in {u.id for u in users}:
             users.append(principal)
-        try:
-            from ..integrations import connections
-            from ..models import ORG_OWNER
-            row = connections.org_settings(s, scope.org_id)
-            order = [row.calendar_provider] if row.calendar_provider else ["google", "microsoft"]
-            conn = next((c for c in (connections.active(s, scope.org_id, p, ORG_OWNER) for p in order) if c), None)
-            if conn is None:
-                raise NotConnected("no organization calendar")
+        try:  # the principal's own calendar first, else the organization's (same order as booking)
+            conn, row = calendar.resolve_calendar(s, scope.org_id, principal.id if principal else None)
         except NotConnected as e:
             raise ToolError("the organization has no calendar connection") from e
         conn_id, provider, tz = conn.id, conn.provider, row.timezone

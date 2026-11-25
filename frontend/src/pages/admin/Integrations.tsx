@@ -21,15 +21,15 @@ const EVENT_LABELS: Record<string, string> = {
 }
 const eventLabel = (e: string) => EVENT_LABELS[e] ?? e
 
-const STATUS_TONE: Record<string, Tone> = { sent: 'approve', failed: 'accent', queued: 'warn', sending: 'ink' }
+const STATUS_TONE: Record<string, Tone> = { sent: 'success', failed: 'danger', queued: 'warning', sending: 'info' }
 
 function Deliveries({ id }: { id: string }) {
   const q = useQuery({ queryKey: ['webhook-deliveries', id], queryFn: () => api.webhookDeliveries(id) })
   if (q.error) return <ErrorNote error={q.error} />
   if (!q.data) return <Loading />
-  if (q.data.length === 0) return <p className="text-caption text-muted">No deliveries yet.</p>
+  if (q.data.length === 0) return <p className="text-sm text-muted">No deliveries yet.</p>
   return (
-    <table className={`${TABLE} text-caption`} data-testid={`webhook-deliveries-${id}`}>
+    <table className={`${TABLE} text-sm`} data-testid={`webhook-deliveries-${id}`}>
       <thead className={THEAD}>
         <tr><th className={TH}>Event</th><th className={TH}>Status</th><th className={TH}>Attempts</th><th className={TH}>Queued</th><th className={TH}>Sent</th><th className={TH}>Last error</th></tr>
       </thead>
@@ -41,7 +41,7 @@ function Deliveries({ id }: { id: string }) {
             <td className="py-2 pr-4 tabular-nums">{d.attempts}</td>
             <td className="py-2 pr-4 text-muted tabular-nums">{when(d.created_at)}</td>
             <td className="py-2 pr-4 text-muted tabular-nums">{d.sent_at ? when(d.sent_at) : '—'}</td>
-            <td className="py-2 text-accent">{d.last_error ?? ''}</td>
+            <td className="py-2 text-danger">{d.last_error ?? ''}</td>
           </tr>
         ))}
       </tbody>
@@ -65,13 +65,13 @@ function WebhookRow({ w }: { w: Webhook }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Badge tone="ink" dot={false}>{KIND_LABEL[w.kind]}</Badge>
-            <span className="font-semibold text-ink">{w.name || KIND_LABEL[w.kind]}</span>
+            <Badge tone="info" dot={false}>{KIND_LABEL[w.kind]}</Badge>
+            <span className="font-semibold text-fg">{w.name || KIND_LABEL[w.kind]}</span>
             {!w.active && <Badge>inactive</Badge>}
           </div>
-          <p className="truncate font-mono text-micro text-muted">{w.url_hint}</p>
-          <p className="text-caption text-muted">{w.events.map(eventLabel).join(' · ') || 'No events'}</p>
-          <p className="flex flex-wrap items-center gap-2 text-caption text-muted">
+          <p className="truncate font-mono text-xs text-muted">{w.url_hint}</p>
+          <p className="text-sm text-muted">{w.events.map(eventLabel).join(' · ') || 'No events'}</p>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
             Last delivery: {w.last_status
               ? <><Badge tone={STATUS_TONE[w.last_status] ?? 'neutral'}>{w.last_status}</Badge>{w.last_delivery_at && ` ${when(w.last_delivery_at)}`}</>
               : 'none yet'}
@@ -89,7 +89,7 @@ function WebhookRow({ w }: { w: Webhook }) {
           </ConfirmButton>
         </div>
       </div>
-      {test.isSuccess && <p role="status" className="mt-2 text-caption text-approve">Test queued; it is delivered within a few seconds.</p>}
+      {test.isSuccess && <p role="status" className="mt-2 text-sm text-success">Test queued; it is delivered within a few seconds.</p>}
       <div className="mt-2"><ErrorNote error={test.error ?? remove.error} /></div>
       {open && <div className="mt-4 overflow-x-auto"><Deliveries id={w.id} /></div>}
     </li>
@@ -127,7 +127,7 @@ function AddIntegration({ events, onCreated }: { events: string[]; onCreated: (w
         <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={k.placeholder} maxLength={2000} data-testid="webhook-url" />
       </Field>
       <fieldset>
-        <legend className="text-caption font-semibold text-ink">Notify when</legend>
+        <legend className="text-sm font-semibold text-fg">Notify when</legend>
         {events.map((e) => (
           <Checkbox key={e} checked={selected.includes(e)} data-testid={`webhook-event-${e}`} label={eventLabel(e)}
             onChange={(ev) => setSelected(ev.target.checked ? [...selected, e] : selected.filter((x) => x !== e))} />
@@ -146,14 +146,14 @@ export default function Integrations() {
     <div className="space-y-12">
       <Section title="Integrations" description="Messages contain titles and a link only; deliberation content stays in Meenoe.">
         {created?.signing_secret && (
-          <Notice tone="warn" className="mb-6" role="status" data-testid="webhook-secret-created">
+          <Notice tone="warning" className="mb-6" role="status" data-testid="webhook-secret-created">
             <p className="font-semibold">Copy this signing secret now. It will not be shown again.</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-sm bg-surface px-2 py-1 font-mono text-caption" data-testid="webhook-secret-value">{created.signing_secret}</code>
+              <code className="min-w-0 flex-1 truncate rounded-sm bg-panel px-2 py-1 font-mono text-sm" data-testid="webhook-secret-value">{created.signing_secret}</code>
               <CopyButton value={created.signing_secret} />
               <Button size="sm" variant="quiet" onClick={() => setCreated(null)}>Done</Button>
             </div>
-            <p className="mt-2 text-caption">
+            <p className="mt-2 text-sm">
               Receivers verify the header <code>X-Meenoe-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;</code>, where the hex value is
               HMAC-SHA256 with this secret over <code>"&lt;t&gt;.&lt;raw body&gt;"</code>.
             </p>
@@ -162,13 +162,13 @@ export default function Integrations() {
         <ErrorNote error={list.error} />
         {list.data && (
           list.data.webhooks.length === 0
-            ? <p className="text-body text-muted">No integrations yet.</p>
-            : <ul className="divide-y divide-rule border-y border-rule" data-testid="webhook-list">{list.data.webhooks.map((w) => <WebhookRow key={w.id} w={w} />)}</ul>
+            ? <p className="text-base text-muted">No integrations yet.</p>
+            : <ul className="divide-y divide-border border-y border-border" data-testid="webhook-list">{list.data.webhooks.map((w) => <WebhookRow key={w.id} w={w} />)}</ul>
         )}
         {!list.data && !list.error && <Loading />}
       </Section>
       {list.data && (
-        <Section title="Add integration" description="Slack, Microsoft Teams, or any endpoint that accepts a signed JSON POST.">
+        <Section layout="settings" title="Add integration" description="Slack, Microsoft Teams, or any endpoint that accepts a signed JSON POST.">
           <AddIntegration events={list.data.events} onCreated={setCreated} />
         </Section>
       )}

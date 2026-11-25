@@ -54,6 +54,25 @@ def test_could_be_a_meenoe_scoring_explains_itself():
     assert calendar._google_event({"id": "x", "start": {"date": "2026-12-01"}, "end": {"date": "2026-12-02"}}) is None
 
 
+def test_suggested_format_from_title_description_and_recurrence():
+    start = datetime(2026, 12, 1, 9, tzinfo=UTC)
+    people = ["alice@acme.example", "bob@acme.example", "carol@acme.example"]
+
+    def fmt(title: str, description: str = "", recurring: bool = False) -> str:
+        return calendar.suggest_format(calendar._google_event(_gevent("e", title, start, 30, people, description,
+                                                                      recurring)))[0]
+    assert fmt("Daily standup", recurring=True) == "status"
+    assert fmt("Weekly ops sync", "Agenda:\n- Vendor status", recurring=True) == "status"
+    assert fmt("Weekly ops sync", "Please approve the carrier", recurring=False) == "decision"
+    assert fmt("Vendor review", "We need to choose a carrier") == "decision"
+    assert fmt("Approve Q1 budget", recurring=True) == "decision"
+    assert fmt("Brainstorm: launch ideas") == "brainstorm"
+    assert fmt("Product session", "Bring your ideas for the offsite") == "brainstorm"
+    assert fmt("Sprint 42 retro", recurring=True) == "retro"
+    assert fmt("Project Atlas kickoff") == "alignment"
+    assert fmt("Catch up") == "decision"
+
+
 def test_upcoming_meetings_and_convert_an_invite(client, people, fake):
     soon = utcnow().replace(microsecond=0) + timedelta(days=1)
     fake.json("GET", r"https://www\.googleapis\.com/calendar/v3/calendars/primary/events", {"items": [
@@ -83,9 +102,11 @@ def test_upcoming_meetings_and_convert_an_invite(client, people, fake):
         "organizer": {"emailAddress": {"address": "alice@acme.example"}}})
     connect("microsoft", "alice")
     r = client.post("/api/integrations/calendar/convert", headers=h("alice"),
-                    json={"provider": "microsoft", "event_id": "AAMk-1", "format": "decision"})
+                    json={"provider": "microsoft", "event_id": "AAMk-1"})
     assert r.status_code == 200, r.text
     d = r.json()
+    assert d["suggested_format"] == "decision" and "decision" in d["format_reason"]  # "Decide ..." in the body
+    assert "suggested_format" in events["g1"]
     assert d["title"] == "Q1 planning review" and d["objective"] == "Decide the Q1 budget split."
     assert d["agenda"] == ["Budget", "Hiring"] and d["start_time"] == "2026-12-02T10:00:00Z"
     assert d["duration_minutes"] == 45 and d["format"] == "decision"

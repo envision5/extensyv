@@ -276,6 +276,8 @@ async def maybe_close(rt: "Runtime", meenoe_id: str) -> None:
         outcomes = {d.id: d.status for d in s.exec(select(Decision).where(Decision.meenoe_id == meenoe_id)).all()}
     ledger.record(meenoe_id, "meenoe_closed", "system", {"outcomes": outcomes})
     hub.publish({"type": "meenoe_updated"}, meenoe_id)
+    from . import hooks
+    hooks.emit("meenoe_closed", meenoe_id=meenoe_id)
 
 
 # ----------------------------------------------------------------------------------------------- takeover etc.

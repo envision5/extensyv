@@ -137,4 +137,14 @@ The Playwright run needs `npx playwright install chromium` once, uses its own da
 - Key-encryption keys come from configuration; a cloud KMS integration is not included.
 - Decision content written by agents and option details stay readable in ledgers after a person is erased (only
   the person's own free text is crypto-shredded).
-- A linear authority model; no calibration or outcome tracking.
+- Formats beyond decisions (brainstorm, status, prioritization, alignment, retro, conversation prep, incident)
+  run on the same agents; their outcomes need a human's approval.
+- Governance: single decider, majority, supermajority, unanimous, named approvers and consent rules with quorum
+  and veto. Only people vote; agents recommend.
+- Knowledge: uploaded documents (txt, md, csv, json, html, pdf, docx, xlsx, up to `KNOWLEDGE_MAX_BYTES`) are
+  searched by keyword, not embeddings. Agents can ask their person a question (check-ins); late answers arrive
+  as a directive in the next round.
+- Guests are limited to the Meenoes they hold a live grant for and are never deciders, approvers or veto holders.
+- Trust: people rate how well their agent represented them and agents read their own track record; there is no
+  automatic calibration of agents from these ratings.
+- Integrations (calendar, chat, trackers, files) are still in progress and not complete.

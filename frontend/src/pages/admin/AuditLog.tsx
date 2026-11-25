@@ -34,9 +34,9 @@ export default function AuditLog() {
           <div role="status" data-testid="audit-verify-result"
             className={cn('mb-6 flex items-center gap-4 border-y-2 py-4', verify.data.ok ? 'border-approve' : 'border-accent')}>
             {verify.data.ok
-              ? <ShieldCheck aria-hidden className="h-6 w-6 shrink-0 text-approve" strokeWidth={1.75} />
-              : <ShieldAlert aria-hidden className="h-6 w-6 shrink-0 text-accent" strokeWidth={1.75} />}
-            <p className="font-serif text-lead text-ink">
+              ? <ShieldCheck aria-hidden className="h-6 w-6 shrink-0 text-success" strokeWidth={1.75} />
+              : <ShieldAlert aria-hidden className="h-6 w-6 shrink-0 text-danger" strokeWidth={1.75} />}
+            <p className="text-md text-fg">
               {verify.data.ok
                 ? <>Chain verified · <span className="tabular-nums">{verify.data.events}</span> entries, none altered</>
                 : <>Chain broken at entry {verify.data.broken_at}</>}
@@ -54,25 +54,25 @@ export default function AuditLog() {
             </thead>
             <tbody className={TBODY}>
               {events.map((e) => (
-                <tr key={e.id} className="cursor-pointer align-top hover:bg-sunken" onClick={() => setOpen(open === e.id ? null : e.id)}>
-                  <td className={`${TD} text-caption text-muted tabular-nums`}>{e.seq}</td>
-                  <td className={`${TD} text-caption whitespace-nowrap text-muted tabular-nums`}>{when(e.created_at)}</td>
+                <tr key={e.id} className="cursor-pointer align-top hover:bg-hover" onClick={() => setOpen(open === e.id ? null : e.id)}>
+                  <td className={`${TD} text-sm text-muted tabular-nums`}>{e.seq}</td>
+                  <td className={`${TD} text-sm whitespace-nowrap text-muted tabular-nums`}>{when(e.created_at)}</td>
                   <td className={TD}>
                     <button
-                      type="button" aria-expanded={open === e.id} className="min-h-11 text-left font-mono text-caption text-ink hover:underline"
+                      type="button" aria-expanded={open === e.id} className="min-h-8 pointer-coarse:min-h-11 text-left font-mono text-sm text-fg hover:underline"
                       onClick={(ev) => { ev.stopPropagation(); setOpen(open === e.id ? null : e.id) }}
                     >
                       {e.event_type}
                     </button>
                     {open === e.id && (
-                      <pre className="mt-2 max-h-60 overflow-auto rounded-md bg-sunken p-4 text-micro text-ink">
+                      <pre className="mt-2 max-h-60 overflow-auto rounded-md bg-subtle p-4 text-xs text-fg">
                         {JSON.stringify(e.payload, null, 2)}{'\n'}hash {e.hash}
                       </pre>
                     )}
                   </td>
                   <td className={TD}>{e.actor_name}</td>
                   <td className={TD}>{e.target_name ?? e.target_id ?? '—'}</td>
-                  <td className={`${TD} font-mono text-micro text-muted`}>{e.ip ?? '—'}</td>
+                  <td className={`${TD} font-mono text-xs text-muted`}>{e.ip ?? '—'}</td>
                 </tr>
               ))}
             </tbody>

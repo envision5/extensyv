@@ -12,7 +12,7 @@ from ..models import Decision, Mandate, Meenoe, User
 from ..orchestrator import constraints
 from ..orchestrator.authority import AuthorityError
 from ..util import iso, to_utc, utcnow
-from . import decisions, ledger, notify
+from . import decisions, governance, guests, ledger, notify
 from .errors import Conflict, Invalid, NotFound
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -73,6 +73,7 @@ def create_meenoe(s: Session, org_id: str, owner_id: str, *, title: str, objecti
         if uid in seen:
             continue
         _require_user(s, uid, org_id)
+        guests.check_invitable(s, org_id, None, uid, level)
         if level not in AUTHORITY_LEVELS:
             raise Invalid(f"authority_level must be one of {sorted(AUTHORITY_LEVELS)}")
         s.add(Mandate(meenoe_id=meenoe.id, user_id=uid, authority_level=level))
@@ -101,6 +102,7 @@ def invite(s: Session, meenoe: Meenoe, actor_id: str, user_id: str, level: str =
     if level not in AUTHORITY_LEVELS:
         raise Invalid(f"authority_level must be one of {sorted(AUTHORITY_LEVELS)}")
     _require_user(s, user_id, meenoe.org_id)
+    guests.check_invitable(s, meenoe.org_id, meenoe.id, user_id, level)
     existing = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe.id, Mandate.user_id == user_id)).first()
     if existing:
         existing.authority_level = level
@@ -129,6 +131,38 @@ def set_mandate(s: Session, meenoe_id: str, user_id: str, *, preferences: dict, 
     s.commit()
     hub.publish({"type": "meenoe_updated"}, meenoe_id)
     return m
+
+
+def amend_mandate(s: Session, meenoe: Meenoe, mandate: Mandate, actor_id: str, *, notes_append: str | None = None,
+                  red_lines_add: list[str] | None = None, priorities: list[str] | None = None) -> Mandate:
+    """Amend a mandate, also while the Meenoe runs (locking only freezes the setup-time configuration). Every
+    round reloads mandates (orchestrator/context.load_context), so classic stations see the change on their next
+    turn; harness agents re-read it with get_my_mandate. The ledger records that it changed, not how."""
+    if meenoe.status == "closed":
+        raise Conflict("The Meenoe is closed")
+    if mandate is None or mandate.user_id != actor_id:  # only the principal amends their own mandate
+        raise NotFound("You are not a participant of this Meenoe")
+    notes = (notes_append or "").strip()
+    red_lines = [r.strip()[:300] for r in red_lines_add or [] if r.strip()]
+    prios = [p.strip()[:100] for p in priorities or [] if p.strip()] if priorities is not None else None
+    if not notes and not red_lines and prios is None:
+        raise Invalid("Nothing to amend: give notes_append, red_lines_add or priorities")
+    prefs = dict(mandate.preferences or {})
+    if notes:
+        prefs["notes"] = f"{prefs.get('notes', '')}\n[Amended {iso(utcnow())}] {notes}".strip()
+    if red_lines:
+        current = list(prefs.get("red_lines") or [])
+        prefs["red_lines"] = current + [r for r in red_lines if r not in current]
+    if prios is not None:
+        prefs["priorities"] = prios
+    mandate.preferences = prefs  # a new dict, so the JSON column is written
+    mandate.configured = True
+    s.add(mandate)
+    s.commit()
+    s.refresh(mandate)
+    ledger.record(meenoe.id, "mandate_amended", actor_id, {"amended": True})  # content stays private
+    hub.publish({"type": "meenoe_updated"}, meenoe.id)
+    return mandate
 
 
 async def lock_mandate(rt: "Runtime", meenoe_id: str, user_id: str) -> Mandate:
@@ -239,7 +273,8 @@ def meenoe_out(s: Session, meenoe: Meenoe, viewer_id: str) -> dict[str, Any]:
                           "title": users[m.user_id].title if m.user_id in users else "",
                           "roles": roles.get(m.user_id, [])} for m in mandates],
         "decision_summaries": [{"id": d.id, "title": d.title, "status": d.status, "phase": d.phase,
-                                "decider_id": d.decider_id} for d in decs],
+                                "decider_id": d.decider_id, "rule": d.rule or "single",
+                                "tally": governance.tally(s, d)} for d in decs],
     }
 
 
@@ -255,4 +290,5 @@ def decision_out(s: Session, d: Decision) -> dict[str, Any]:
         "deadline": iso(d.deadline), "status": d.status, "phase": d.phase, "iteration": d.iteration,
         "takeover_by": d.takeover_by, "chosen_option_id": d.chosen_option_id, "created_at": iso(d.created_at),
         "signoffs": sorted(decisions.signoff_roles(s, d.id)),
+        **governance.decision_fields(s, d),
     }

@@ -8,7 +8,7 @@ from ..models import Mandate, Meenoe, User
 from ..orchestrator.authority import AuthorityError
 from ..schemas.api import InviteIn, MeenoeCreate
 from ..services import decisions as decisions_svc
-from ..services import ledger, meenoes as svc
+from ..services import guests, ledger, meenoes as svc
 from ..runtime import Runtime
 from .deps import Auth, auth_context, require_participant, runtime
 
@@ -22,6 +22,9 @@ def _visible(s: Session, meenoe_id: str, auth: Auth) -> Meenoe:
 @router.get("")
 def list_meenoes(auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     ids = s.exec(select(Mandate.meenoe_id).where(Mandate.user_id == auth.user.id)).all()
+    allowed = guests.allowed_meenoes(s, auth)  # None: not a guest, no restriction beyond mandates
+    if allowed is not None:
+        ids = [i for i in ids if i in allowed]
     rows = s.exec(select(Meenoe).where(Meenoe.id.in_(ids), Meenoe.org_id == auth.org.id)
                   .order_by(Meenoe.created_at.desc())).all() if ids else []
     return [svc.meenoe_out(s, m, auth.user.id) for m in rows]

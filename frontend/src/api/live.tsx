@@ -50,6 +50,11 @@ export function keysFor(e: LiveEvent): unknown[][] {
     case 'ledger_event':
       keys.push(['ledger'])
       break
+    case 'checkin_created':
+    case 'checkin_updated':
+    case 'checkin_answered':
+      keys.push(['checkins'])
+      break
   }
   return keys
 }

@@ -258,6 +258,33 @@ def score(ev: dict[str, Any], org_domains: set[str]) -> dict[str, Any]:
             "reason": "; ".join(reasons) or "no signals", "minutes": minutes}
 
 
+FORMAT_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
+    ("retro", re.compile(r"\bretro(spective)?s?\b|post[- ]?mortem|lessons learn", re.I), "a retrospective"),
+    ("brainstorm", re.compile(r"\bbrainstorm|\bideas?\b|ideation", re.I), "collects ideas"),
+    ("alignment", re.compile(r"\bkick[- ]?off\b|\balignment\b|\balign\b", re.I), "a kickoff / alignment meeting"),
+    ("decision", re.compile(r"\bdecid|\bdecision|\bapprov|\bchoos|\bchoice\b|go/no[- ]go|sign[- ]?off", re.I),
+     "asks for a decision"),
+)
+STATUS_WORDS = re.compile(r"stand[- ]?up|\bsync\b|status|weekly|daily|check[- ]?in|\bupdate\b", re.I)
+
+
+def suggest_format(ev: dict[str, Any]) -> tuple[str, str]:
+    """The Meenoe format an invite looks like, with the reason: retro, brainstorm, alignment (kickoffs), decision
+    (decide / approve / choose in the title or description), status (recurring standups and syncs), else decision."""
+    title, text = ev.get("title", ""), f"{ev.get('title', '')}\n{ev.get('description', '')}"
+    for fmt, pattern, why in FORMAT_RULES:
+        if pattern.search(title):
+            return fmt, f"the title says it is {why}"
+    if STATUS_WORDS.search(title) and ev.get("recurring"):
+        return "status", "a recurring standup / sync"
+    for fmt, pattern, why in FORMAT_RULES:
+        if pattern.search(text):
+            return fmt, f"the description says it {why}" if fmt == "decision" else f"the description mentions {why}"
+    if STATUS_WORDS.search(title):
+        return "status", "a status / sync meeting"
+    return "decision", "default: a meeting that should end with a decision"
+
+
 def _org_members(s: Session, org_id: str) -> dict[str, User]:
     rows = s.exec(select(User).where(Membership.org_id == org_id, Membership.user_id == User.id,
                                      Membership.status == "active", User.status == "active")).all()
@@ -279,7 +306,7 @@ async def upcoming(s: Session, org_id: str, user_id: str, provider: str | None =
     out = []
     for ev in events:
         if ev["start"] and ev["start"] >= now - timedelta(minutes=5):
-            out.append({**_event_out(ev), **score(ev, domains)})
+            out.append({**_event_out(ev), **score(ev, domains), "suggested_format": suggest_format(ev)[0]})
     return out
 
 
@@ -304,9 +331,11 @@ async def convert(s: Session, org_id: str, user_id: str, provider: str, event_id
              if ln.strip() and not BULLET.match(ln.strip()) and not re.match(r"(?i)^agenda\b", ln.strip())]
     objective = prose[0][:500] if prose else f"Settle what \"{ev['title']}\" was meant to decide, without the meeting."
     sc = score(ev, {e.split("@")[-1] for e in members})
+    suggested, why = suggest_format(ev)
     return {"title": ev["title"][:200], "objective": objective, "agenda": agenda or [ev["title"][:200]],
             "start_time": iso(ev["start"]), "duration_minutes": max(1, sc["minutes"] or 30),
-            "invitees": invitees, "unmatched_attendees": unmatched, "format": fmt, "decisions": [],
+            "invitees": invitees, "unmatched_attendees": unmatched, "format": fmt or suggested,
+            "suggested_format": suggested, "format_reason": why, "decisions": [],
             "owner_id": me.id if me else user_id,
             "source": {"provider": conn.provider, "event_id": ev["event_id"], "web_link": ev.get("web_link")},
             "score": sc}

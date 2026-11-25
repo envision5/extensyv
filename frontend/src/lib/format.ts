@@ -1,5 +1,12 @@
 import type { Constraint, DecisionStatus, DecisionPhase, MeenoeStatus, Message, OrgRole } from '../types'
 
+/* ---------------------------------------------------------------- numbers & dates (locale-aware, Intl) */
+
+const nf = new Intl.NumberFormat(undefined)
+export const num = (v?: number | null, opts?: Intl.NumberFormatOptions): string =>
+  v == null || Number.isNaN(v) ? '—' : (opts ? new Intl.NumberFormat(undefined, opts) : nf).format(v)
+
+/** Compact money as the card and tables show it: $240k, $292.8k, $1.5M. */
 export const money = (v?: number | null): string => {
   if (v == null) return '—'
   if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}M`
@@ -15,24 +22,66 @@ export function when(iso?: string | null): string {
   return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
+/** The full, unambiguous date for tooltips and <time title>. */
+export function fullDate(iso?: string | null): string {
+  if (!iso) return ''
+  return new Date(iso).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })
+}
+
+export function day(iso?: string | null): string {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
 export function clock(iso?: string | null): string {
   if (!iso) return ''
   return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
-/** Semantic tones; see docs/brand-spec.md. */
-export type Tone = 'neutral' | 'ink' | 'accent' | 'approve' | 'warn'
+const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' })
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 31_536_000], ['month', 2_592_000], ['week', 604_800], ['day', 86_400], ['hour', 3600], ['minute', 60],
+]
+/** "in 25 min", "3 days ago", "now". */
+export function relTime(iso?: string | null, now: number = Date.now()): string {
+  if (!iso) return '—'
+  const s = (new Date(iso).getTime() - now) / 1000
+  const abs = Math.abs(s)
+  if (abs < 45) return 'now'
+  for (const [unit, size] of UNITS) {
+    if (abs >= size || unit === 'minute') return rtf.format(Math.round(s / size), unit)
+  }
+  return 'now'
+}
+
+export function monthLabel(ym: string): string {
+  const [y, m] = ym.split('-').map(Number)
+  return new Date(y, (m || 1) - 1, 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+}
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`
+
+export const initials = (name: string) =>
+  name.split(/\s+/).filter(Boolean).map((s) => s[0]).slice(0, 2).join('').toUpperCase() || '?'
+
+/* ---------------------------------------------------------------- semantic tones (see docs/brand-spec.md) */
+
+/** Status tones. "accent" is reserved for the objection; everything else is a desaturated status color. */
+export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'accent'
 
 export const meenoeTone: Record<MeenoeStatus, Tone> = {
-  setup: 'neutral', locked: 'ink', running: 'accent', closed: 'approve',
+  setup: 'neutral', locked: 'neutral', running: 'info', closed: 'success',
+}
+export const MEENOE_STATUS_LABEL: Record<MeenoeStatus, string> = {
+  setup: 'Setup', locked: 'Locked', running: 'Running', closed: 'Closed',
 }
 
 export function decisionState(status: DecisionStatus, phase: DecisionPhase): { label: string; tone: Tone } {
-  if (status === 'decided') return { label: 'Decided', tone: 'approve' }
-  if (status === 'failed') return { label: 'Failed', tone: 'accent' }
-  if (phase === 'takeover') return { label: 'Human has the floor', tone: 'ink' }
-  if (phase === 'awaiting_human') return { label: status === 'escalated' ? 'Split: needs you' : 'Card ready', tone: 'warn' }
-  if (phase === 'running') return { label: 'Deliberating', tone: 'accent' }
+  if (status === 'decided') return { label: 'Decided', tone: 'success' }
+  if (status === 'failed') return { label: 'Failed', tone: 'danger' }
+  if (phase === 'takeover') return { label: 'Human has the floor', tone: 'warning' }
+  if (phase === 'awaiting_human') return { label: status === 'escalated' ? 'Split: needs you' : 'Card ready', tone: 'warning' }
+  if (phase === 'running') return { label: 'Deliberating', tone: 'info' }
   return { label: 'Not running', tone: 'neutral' }
 }
 
@@ -65,7 +114,7 @@ export function groupByRound(messages: Message[]): MessageGroup[] {
 
 /** How each message kind is labelled in the Room. */
 export const KIND_TONE: Record<string, Tone> = {
-  proposal: 'ink', evidence: 'ink', objection: 'accent', revision: 'approve', directive: 'warn',
+  proposal: 'neutral', evidence: 'info', objection: 'accent', revision: 'success', directive: 'warning',
   convergence: 'neutral', system: 'neutral', position: 'neutral',
 }
 
@@ -79,4 +128,9 @@ export function constraintLabel(c: Constraint): string {
     case 'required_signoff': return `Requires ${p.role} sign-off`
   }
 }
-export const ROLE_TONE: Record<OrgRole, Tone> = { owner: 'ink', admin: 'ink', member: 'neutral', auditor: 'warn' }
+export const ROLE_TONE: Record<OrgRole, Tone> = { owner: 'info', admin: 'info', member: 'neutral', auditor: 'warning', guest: 'neutral' }
+
+export const FORMAT_LABEL: Record<string, string> = {
+  decision: 'Decision', governance: 'Governance', incident: 'Incident', brainstorm: 'Brainstorm', status: 'Status',
+}
+export const formatLabel = (f?: string | null) => FORMAT_LABEL[f || 'decision'] ?? (f ? f[0].toUpperCase() + f.slice(1) : 'Decision')

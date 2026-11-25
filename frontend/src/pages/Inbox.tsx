@@ -1,12 +1,17 @@
-import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, FileSignature, Inbox as InboxIcon, MessageCircleQuestionMark } from 'lucide-react'
 import { api } from '../api/client'
-import { usePollWhenOffline } from '../api/live'
+import { useAnsweredCards, useAnsweredCheckins, usePendingCards, usePendingCheckins } from '../api/queries'
 import Card from '../components/Card'
-import { Badge, EmptyState, ErrorNote, PageHeader, Section, useToast } from '../components/ui'
-import { when } from '../lib/format'
+import {
+  Badge, Button, EmptyState, ErrorNote, ErrorState, Input, Kbd, PageHeader, Panel, RelTime, SkeletonList, Tooltip, cn, useToast,
+} from '../components/ui'
+import { useBreadcrumbs } from '../components/shell/crumbs'
+import { isTyping } from '../components/shell/AppShell'
+import { fullDate, plural, relTime } from '../lib/format'
+import type { CardView, CheckIn } from '../types'
 
 const DONE = {
   approve: 'Approved. The decision is recorded in the ledger.',
@@ -14,74 +19,257 @@ const DONE = {
   takeover: 'You have the floor. The agents are paused.',
 } as const
 
+interface Item { key: string; at: string; card?: CardView; checkin?: CheckIn }
+const cardItem = (c: CardView): Item => ({ key: `card-${c.id}`, at: c.response_at ?? c.shown_at, card: c })
+const checkinItem = (c: CheckIn): Item => ({ key: `checkin-${c.id}`, at: c.answered_at ?? c.asked_at, checkin: c })
+const byNewest = (a: Item, b: Item) => b.at.localeCompare(a.at)
+const RESPONSE = { approve: 'Approved', object: 'Objected', takeover: 'Took over' } as const
+
+function ListRow({ item, selected, onSelect }: { item: Item; selected: boolean; onSelect: () => void }) {
+  const c = item.card
+  const q = item.checkin
+  const unread = c ? c.status === 'pending' && !c.viewed_at : q ? q.status === 'pending' || q.status === 'defaulted' : false
+  return (
+    <li>
+      <button
+        type="button" onClick={onSelect} data-testid="inbox-item" aria-current={selected ? 'true' : undefined} data-key={item.key}
+        className={cn(
+          'relative flex w-full gap-2.5 border-l-2 py-2.5 pr-3 pl-3 text-left transition-colors',
+          selected ? 'border-l-fg bg-selected' : 'border-l-transparent hover:bg-hover',
+        )}
+      >
+        <span aria-hidden className={cn('mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', unread ? 'bg-info' : 'bg-transparent')} />
+        {unread && <span className="sr-only">Unread. </span>}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className={cn('truncate text-base', unread ? 'font-semibold text-fg' : 'text-fg')}>{c ? c.decision_title : q!.decision_title ?? 'Your agent asks'}</span>
+            <time className="shrink-0 text-xs text-muted tabular-nums" dateTime={item.at} title={fullDate(item.at)}>{relTime(item.at)}</time>
+          </span>
+          <span className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-muted">
+            {c ? <FileSignature aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> : <MessageCircleQuestionMark aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />}
+            <span className="truncate">
+              {c ? (c.card_type === 'disagreement' ? 'The agents disagree' : 'Recommendation') : 'Check-in'}
+              {c?.meenoe_title && ` · ${c.meenoe_title}`}
+            </span>
+          </span>
+          {c && <span className="mt-0.5 line-clamp-1 text-sm text-muted">{c.payload.summary}</span>}
+          {q && <span className="mt-0.5 line-clamp-1 text-sm text-muted">{q.question}</span>}
+          {c?.response && <Badge className="mt-1.5" tone={c.response === 'approve' ? 'success' : 'neutral'}>{RESPONSE[c.response]}</Badge>}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function CheckinDetail({ c }: { c: CheckIn }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [text, setText] = useState('')
+  const answer = useMutation({
+    mutationFn: (a: string) => api.answerCheckin(c.id, a),
+    onSuccess: () => toast('Answer sent to your agent.', 'success'),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['checkins'] }),
+  })
+  const open = c.status === 'pending' || c.status === 'defaulted'
+  return (
+    <article className="rounded-lg border border-border bg-panel p-5 shadow-panel" data-testid="checkin">
+      <p className="text-xs font-medium text-muted">Your agent asks · {c.decision_title}</p>
+      <h2 className="mt-2 text-lg font-semibold text-fg">{c.question}</h2>
+      <p className="mt-1 text-sm text-muted">
+        Asked <RelTime iso={c.asked_at} />{c.expires_at && <> · expires <RelTime iso={c.expires_at} /></>}
+        {c.status === 'defaulted' && ' · it went ahead with the default; your answer still reaches it'}
+      </p>
+      {open ? (
+        <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); if (text.trim()) answer.mutate(text.trim()) }}>
+          {(c.options?.length ?? 0) > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {c.options!.map((o) => (
+                <Button key={o} disabled={answer.isPending} onClick={() => answer.mutate(o)}>
+                  {o}{c.default_answer === o && <span className="text-xs text-muted">default</span>}
+                </Button>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <label htmlFor={`a-${c.id}`} className="sr-only">Your answer</label>
+            <Input id={`a-${c.id}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Answer in your own words" />
+            <Button type="submit" variant="primary" disabled={!text.trim()} loading={answer.isPending}>Send</Button>
+          </div>
+          {c.default_answer && <p className="text-xs text-muted">Without an answer it proceeds with “{c.default_answer}”.</p>}
+          <ErrorNote error={answer.error} />
+        </form>
+      ) : (
+        <p className="mt-4 rounded-md bg-subtle px-3 py-2 text-base text-fg"><span className="text-muted">You answered:</span> {c.answer ?? '—'}</p>
+      )}
+    </article>
+  )
+}
+
+/** Cards and check-ins, like a mail client: the list on the left, the selected item on the right, all in the URL. */
 export default function Inbox() {
   const qc = useQueryClient()
   const toast = useToast()
-  const poll = usePollWhenOffline()
-  const pending = useQuery({ queryKey: ['cards', 'pending'], queryFn: () => api.cards('pending'), refetchInterval: poll })
-  const answered = useQuery({ queryKey: ['cards', 'answered'], queryFn: () => api.cards('answered'), refetchInterval: poll })
+  const [params, setParams] = useSearchParams()
+  const filter = params.get('filter') === 'answered' ? 'answered' : 'pending'
+  const pending = usePendingCards()
+  const answered = useAnsweredCards()
+  const checkins = usePendingCheckins()
+  const oldCheckins = useAnsweredCheckins(filter === 'answered')
+  const detail = useRef<HTMLDivElement>(null)
   const [errorFor, setErrorFor] = useState<{ id: string; error: unknown } | null>(null)
+  useBreadcrumbs([{ label: 'Inbox' }])
+
   const respond = useMutation({
     mutationFn: (v: { id: string; response: 'approve' | 'object' | 'takeover'; option?: string; note?: string }) =>
       api.respond(v.id, v.response, v.option, v.note),
     onMutate: () => setErrorFor(null),
-    onSuccess: (_, v) => toast(DONE[v.response], v.response === 'approve' ? 'approve' : 'neutral'),
+    onSuccess: (_, v) => toast(DONE[v.response], v.response === 'approve' ? 'success' : 'neutral'),
     onError: (error, v) => setErrorFor({ id: v.id, error }),
-    onSettled: () => { qc.invalidateQueries({ queryKey: ['cards'] }); qc.invalidateQueries({ queryKey: ['decision'] }); qc.invalidateQueries({ queryKey: ['decisions'] }); qc.invalidateQueries({ queryKey: ['meenoes'] }); qc.invalidateQueries({ queryKey: ['ledger'] }) },
+    onSettled: () => {
+      for (const k of ['cards', 'decision', 'decisions', 'meenoes', 'ledger', 'trust']) qc.invalidateQueries({ queryKey: [k] })
+    },
   })
-  const n = pending.data?.length ?? 0
+
+  const pendingItems = useMemo(() => [
+    ...(checkins.data ?? []).filter((c) => c.status === 'pending' || c.status === 'defaulted').map(checkinItem).sort(byNewest),
+    ...(pending.data ?? []).map(cardItem).sort(byNewest),
+  ], [checkins.data, pending.data])
+  const answeredItems = useMemo(() => [
+    ...(answered.data ?? []).map(cardItem),
+    ...(oldCheckins.data ?? []).map(checkinItem),
+  ].sort(byNewest), [answered.data, oldCheckins.data])
+  const list = filter === 'pending' ? pendingItems : answeredItems
+  const all = useMemo(() => [...pendingItems, ...answeredItems], [pendingItems, answeredItems])
+
+  // the selection: the item in the URL; when its card was answered and a revised card for the same decision has
+  // arrived, follow it there; otherwise the first item of the list
+  const wanted = params.get('item')
+  const selected = useMemo(() => {
+    const hit = wanted ? all.find((i) => i.key === wanted) : undefined
+    if (hit?.card && hit.card.status !== 'pending') {
+      const same = all.filter((i) => i.card && i.card.decision_id === hit.card!.decision_id)
+      const open = same.find((i) => i.card!.status === 'pending')
+      if (open) return open
+      return same.reduce((a, b) => (b.card!.iteration > a.card!.iteration ? b : a), hit)
+    }
+    return hit ?? (wanted ? undefined : list[0])
+  }, [wanted, all, list])
+  // keep the URL on the card actually shown, so reload and back land on it
+  useEffect(() => {
+    if (wanted && selected && selected.key !== wanted) {
+      const next = new URLSearchParams(params)
+      next.set('item', selected.key)
+      setParams(next, { replace: true })
+    }
+  }, [wanted, selected, params, setParams])
+
+  const select = (key: string, focus = false) => {
+    const next = new URLSearchParams(params)
+    next.set('item', key)
+    setParams(next, { replace: true })
+    if (focus) requestAnimationFrame(() => detail.current?.focus())
+  }
+  const setFilter = (f: 'pending' | 'answered') => {
+    const next = new URLSearchParams()
+    if (f === 'answered') next.set('filter', f)
+    setParams(next, { replace: true })
+  }
+
+  // j / k move, Enter opens, a / o / t answer the selected card
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || document.querySelector('[role="dialog"],[role="menu"]')) return
+      const i = list.findIndex((x) => x.key === selected?.key)
+      if (e.key === 'j' || e.key === 'k') {
+        const n = list[Math.min(Math.max(i + (e.key === 'j' ? 1 : -1), 0), list.length - 1)]
+        if (n) { e.preventDefault(); select(n.key) }
+      } else if (e.key === 'Enter' && selected && (e.target as HTMLElement)?.dataset?.key === undefined) {
+        e.preventDefault(); detail.current?.focus()
+      } else if (selected?.card?.status === 'pending' && ['a', 'o', 't'].includes(e.key)) {
+        const root = detail.current
+        const target = e.key === 'a'
+          ? root?.querySelectorAll<HTMLButtonElement>('[data-testid^="card-approve-"]:not(:disabled)')
+          : root?.querySelectorAll<HTMLButtonElement>(`[data-testid="${e.key === 'o' ? 'card-object' : 'card-takeover'}"]`)
+        if (target && target.length === 1) { e.preventDefault(); target[0].click() }
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  })
+
+  const loading = pending.isPending
+  const n = pendingItems.length
+  const listTestId = filter === 'pending' ? 'pending-cards' : 'answered-cards'
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <PageHeader
-        title="Inbox"
-        lead="You are only asked when a decision needs you. Silence means the agents are handling it."
-      >
-        <p className="mt-4 text-body font-medium text-accent" aria-live="polite">
-          {n === 0 ? '' : n === 1 ? 'One card is waiting for you.' : `${n} cards are waiting for you.`}
-        </p>
-      </PageHeader>
-      {pending.data && n === 0 && (
-        <EmptyState title="Nothing to decide">
-          When the agents converge, or cannot, the card for your decision appears here.
-        </EmptyState>
-      )}
-      <div className="space-y-12" data-testid="pending-cards">
-        {pending.data?.map((c) => (
-          <div key={c.id} className="space-y-2">
-            <Card
-              card={c} busy={respond.isPending}
-              onRespond={(response, option, note) => respond.mutate({ id: c.id, response, option, note })}
-            />
-            {errorFor?.id === c.id && <ErrorNote error={errorFor.error} />}
-            <div className="flex justify-end">
-              <Link
-                className="inline-flex min-h-11 items-center gap-2 text-caption font-medium text-accent hover:underline"
-                to={`/meenoes/${c.meenoe_id}/room?d=${c.decision_id}`}
+        title={n === 0 ? 'Inbox' : `${plural(n, 'item')} waiting for you`}
+        meta={<span>You are asked only when a decision needs you. Silence means the agents are handling it.</span>}
+      />
+      <div className="grid gap-4 lg:h-[calc(100dvh-196px)] lg:min-h-[520px] lg:grid-cols-[22rem_minmax(0,1fr)]">
+        <Panel className={cn('flex min-h-0 flex-col overflow-hidden', selected && wanted && 'max-lg:hidden')}>
+          <div role="tablist" aria-label="Show" className="flex h-10 shrink-0 items-center gap-1 border-b border-border px-2">
+            {(['pending', 'answered'] as const).map((f) => (
+              <button
+                key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} data-testid={`inbox-filter-${f}`}
+                className={cn('h-7 rounded-md px-2.5 text-sm pointer-coarse:h-11', filter === f ? 'bg-selected font-medium text-fg' : 'text-muted hover:bg-hover hover:text-fg')}
               >
-                Read the deliberation<ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-              </Link>
-            </div>
-          </div>
-        ))}
-      </div>
-      {answered.data && answered.data.length > 0 && (
-        <Section className="mt-16" title="Answered" description="The cards you have responded to, newest first.">
-          <ul className="divide-y divide-rule border-b border-rule" data-testid="answered-cards">
-            {answered.data.map((c) => (
-              <li key={c.id} className="grid gap-x-8 gap-y-1 py-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <div className="min-w-0">
-                  <div className="font-semibold text-ink">{c.decision_title}</div>
-                  <div className="text-caption text-muted">{c.payload.summary}</div>
-                </div>
-                <div className="flex items-center gap-4 sm:justify-end">
-                  <Badge tone={c.response === 'approve' ? 'approve' : c.response === 'object' ? 'accent' : 'ink'}>{c.response}</Badge>
-                  <span className="text-caption text-muted tabular-nums">{when(c.response_at)}</span>
-                </div>
-              </li>
+                {f === 'pending' ? `Pending${n ? ` · ${n}` : ''}` : 'Answered'}
+              </button>
             ))}
-          </ul>
-        </Section>
-      )}
+            <Tooltip content={<span>Move with <Kbd>J</Kbd> <Kbd>K</Kbd>, answer with <Kbd>A</Kbd> <Kbd>O</Kbd> <Kbd>T</Kbd></span>}>
+              <span className="ml-auto hidden items-center gap-0.5 text-xs text-faint lg:flex" tabIndex={0} aria-label="Keyboard: J and K move, A approves, O objects, T takes over"><Kbd>J</Kbd><Kbd>K</Kbd></span>
+            </Tooltip>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {loading && <SkeletonList rows={4} />}
+            {pending.error && !pending.data && <ErrorState error={pending.error} onRetry={() => pending.refetch()} />}
+            {!loading && list.length === 0 && (
+              filter === 'pending'
+                ? <EmptyState compact icon={InboxIcon} title="Nothing to decide" action={<Button size="sm" onClick={() => setFilter('answered')}>See answered cards</Button>}>When the agents converge, or cannot, the card for your decision lands here.</EmptyState>
+                : <EmptyState compact icon={InboxIcon} title="No answered cards yet">Cards you approve, object to or take over are kept here.</EmptyState>
+            )}
+            {list.length > 0 && (
+              <ul className="divide-y divide-border" data-testid={listTestId} aria-label={filter === 'pending' ? 'Pending' : 'Answered'}>
+                {list.map((i) => <ListRow key={i.key} item={i} selected={selected?.key === i.key} onSelect={() => select(i.key)} />)}
+              </ul>
+            )}
+          </div>
+        </Panel>
+
+        <div
+          ref={detail} tabIndex={-1} aria-label="Selected item"
+          className={cn('min-h-0 min-w-0 outline-none lg:overflow-y-auto', !(selected && wanted) && 'max-lg:hidden')}
+        >
+          {selected && (
+            <Button variant="ghost" size="sm" className="mb-2 lg:hidden" onClick={() => setParams(filter === 'answered' ? { filter } : {}, { replace: true })}>
+              <ArrowLeft aria-hidden className="h-4 w-4" strokeWidth={1.5} />Inbox
+            </Button>
+          )}
+          {selected?.card && (
+            <div className="space-y-2" aria-live="polite">
+              <Card
+                key={selected.card.id} card={selected.card} busy={respond.isPending} shortcuts
+                onRespond={(response, option, note) => respond.mutate({ id: selected.card!.id, response, option, note })}
+              />
+              {errorFor?.id === selected.card.id && <ErrorNote error={errorFor.error} />}
+              <div className="flex justify-end">
+                <Link className="inline-flex h-8 items-center gap-1.5 text-sm text-muted hover:text-fg" to={`/meenoes/${selected.card.meenoe_id}/room?d=${selected.card.decision_id}`}>
+                  Read the deliberation<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </Link>
+              </div>
+            </div>
+          )}
+          {selected?.checkin && <CheckinDetail key={selected.checkin.id} c={selected.checkin} />}
+          {!selected && !loading && (
+            <Panel className="flex h-full items-center justify-center">
+              <EmptyState icon={InboxIcon} title={wanted ? 'This item is no longer here' : 'Select an item'}>
+                {wanted ? 'It may have been answered or superseded by a revised card.' : 'Pick a card or a check-in on the left.'}
+              </EmptyState>
+            </Panel>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

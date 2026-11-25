@@ -45,18 +45,30 @@ def test_trace_builder_reduces_harness_events():
     assert turn_error([s for s in steps if s])["code"] == "RATE_LIMIT"
 
 
+def call(tool: str, inp: str = "{}", actor: str = "agent") -> dict:
+    return {"kind": "tool_call", "tool": tool, "input": inp, "actor": actor, "housekeeping": False}
+
+
+BASE_STEPS = [call("mcp__meenoe__compare_costs"),
+              call("web_fetch", '{"url":"https://acme.example/terms"}', "subagent:terms"),
+              {"kind": "subagent", "label": "terms", "actor": "agent"}]
+RESEARCH = [call("web_search", '{"queries":["saas renewal benchmark"]}'),
+            call("mcp__meenoe__search_precedents", '{"query":"renewal"}')]
+
+
 class FakeRuntime:
-    def __init__(self, answers: list[str]):
+    """`turns` lists the tool steps of each turn; the default covers thorough mode's required research."""
+
+    def __init__(self, answers: list[str], turns: list[list[dict]] | None = None):
         self.answers, self.prompts, self.on_raw = list(answers), [], None
+        self.turns = list(turns) if turns is not None else None
 
     def ask(self, prompt: str, *, session_id: str, on_step=None, timeout: float = 0) -> AskResult:  # noqa: ANN001
         self.prompts.append((session_id, prompt))
+        steps = (self.turns.pop(0) if self.turns else []) if self.turns is not None else BASE_STEPS + RESEARCH
         if on_step:
-            on_step({"kind": "tool_call", "tool": "mcp__meenoe__compare_costs", "input": "{}", "actor": "agent",
-                     "housekeeping": False})
-            on_step({"kind": "tool_call", "tool": "web_fetch", "input": '{"url":"https://acme.example/terms"}',
-                     "actor": "subagent:terms", "housekeeping": False})
-            on_step({"kind": "subagent", "label": "terms", "actor": "agent"})
+            for step in steps:
+                on_step(step)
         if self.on_raw:
             self.on_raw("session.event", {"event": {"type": "step/start"}})
         return AskResult(text=self.answers.pop(0), finish_reason="completed", steps=[])
@@ -95,7 +107,8 @@ def test_harness_answer_is_validated_normalised_and_traced(client, demo, setting
     assert session == f"{ctx.decision_id}-bob"  # one persistent session per decision and principal
     assert "mcp__meenoe__compare_costs" in prompt and '"ranking"' in prompt  # tool guide and JSON schema
     record = ctx.traces[("proposal", "bob")]
-    assert record["engine"] == "harness" and record["tool_calls"] == 2 and record["web_fetches"] == 1
+    assert record["engine"] == "harness" and record["tool_calls"] == 4 and record["web_fetches"] == 1
+    assert record["web_searches"] == 1 and record["research_missing"] == []
     assert record["subagents"] == ["terms"] and record["sources"] == ["https://acme.example/terms"]
     assert record["model_requests"] == 1
 
@@ -142,3 +155,48 @@ def test_engine_setting_selects_agentic_stations(settings):
     assert isinstance(rt.stations.proposal, AgenticStation) and isinstance(rt.stations.objection, AgenticStation)
     assert not isinstance(rt.stations.card, AgenticStation) and hasattr(rt.stations, "pool")
     assert agentic.TOOL_GUIDE.count("mcp__meenoe__") == 5
+    for tool in ("search_documents", "ask_my_person", "my_track_record", "propose_action_item",
+                 "get_format_context", "find_meeting_slot"):
+        assert tool in agentic.FULL_TOOL_GUIDE
+
+
+def _thorough(demo):  # noqa: ANN001, ANN202
+    ctx = _ctx(demo)
+    ctx.effort = "thorough"
+    return ctx
+
+
+def test_thorough_mode_asks_once_for_missing_research_then_accepts(client, demo, settings, monkeypatch):
+    good = json.dumps({"support": [{"option_id": "acme-18", "fact": "Lowest annual cost."}], "oppose": []})
+    runtime = FakeRuntime([good, good], turns=[BASE_STEPS, []])  # no research, and none after the reminder
+    ctx = _thorough(demo)
+    out = asyncio.run(_station(monkeypatch, settings, runtime, "evidence").run(EvidenceInput(user_id="carol"), ctx))
+    assert out.support[0].fact == "Lowest annual cost."  # accepted after the one enforcement turn
+    assert len(runtime.prompts) == 2 and "web_search or search_precedents" in runtime.prompts[1][1]
+    assert ctx.traces[("evidence", "carol")]["research_missing"] == ["web_search", "search_precedents"]
+
+
+def test_thorough_mode_requires_both_web_search_and_precedents(client, demo, settings, monkeypatch):
+    good = json.dumps({"support": [{"option_id": "acme-18", "fact": "Lowest annual cost."}], "oppose": []})
+    runtime = FakeRuntime([good, good], turns=[[RESEARCH[0]], [RESEARCH[1]]])  # web only; precedents on reminder
+    ctx = _thorough(demo)
+    asyncio.run(_station(monkeypatch, settings, runtime, "evidence").run(EvidenceInput(user_id="carol"), ctx))
+    assert len(runtime.prompts) == 2 and "made search_precedents" in runtime.prompts[1][1]
+    assert ctx.traces[("evidence", "carol")]["research_missing"] == []
+
+
+def test_thorough_mode_with_full_research_takes_one_turn(client, demo, settings, monkeypatch):
+    good = json.dumps({"support": [{"option_id": "acme-18", "fact": "Lowest annual cost."}], "oppose": []})
+    runtime = FakeRuntime([good], turns=[RESEARCH])
+    ctx = _thorough(demo)
+    asyncio.run(_station(monkeypatch, settings, runtime, "evidence").run(EvidenceInput(user_id="carol"), ctx))
+    assert len(runtime.prompts) == 1
+
+
+def test_standard_mode_does_not_enforce_research(client, demo, settings, monkeypatch):
+    good = json.dumps({"support": [{"option_id": "acme-18", "fact": "Lowest annual cost."}], "oppose": []})
+    runtime = FakeRuntime([good], turns=[[]])
+    ctx = _ctx(demo)
+    ctx.effort = "standard"
+    asyncio.run(_station(monkeypatch, settings, runtime, "evidence").run(EvidenceInput(user_id="carol"), ctx))
+    assert len(runtime.prompts) == 1 and "research_missing" not in ctx.traces[("evidence", "carol")]

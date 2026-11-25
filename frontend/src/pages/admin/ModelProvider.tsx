@@ -70,7 +70,7 @@ function ProviderForm({ config }: { config: LlmConfig }) {
         <Checkbox checked={removeKey} onChange={(e) => setRemoveKey(e.target.checked)} data-testid="llm-remove-key" label="Remove stored key" />
       )}
       <ErrorNote error={save.error ?? reset.error} />
-      {save.isSuccess && <Notice tone="approve" role="status">Saved.</Notice>}
+      {save.isSuccess && <Notice tone="success" role="status">Saved.</Notice>}
       <div className="flex gap-2">
         <Button type="submit" variant="primary" disabled={!valid || save.isPending} data-testid="llm-save">Save provider</Button>
         {own && (
@@ -93,15 +93,15 @@ export default function ModelProvider() {
   if (!config.data) return <Loading />
   const c = config.data
   return (
-    <Section title="Model provider" description="The model endpoint your organization's agents use.">
-      <div className="mb-8 max-w-lg space-y-4 text-body text-ink">
+    <Section layout="settings" title="Model provider" description="The model endpoint your organization's agents use.">
+      <div className="mb-8 max-w-lg space-y-4 text-base text-fg">
         <p data-testid="llm-in-use">
           In use: {c.configured
-            ? <><Badge tone="ink">Your organization's</Badge> <span className="ml-2">{c.provider} · <span className="font-mono text-caption">{c.model}</span></span></>
+            ? <><Badge tone="info">Your organization's</Badge> <span className="ml-2">{c.provider} · <span className="font-mono text-sm">{c.model}</span></span></>
             : <><Badge>Platform default</Badge> <span className="ml-2">{c.provider}</span></>}
         </p>
-        {c.configured && <p className="text-caption text-muted">Updated {when(c.updated_at)}</p>}
-        <Notice tone="warn">Mandates and deliberation text are sent to this endpoint. Use a provider your data-processing agreement covers.</Notice>
+        {c.configured && <p className="text-sm text-muted">Updated {when(c.updated_at)}</p>}
+        <Notice tone="warning">Mandates and deliberation text are sent to this endpoint. Use a provider your data-processing agreement covers.</Notice>
       </div>
       <ProviderForm config={c} />
     </Section>

@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
-import { ChevronDown, Download, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ChevronRight, Download, ScrollText, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
+import { useMeenoes } from '../api/queries'
 import Card from '../components/Card'
-import { BackLink, Button, EmptyState, ErrorNote, Eyebrow, PageHeader, Select, buttonClass, cn } from '../components/ui'
+import {
+  Avatar, Badge, Button, ButtonAnchor, EmptyState, ErrorState, PageHeader, Panel, Select, Skeleton, SkeletonGroup, cn,
+} from '../components/ui'
+import { useBreadcrumbs } from '../components/shell/crumbs'
+import { fullDate, num, type Tone } from '../lib/format'
 import type { CardView, LedgerEvent } from '../types'
-import type { Tone } from '../lib/format'
 
 const TYPES: Record<string, { label: string; tone?: Tone }> = {
   meenoe_created: { label: 'Meenoe created' },
@@ -15,35 +19,31 @@ const TYPES: Record<string, { label: string; tone?: Tone }> = {
   mandate_configured: { label: 'Mandate set' },
   mandate_locked: { label: 'Mandate locked' },
   meenoe_locked: { label: 'Meenoe locked' },
-  meenoe_started: { label: 'Started' },
+  meenoe_started: { label: 'Started', tone: 'info' },
   decision_created: { label: 'Decision created' },
-  iteration_started: { label: 'Deliberation began' },
-  iteration_completed: { label: 'Deliberation ended' },
-  iteration_halted: { label: 'Deliberation halted', tone: 'warn' },
-  iteration_failed: { label: 'Deliberation error', tone: 'accent' },
+  iteration_started: { label: 'Deliberation began', tone: 'info' },
+  iteration_completed: { label: 'Deliberation ended', tone: 'info' },
+  iteration_halted: { label: 'Deliberation halted', tone: 'warning' },
+  iteration_failed: { label: 'Deliberation error', tone: 'danger' },
   option_amended: { label: 'Option amended' },
-  card_shown: { label: 'Card shown', tone: 'warn' },
+  card_shown: { label: 'Card shown', tone: 'warning' },
   card_viewed: { label: 'Card seen' },
-  card_response: { label: 'Card answered', tone: 'warn' },
+  card_response: { label: 'Card answered', tone: 'warning' },
   human_intervention: { label: 'Human guidance' },
-  takeover_started: { label: 'Takeover', tone: 'warn' },
+  takeover_started: { label: 'Takeover', tone: 'warning' },
   handback: { label: 'Handed back' },
-  signoff_recorded: { label: 'Sign-off', tone: 'approve' },
-  commit_blocked: { label: 'Commit blocked', tone: 'accent' },
-  constraint_rejected: { label: 'Constraint rejected', tone: 'accent' },
-  authority_denied: { label: 'Authority denied', tone: 'accent' },
+  signoff_recorded: { label: 'Sign-off', tone: 'success' },
+  commit_blocked: { label: 'Commit blocked', tone: 'danger' },
+  constraint_rejected: { label: 'Constraint rejected', tone: 'danger' },
+  authority_denied: { label: 'Authority denied', tone: 'danger' },
   agent_frozen: { label: 'Agent frozen' },
   agent_unfrozen: { label: 'Agent unfrozen' },
-  decision_made: { label: 'Decision made', tone: 'approve' },
-  decision_failed: { label: 'Decision failed', tone: 'accent' },
-  meenoe_closed: { label: 'Meenoe closed', tone: 'approve' },
+  decision_made: { label: 'Decision made', tone: 'success' },
+  decision_failed: { label: 'Decision failed', tone: 'danger' },
+  meenoe_closed: { label: 'Meenoe closed', tone: 'success' },
 }
-const TONE_TEXT: Record<Tone, string> = {
-  neutral: 'text-muted', ink: 'text-ink', accent: 'text-accent', approve: 'text-approve', warn: 'text-warn-ink',
-}
-const GRID = 'grid grid-cols-[3rem_minmax(0,1fr)] gap-x-4 sm:grid-cols-[5rem_minmax(0,1fr)_6rem] sm:gap-x-6'
-const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+const typeLabel = (t: string) => TYPES[t]?.label ?? t.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
+const time = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 export function describe(e: LedgerEvent): string {
   const p = e.payload
@@ -80,149 +80,208 @@ function shownCard(e: LedgerEvent, answered?: LedgerEvent): CardView {
   }
 }
 
-/** The record, set like printed minutes: numbered paragraphs, the time in the left margin, the hash in the right. */
+function Actor({ e }: { e: LedgerEvent }) {
+  const agent = e.actor_id.startsWith('agent:')
+  const uid = agent ? e.actor_id.slice('agent:'.length) : e.actor_id
+  const system = e.actor_id === 'system' || !e.actor_name
+  if (system) return <span className="text-sm text-muted">System</span>
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <Avatar name={e.actor_name} agent={agent} userId={uid} size="xs" />
+      <span className="truncate text-sm text-fg">{agent ? `${e.actor_name}'s agent` : e.actor_name}</span>
+    </span>
+  )
+}
+
+/** The verdict on the record: does the hash chain verify, how long is it, where is its head. */
+function Verdict({ meenoeId, head, count }: { meenoeId: string; head?: LedgerEvent; count: number }) {
+  const verify = useQuery({ queryKey: ['ledger-verify', meenoeId, head?.hash], queryFn: () => api.verifyLedger(meenoeId), enabled: !!head })
+  const v = verify.data
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-panel px-4 py-3 shadow-panel">
+      <div role="status" aria-live="polite" data-testid="verify-result" className="flex min-w-0 flex-1 items-center gap-2.5">
+        {verify.isFetching && !v ? (
+          <span className="text-base text-muted">Verifying the chain…</span>
+        ) : v?.ok ? (
+          <>
+            <ShieldCheck aria-hidden className="h-5 w-5 shrink-0 text-success" strokeWidth={1.5} />
+            <span className="text-md font-semibold text-fg">Chain verified</span>
+            <span className="text-sm text-muted tabular-nums">· {num(v.events)} entries{head && <> · head <code className="font-mono text-xs text-fg">{head.hash.slice(0, 4)}…</code></>}</span>
+          </>
+        ) : v ? (
+          <>
+            <ShieldAlert aria-hidden className="h-5 w-5 shrink-0 text-danger" strokeWidth={1.5} />
+            <span className="text-md font-semibold text-fg">Chain broken</span>
+            <span className="text-sm text-muted">at entry {v.broken_at} · it, or one before it, was altered after it was written</span>
+          </>
+        ) : verify.error ? (
+          <span className="text-base text-danger">{(verify.error as Error).message}</span>
+        ) : (
+          <span className="text-base text-muted tabular-nums">{num(count)} entries</span>
+        )}
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => verify.refetch()} loading={verify.isFetching} disabled={!head} data-testid="verify">
+          {!verify.isFetching && <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.5} />}Verify
+        </Button>
+        <ButtonAnchor size="sm" href={api.ledgerExportUrl(meenoeId)} download data-testid="export-ledger" title="Download the full chain as JSON">
+          <Download aria-hidden className="h-4 w-4" strokeWidth={1.5} />Export
+        </ButtonAnchor>
+      </div>
+    </div>
+  )
+}
+
+const TH = 'sticky top-0 z-[1] h-9 border-b border-border bg-panel px-3 text-left text-xs font-medium whitespace-nowrap text-muted first:pl-4 last:pr-4'
+const TD = 'cell h-row border-b border-border px-3 align-middle first:pl-4 last:pr-4'
+
 export default function Ledger() {
   const { id } = useParams()
   const me = useMyId()
   const poll = usePollWhenOffline()
-  const { data = [] } = useQuery({ queryKey: ['ledger', id ?? 'all', me], queryFn: () => api.ledger(id), refetchInterval: poll })
-  const verify = useMutation({ mutationFn: (mid: string) => api.verifyLedger(mid) })
-  const [type, setType] = useState('')
+  const [params, setParams] = useSearchParams()
+  const { data, isPending, error, refetch } = useQuery({ queryKey: ['ledger', id ?? 'all', me], queryFn: () => api.ledger(id), refetchInterval: poll })
+  const meenoes = useMeenoes()
   const [open, setOpen] = useState<string | null>(null)
-  const sorted = useMemo(() => [...data].sort((a, b) => a.seq - b.seq), [data])
-  const events = useMemo(() => (type ? sorted.filter((e) => e.event_type === type) : sorted), [sorted, type])
-  const types = useMemo(() => [...new Set(data.map((e) => e.event_type))].sort(), [data])
-  const head = sorted[sorted.length - 1]
-  const broken = verify.data && !verify.data.ok ? verify.data.broken_at : null
-  const brokenEvent = broken ? sorted.find((e) => e.id === broken || String(e.seq) === String(broken)) : undefined
-  return (
-    <div className="mx-auto max-w-5xl">
-      <PageHeader
-        back={id ? <BackLink to={`/meenoes/${id}`}>Back to the Meenoe</BackLink> : undefined}
-        eyebrow="The record"
-        title="Ledger"
-        lead="Append-only and hash-chained: decisions, commitments and the exact cards people saw. The Room is evidence; this is the record."
-        actions={
-          <>
-            <div className="flex items-center gap-2">
-              <label htmlFor="ledger-filter" className="text-caption text-muted">Show</label>
-              <Select id="ledger-filter" value={type} onChange={(e) => setType(e.target.value)} className="!w-48">
-                <option value="">All entries</option>
-                {types.map((t) => <option key={t} value={t}>{TYPES[t]?.label ?? t}</option>)}
-              </Select>
-            </div>
-            {id && (
-              <>
-                <Button onClick={() => verify.mutate(id)} disabled={verify.isPending} data-testid="verify">
-                  <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.75} />Verify chain
-                </Button>
-                <a href={api.ledgerExportUrl(id)} download className={buttonClass('quiet')} data-testid="export-ledger"
-                  title="Download the full chain as JSON">
-                  <Download aria-hidden className="h-4 w-4" strokeWidth={1.75} />Export
-                </a>
-              </>
-            )}
-          </>
-        }
-      />
+  const type = params.get('type') ?? ''
+  const dec = params.get('decision') ?? ''
+  useBreadcrumbs(id ? null : [{ label: 'Ledger' }])
+  const rows = data ?? []
+  const sorted = useMemo(() => [...rows].sort((a, b) => b.seq - a.seq), [rows])
+  const events = useMemo(() => sorted.filter((e) => (!type || e.event_type === type) && (!dec || e.decision_id === dec)), [sorted, type, dec])
+  const types = useMemo(() => [...new Set(rows.map((e) => e.event_type))].sort(), [rows])
+  const decisionTitles = useMemo(() => {
+    const t = new Map<string, string>()
+    for (const e of rows) if (e.event_type === 'decision_created' && e.decision_id) t.set(e.decision_id, String(e.payload.title ?? e.decision_id))
+    for (const e of rows) if (e.decision_id && !t.has(e.decision_id)) t.set(e.decision_id, e.payload.decision_title ?? e.decision_id.slice(0, 8))
+    return t
+  }, [rows])
+  const head = sorted[0]
+  const meenoeTitle = (mid: string) => meenoes.data?.find((m) => m.id === mid)?.title ?? mid.slice(0, 8)
+  const setFilter = (k: string, v: string) => {
+    const next = new URLSearchParams(params)
+    if (v) next.set(k, v)
+    else next.delete(k)
+    setParams(next, { replace: true })
+  }
 
-      <div aria-live="polite">
-        {verify.data && (
-          <div
-            role="status" data-testid="verify-result"
-            className={cn('mb-8 flex items-center gap-4 border-y-2 py-4', verify.data.ok ? 'border-approve' : 'border-accent')}
-          >
-            {verify.data.ok
-              ? <ShieldCheck aria-hidden className="h-6 w-6 shrink-0 text-approve" strokeWidth={1.75} />
-              : <ShieldAlert aria-hidden className="h-6 w-6 shrink-0 text-accent" strokeWidth={1.75} />}
-            <p className="font-serif text-lead text-ink">
-              {verify.data.ok ? (
-                <>
-                  Chain verified · <span className="tabular-nums">{verify.data.events}</span> entries
-                  {head && <> · head <span className="font-mono text-caption text-muted">{head.hash.slice(0, 4)}…</span></>}
-                </>
-              ) : (
-                <>
-                  Chain broken at entry {brokenEvent ? <span className="tabular-nums">{brokenEvent.seq}</span> : broken}
-                  <span className="text-muted"> · it, or one before it, was altered after it was written.</span>
-                </>
-              )}
-            </p>
-          </div>
+  return (
+    <div>
+      {!id && (
+        <PageHeader
+          title="Ledger"
+          meta={<span>Append-only and hash-chained: every decision, commitment and the exact card people saw{data && <> · <span className="tabular-nums">{num(rows.length)}</span> entries</>}</span>}
+        />
+      )}
+      {id && <Verdict meenoeId={id} head={head} count={rows.length} />}
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Select aria-label="Event type" value={type} onChange={(e) => setFilter('type', e.target.value)} className="w-52" data-testid="ledger-filter">
+          <option value="">All event types</option>
+          {types.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}
+        </Select>
+        {decisionTitles.size > 0 && (
+          <Select aria-label="Decision" value={dec} onChange={(e) => setFilter('decision', e.target.value)} className="w-52">
+            <option value="">All decisions</option>
+            {[...decisionTitles].map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </Select>
         )}
-        <ErrorNote error={verify.error} />
+        {(type || dec) && <Button size="sm" variant="ghost" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>}
+        <span className="ml-auto text-sm text-muted tabular-nums">{num(events.length)} of {num(rows.length)}</span>
       </div>
 
-      {events.length === 0 && <EmptyState title="No entries yet">Entries appear as soon as someone acts on a Meenoe.</EmptyState>}
-      {events.length > 0 && (
-        <div className={cn(GRID, 'border-b border-ink pb-2')} aria-hidden>
-          <Eyebrow>Time</Eyebrow>
-          <Eyebrow>Entry</Eyebrow>
-          <Eyebrow className="hidden text-right sm:block">Hash</Eyebrow>
-        </div>
-      )}
-      <ol data-testid="ledger-list">
-        {events.map((e, i) => {
-          const t = TYPES[e.event_type] ?? { label: e.event_type }
-          const isOpen = open === e.id
-          const isBroken = brokenEvent?.id === e.id
-          const newDay = i === 0 || day(events[i - 1].created_at) !== day(e.created_at)
-          const answered = e.event_type === 'card_shown' ? data.find((x) => x.event_type === 'decision_made' && x.payload.card_shown?.card_id === e.payload.card_id) : undefined
-          const showCard = (e.event_type === 'card_shown' && isOpen) || (e.event_type === 'decision_made' && isOpen && e.payload.card_shown)
-          const text = describe(e)
-          return (
-            <li
-              key={e.id} data-testid={`ledger-${e.event_type}`}
-              className={cn('border-b border-rule', isBroken && 'bg-accent-soft')}
-            >
-              <button
-                className={cn(GRID, 'min-h-11 w-full py-4 text-left transition-colors hover:bg-sunken')}
-                onClick={() => setOpen(isOpen ? null : e.id)} aria-expanded={isOpen}
-              >
-                <span className="text-caption text-muted tabular-nums">
-                  {newDay && <span className="block text-micro font-semibold uppercase tracking-[0.06em]">{day(e.created_at)}</span>}
-                  <time dateTime={e.created_at}>{time(e.created_at)}</time>
-                </span>
-                <span className="min-w-0 text-body text-ink">
-                  <span className="mr-2 font-semibold tabular-nums">{e.seq}.</span>
-                  <span className={cn('font-semibold', t.tone ? TONE_TEXT[t.tone] : 'text-ink')}>{t.label}.</span>
-                  {text && <> {text}</>}
-                  <span className="text-muted"> — {e.actor_name}</span>
-                  {isBroken && <span className="ml-2 text-micro font-semibold uppercase tracking-[0.06em] text-accent">Broken here</span>}
-                  <span className="mt-1 block font-mono text-micro text-muted sm:hidden">{e.hash.slice(0, 8)}</span>
-                </span>
-                <span className="hidden items-start justify-end gap-2 font-mono text-micro leading-[1.6rem] text-muted sm:flex">
-                  {e.hash.slice(0, 8)}
-                  <ChevronDown aria-hidden className={cn('mt-1 h-4 w-4 shrink-0 transition-transform', isOpen && 'rotate-180')} strokeWidth={1.75} />
-                </span>
-              </button>
-              {isOpen && (
-                <div className={cn(GRID, 'pb-8')}>
-                  <div />
-                  <div className="min-w-0 space-y-4">
-                    {showCard && (
-                      <div>
-                        <Eyebrow className="mb-2">The card as shown</Eyebrow>
-                        <Card readOnly card={e.event_type === 'card_shown' ? shownCard(e, answered) : shownCard({ ...e, payload: { ...e.payload, card: e.payload.card_shown.card, card_id: e.payload.card_shown.card_id }, created_at: e.payload.card_shown.shown_at }, e)} />
-                      </div>
-                    )}
-                    <details className="text-caption">
-                      <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted hover:text-ink">
-                        Raw entry · #{e.seq} · <span className="ml-1 font-mono text-micro">{e.hash.slice(0, 16)}…</span>
-                      </summary>
-                      <dl className="mb-2 grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-1 font-mono text-micro text-muted">
-                        <dt>hash</dt><dd className="break-all text-ink">{e.hash}</dd>
-                        <dt>prev</dt><dd className="break-all">{e.prev_hash}</dd>
-                      </dl>
-                      <pre className="max-h-72 overflow-auto rounded-md bg-sunken p-4 text-micro text-ink">{JSON.stringify(e.payload, null, 2)}</pre>
-                    </details>
+      <Panel className="overflow-x-auto lg:overflow-x-visible">
+        <table className="w-full border-separate border-spacing-0 text-base" data-testid="ledger-list">
+          <caption className="sr-only">Ledger entries, newest first</caption>
+          <thead>
+            <tr>
+              <th scope="col" className={cn(TH, 'w-14 text-right')}>#</th>
+              <th scope="col" className={cn(TH, 'w-36 max-md:hidden')}>Time</th>
+              <th scope="col" className={cn(TH, 'w-40')}>Event</th>
+              <th scope="col" className={cn(TH, 'w-44 max-lg:hidden')}>Actor</th>
+              <th scope="col" className={TH}>Summary</th>
+              <th scope="col" className={cn(TH, 'w-24 max-sm:hidden')}>Hash</th>
+              <th scope="col" className={cn(TH, 'w-10')}><span className="sr-only">Details</span></th>
+            </tr>
+          </thead>
+          {isPending && (
+            <tbody><tr><td colSpan={7}>
+              <SkeletonGroup label="Loading the ledger" className="divide-y divide-border">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <div key={i} className="flex h-row items-center gap-6 px-4">
+                    <Skeleton className="h-3 w-8" /><Skeleton className="h-3 w-28" /><Skeleton className="h-4 w-24 rounded-sm" />
+                    <Skeleton className="h-3 flex-1" style={{ maxWidth: `${60 - i * 6}%` }} /><Skeleton className="h-3 w-16" />
                   </div>
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ol>
+                ))}
+              </SkeletonGroup>
+            </td></tr></tbody>
+          )}
+          {error && !data && <tbody><tr><td colSpan={7}><ErrorState error={error} onRetry={() => refetch()} /></td></tr></tbody>}
+          {data && events.length === 0 && (
+            <tbody><tr><td colSpan={7}>
+              {rows.length === 0
+                ? <EmptyState icon={ScrollText} title="No entries yet" action={!id && <Link to="/meenoes" className="text-sm text-fg underline underline-offset-4">Open a Meenoe</Link>}>Entries appear as soon as someone acts on a Meenoe.</EmptyState>
+                : <EmptyState compact icon={ScrollText} title="No entries match the filters" action={<Button size="sm" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>} />}
+            </td></tr></tbody>
+          )}
+          {events.map((e) => {
+            const t = TYPES[e.event_type]
+            const isOpen = open === e.id
+            const answered = e.event_type === 'card_shown' ? rows.find((x) => x.event_type === 'decision_made' && x.payload.card_shown?.card_id === e.payload.card_id) : undefined
+            const showCard = (e.event_type === 'card_shown' && isOpen) || (e.event_type === 'decision_made' && isOpen && e.payload.card_shown)
+            const text = describe(e)
+            const toggle = () => setOpen(isOpen ? null : e.id)
+            return (
+              <tbody key={e.id} data-testid={`ledger-${e.event_type}`}>
+                <tr className={cn('cursor-pointer transition-colors hover:bg-hover', isOpen && 'bg-subtle/60')} onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button,a')) toggle() }}>
+                  <td className={cn(TD, 'text-right font-mono text-xs text-muted tabular-nums')}>{e.seq}</td>
+                  <td className={cn(TD, 'text-sm whitespace-nowrap text-muted tabular-nums max-md:hidden')}><time dateTime={e.created_at} title={fullDate(e.created_at)}>{time(e.created_at)}</time></td>
+                  <td className={TD}><Badge tone={t?.tone ?? 'neutral'}>{typeLabel(e.event_type)}</Badge></td>
+                  <td className={cn(TD, 'max-lg:hidden')}><Actor e={e} /></td>
+                  <td className={cn(TD, 'max-w-0')}>
+                    <span className="block truncate text-sm text-fg" title={text}>
+                      {!id && <span className="text-muted">{meenoeTitle(e.meenoe_id)} · </span>}
+                      {text || <span className="text-muted">—</span>}
+                      <span className="text-muted lg:hidden"> · {e.actor_name}</span>
+                    </span>
+                  </td>
+                  <td className={cn(TD, 'font-mono text-xs text-muted max-sm:hidden')} title={e.hash}>{e.hash.slice(0, 8)}</td>
+                  <td className={cn(TD, 'px-1 last:pr-2')}>
+                    <button
+                      type="button" onClick={toggle} aria-expanded={isOpen} aria-label={`${isOpen ? 'Hide' : 'Show'} entry ${e.seq}`}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg pointer-coarse:h-11 pointer-coarse:w-11"
+                    >
+                      <ChevronRight aria-hidden className={cn('h-4 w-4 transition-transform', isOpen && 'rotate-90')} strokeWidth={1.5} />
+                    </button>
+                  </td>
+                </tr>
+                {isOpen && (
+                  <tr>
+                    <td colSpan={7} className="border-b border-border bg-subtle/40 px-4 py-4">
+                      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                        {showCard && (
+                          <div className="min-w-0">
+                            <h3 className="mb-2 text-xs font-medium text-muted">The card as it was shown</h3>
+                            <Card readOnly card={e.event_type === 'card_shown' ? shownCard(e, answered) : shownCard({ ...e, payload: { ...e.payload, card: e.payload.card_shown.card, card_id: e.payload.card_shown.card_id }, created_at: e.payload.card_shown.shown_at }, e)} />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <dl className="mb-2 grid grid-cols-[4rem_minmax(0,1fr)] gap-x-3 gap-y-1 font-mono text-xs">
+                            <dt className="text-muted">hash</dt><dd className="break-all text-fg">{e.hash}</dd>
+                            <dt className="text-muted">prev</dt><dd className="break-all text-muted">{e.prev_hash}</dd>
+                            <dt className="text-muted">actor</dt><dd className="break-all text-muted">{e.actor_id}</dd>
+                          </dl>
+                          <pre className="max-h-80 overflow-auto rounded-md border border-border bg-panel p-3 font-mono text-xs leading-5 text-fg">{JSON.stringify(e.payload, null, 2)}</pre>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            )
+          })}
+        </table>
+      </Panel>
     </div>
   )
 }

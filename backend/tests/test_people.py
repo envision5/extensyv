@@ -23,7 +23,7 @@ from app.models import (
 )
 from app.util import utcnow
 from tests.conftest import h, lock_everyone_and_start, wait_card, wait_for
-from tests.test_agent_tools import call
+from tests.test_agent_tools import call, rpc
 
 GUEST = "erin@vendor.example"
 
@@ -344,4 +344,6 @@ def test_guest_agent_token_works_only_with_a_live_grant(client, demo):
     token = agent_token.mint("acme-org", mid, acme, uid, 600)
     assert call(client, token, "my_track_record")["ratings_count"] == 0
     client.delete(f"/api/meenoes/{mid}/guests/{uid}", headers=h("alice"))
-    assert call(client, token, "my_track_record") == {"error": "not authorised"}
+    # the tool server itself (AgentAuth) refuses the revoked guest's agent token, for every tool
+    assert rpc(client, token, "tools/call", {"name": "my_track_record", "arguments": {}}).status_code == 401
+    assert rpc(client, token, "tools/list").status_code == 401

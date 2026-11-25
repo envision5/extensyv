@@ -79,8 +79,9 @@ def test_slack_decision_card_blockers_authority_and_approve(client, demo, fake):
     hooks.emit("card_created", card_id=card["id"], decision_id=acme["id"], user_id="alice")
     hooks.emit("card_created", card_id=card["id"], decision_id=acme["id"], user_id="alice")  # one message only
     run_jobs()
-    assert len(sent["posts"]) == 1
-    msg = sent["posts"][0]
+    mine = [p for p in sent["posts"] if f"card={card['id']}" in json.dumps(p["blocks"])]  # cards.py emits too
+    assert len(mine) == 1
+    msg = mine[0]
     assert msg["channel"] == "UALICE" and msg["text"] == "Decision needed: Acme renewal"
     text = json.dumps(msg["blocks"])
     assert "*Summary*" in text and "*Recommendation*" in text and "*Strongest objection*" in text
@@ -90,8 +91,9 @@ def test_slack_decision_card_blockers_authority_and_approve(client, demo, fake):
     assert "cannot be approved yet" in text and "legal" in text.lower()
     assert {"object", "open"} <= set(_buttons(msg["blocks"]))
     with session_scope() as s:
-        link = s.exec(select(IntegrationLink).where(IntegrationLink.kind == "message")).one()
-        assert link.local_id == f"card:{card['id']}" and link.meta["channel"] == "DUALICE"
+        link = s.exec(select(IntegrationLink).where(IntegrationLink.kind == "message",
+                                                    IntegrationLink.local_id == f"card:{card['id']}")).one()
+        assert link.meta["channel"] == "DUALICE"
 
     # unsigned requests are refused
     assert _interact(client, _block_action("UALICE", "approve:beta-12", f"{card['id']}|beta-12"),

@@ -103,12 +103,34 @@ class Orchestrator:
                     await notify.deliver_pending()
                     from ..services import webhooks
                     await webhooks.deliver_pending()
+                    await self._workstream_duties()
                     await self._hourly()
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - the scheduler must outlive any single failure
                 log.exception("scheduler tick failed")
             await asyncio.sleep(self.rt.settings.scheduler_interval_seconds)
+
+    async def _workstream_duties(self) -> None:
+        """Check-in expiry, late check-in answers, integration jobs. Each isolated: one failing never stops the rest."""
+        from ..services import knowledge
+        try:
+            await asyncio.to_thread(knowledge.expire_checkins)
+        except Exception:  # noqa: BLE001
+            log.exception("expire_checkins failed")
+        try:
+            await knowledge.deliver_late_answers(self.rt)
+        except Exception:  # noqa: BLE001
+            log.exception("deliver_late_answers failed")
+        try:
+            from ..integrations import jobs as integration_jobs
+            deliver = integration_jobs.deliver_pending
+        except (ImportError, AttributeError):
+            return  # the integrations workstream is not installed yet
+        try:
+            await deliver()
+        except Exception:  # noqa: BLE001
+            log.exception("integration job delivery failed")
 
     async def _hourly(self) -> None:
         if time.monotonic() - self._last_hourly < 3600 and self._last_hourly:

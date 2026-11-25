@@ -238,6 +238,12 @@ class AgentAuth:
         headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
         auth = headers.get("authorization", "")
         agent = verify(auth[7:].strip() if auth.lower().startswith("bearer ") else None)
+        if agent is not None:
+            import anyio
+
+            from ..services import guests
+            if not await anyio.to_thread.run_sync(guests.agent_scope_allowed, agent):
+                agent = None  # a guest's agent loses access the moment the grant is revoked or expires
         if agent is None:
             body = b'{"error":"invalid agent token"}'
             await send({"type": "http.response.start", "status": 401,

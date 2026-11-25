@@ -15,15 +15,20 @@ router = APIRouter(prefix="/api/cards", tags=["cards"])
 
 def _in_org(s: Session, meenoe_id: str, auth: Auth) -> bool:
     from ..models import Meenoe
+    from ..services import guests
     m = s.get(Meenoe, meenoe_id)
-    return bool(m and m.org_id == auth.org.id)
+    allowed = guests.allowed_meenoes(s, auth)
+    return bool(m and m.org_id == auth.org.id and (allowed is None or meenoe_id in allowed))
 
 
 @router.get("")
 def inbox(status: str | None = Query(None, pattern="^(pending|answered|superseded)$"),
           auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    from ..services import guests
     user = auth.user
-    return [c for c in svc.inbox(s, user.id, status) if c.get("org_id") == auth.org.id]
+    allowed = guests.allowed_meenoes(s, auth)  # a guest sees cards only for Meenoes with a live grant
+    return [c for c in svc.inbox(s, user.id, status) if c.get("org_id") == auth.org.id
+            and (allowed is None or c.get("meenoe_id") in allowed)]
 
 
 @router.get("/{card_id}")

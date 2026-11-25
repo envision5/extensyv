@@ -100,6 +100,13 @@ async function ensureDemoMeenoe() {
   await Promise.all(Object.values(ctx).map((c) => c.dispose()))
 }
 
+/** The Inbox is two-pane: pick the item on the left to show its card on the right. */
+async function openInboxItem(page: Page, title: string) {
+  const item = page.getByTestId('pending-cards').getByTestId('inbox-item').filter({ hasText: title }).first()
+  await expect(item).toBeVisible()
+  await item.click()
+}
+
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOTS, { recursive: true })
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) })
@@ -145,6 +152,7 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
 
   // --- 5. Inbox: the agents split, so Alice gets a disagreement card with the strongest objection
   await page.getByTestId('nav-inbox').click()
+  await openInboxItem(page, 'Acme renewal')
   const card = page.getByTestId('card').filter({ hasText: 'Acme renewal' })
   await expect(card).toBeVisible()
   await expect(card.getByTestId('card-factions')).toBeVisible()
@@ -162,6 +170,7 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
 
   // --- 7. A recommendation card whose objection names what is NOT yet true; approval is blocked on legal
   await page.getByTestId('nav-inbox').click()
+  await openInboxItem(page, 'Acme renewal')
   const rec = page.getByTestId('card').filter({ hasText: 'Acme renewal' }).filter({ hasText: 'Approve' })
   await expect(rec.getByTestId('card-objection')).toContainText('amendment')
   await expect(rec.getByTestId('card-blocker')).toContainText('legal sign-off')
@@ -177,6 +186,7 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
   // --- 9. Alice objects: "12 months or walk"; the decision returns to deliberation and a revised card comes back
   await asUser(page, 'alice')
   await page.getByTestId('nav-inbox').click()
+  await openInboxItem(page, 'Acme renewal')
   const first = page.getByTestId('card').filter({ hasText: 'Acme renewal' })
   await first.getByTestId('card-object').click()
   await first.getByTestId('card-note').fill('12 months or walk.')
@@ -187,6 +197,8 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
 
   // --- 10. Approve
   await revised.getByTestId(/card-approve-/).click()
+  await expect(revised).toContainText('Approved')
+  await page.getByTestId('inbox-filter-answered').click()
   await expect(page.getByTestId('answered-cards')).toContainText('Acme renewal')
 
   // --- 11. Ledger: the decision, with the exact card Alice saw

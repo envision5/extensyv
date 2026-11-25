@@ -68,7 +68,7 @@ def create_app() -> FastAPI:
                            allow_headers=["Content-Type", "X-CSRF-Token", "X-Request-ID"])
     app.add_middleware(SecurityMiddleware, max_body=settings.max_body_bytes, hsts=settings.secure_cookies,
                        limiter=app.state.limiter, api_limit=settings.rate_limit_api_per_minute,
-                       metrics=metrics.http_metrics)
+                       metrics=metrics.http_metrics, upload_max=settings.knowledge_max_bytes)
 
     @app.exception_handler(ServiceError)
     async def _service_error(_: Request, e: ServiceError):

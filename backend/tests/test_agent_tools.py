@@ -46,8 +46,12 @@ def test_tools_are_listed_and_describe_themselves(client, demo):
     init = rpc(client, token_for(demo, "bob"), "initialize", {
         "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}})
     assert init.status_code == 200, init.text
-    names = {t["name"] for t in rpc(client, token_for(demo, "bob"), "tools/list").json()["result"]["tools"]}
-    assert names == {"get_decision_context", "get_my_mandate", "check_terms", "compare_costs", "search_precedents"}
+    tools = rpc(client, token_for(demo, "bob"), "tools/list").json()["result"]["tools"]
+    names = {t["name"] for t in tools}
+    # every workstream registers tools on the same server; the original five are always there
+    assert {"get_decision_context", "get_my_mandate", "check_terms", "compare_costs", "search_precedents"} <= names
+    assert all((t.get("description") or "").strip() for t in tools), [t["name"] for t in tools
+                                                                      if not (t.get("description") or "").strip()]
 
 
 def test_each_agent_reads_only_its_own_principals_mandate(client, demo):

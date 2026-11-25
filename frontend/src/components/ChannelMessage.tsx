@@ -1,31 +1,47 @@
+import { Minus, Plus } from 'lucide-react'
 import type { AgentRun, Message } from '../types'
-import { KIND_TONE, clock } from '../lib/format'
+import { KIND_TONE, clock, fullDate } from '../lib/format'
 import AgentTrace from './AgentTrace'
 import { Avatar, Badge, cn } from './ui'
+
+const KIND_LABEL: Record<string, string> = {
+  position: 'Position', proposal: 'Proposal', evidence: 'Evidence', objection: 'Objection', revision: 'Revision',
+  directive: 'Guidance', convergence: 'Convergence', system: 'System',
+}
+
+/** "agent:alice" and "alice" both name Alice's agent. */
+export const agentUserId = (actorId: string) => actorId.replace(/^agent:/, '')
 
 function Body({ m }: { m: Message }) {
   if (m.kind === 'evidence') {
     return (
-      <ul className="mt-1 space-y-1 text-body text-ink">
-        {m.content.split('\n').map((l, i) => (
-          <li key={i} className={cn(l.startsWith('+') && 'text-approve', l.startsWith('-') && 'text-accent')}>{l}</li>
-        ))}
+      <ul className="mt-1 space-y-1 text-base text-fg">
+        {m.content.split('\n').filter((l) => l.trim()).map((l, i) => {
+          const pro = l.startsWith('+')
+          const con = l.startsWith('-')
+          return (
+            <li key={i} className="flex gap-2">
+              {pro && <Plus aria-label="For" className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={1.75} />}
+              {con && <Minus aria-label="Against" className="mt-0.5 h-4 w-4 shrink-0 text-danger" strokeWidth={1.75} />}
+              <span className="min-w-0">{pro || con ? l.slice(1).trim() : l}</span>
+            </li>
+          )
+        })}
       </ul>
     )
   }
-  return <p className="mt-1 whitespace-pre-wrap text-body leading-relaxed text-ink">{m.content}</p>
+  return <p className="mt-1 whitespace-pre-wrap text-base leading-6 text-fg">{m.content}</p>
 }
 
-/** One message in the Room: no bubbles, a byline and the text. Humans are set apart on a sunken wash. */
+/** One message in the Room: a byline (whose agent, which move, when) and the text. Humans sit on a tint. */
 export default function ChannelMessage({ m }: { m: Message }) {
   if (m.actor_kind === 'system') {
     return (
-      <p
-        className={cn('py-1 text-center text-caption', m.kind === 'convergence' ? 'text-ink' : 'text-muted')}
-        data-testid={`msg-${m.kind}`}
-      >
-        {m.content}
-      </p>
+      <div className="flex items-center gap-3 py-1" data-testid={`msg-${m.kind}`}>
+        <span aria-hidden className="h-px flex-1 bg-border" />
+        <p className={cn('max-w-[80%] text-center text-sm', m.kind === 'convergence' ? 'text-fg' : 'text-muted')}>{m.content}</p>
+        <span aria-hidden className="h-px flex-1 bg-border" />
+      </div>
     )
   }
   const agent = m.actor_kind === 'agent'
@@ -33,16 +49,16 @@ export default function ChannelMessage({ m }: { m: Message }) {
   const run = agent ? (m.metadata?.agent as AgentRun | undefined) : undefined
   return (
     <article
-      className={cn('flex gap-4', human && '-mx-4 rounded-md bg-sunken px-4 py-4')}
+      className={cn('flex gap-3 rounded-lg px-3 py-3', human ? 'border border-border bg-subtle' : '')}
       data-testid={`msg-${m.kind}`} data-actor={m.actor_kind}
     >
-      <Avatar name={m.actor_name} agent={agent} />
+      <Avatar name={m.actor_name} agent={agent} userId={agentUserId(m.actor_id)} size="md" />
       <div className="min-w-0 flex-1">
-        <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="text-body font-semibold text-ink">{agent ? `${m.actor_name}'s agent` : m.actor_name}</span>
-          {human && <Badge tone="ink" dot={false}>Human</Badge>}
-          <Badge tone={KIND_TONE[m.kind] ?? 'neutral'}>{m.kind === 'directive' ? 'guidance' : m.kind}</Badge>
-          <time className="ml-auto text-caption text-muted tabular-nums" dateTime={m.created_at}>{clock(m.created_at)}</time>
+        <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-base font-medium text-fg">{agent ? `${m.actor_name}'s agent` : m.actor_name}</span>
+          {human && <Badge dot={false}>Human</Badge>}
+          <Badge tone={KIND_TONE[m.kind] ?? 'neutral'}>{KIND_LABEL[m.kind] ?? m.kind}</Badge>
+          <time className="ml-auto text-xs text-faint tabular-nums" dateTime={m.created_at} title={fullDate(m.created_at)}>{clock(m.created_at)}</time>
         </header>
         <Body m={m} />
         {run && typeof run === 'object' && <AgentTrace run={run} />}

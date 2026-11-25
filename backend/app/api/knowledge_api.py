@@ -5,14 +5,12 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, Up
 from pydantic import BaseModel, Field
 from sqlmodel import Session, func, select
 from ..db import get_session
-from ..events import hub
 from ..models import CheckIn, Decision, Membership, User
 from ..runtime import Runtime
-from ..services import audit, ledger
+from ..services import audit
 from ..services import knowledge as svc
 from ..services import meenoes as meenoe_svc
-from ..services.errors import Conflict, Forbidden, Invalid
-from ..util import iso, utcnow
+from ..services.errors import Forbidden, Invalid
 from .deps import Auth, auth_context, ip_of, require_participant, runtime
 router = APIRouter(tags=["knowledge"])
 class SearchIn(BaseModel):
@@ -134,27 +132,6 @@ def amend_mandate(meenoe_id: str, body: MandateAmendIn, auth: Auth = Depends(aut
     """Amend my mandate, also while the Meenoe runs (locking only freezes the setup-time configuration). The
     agent re-reads it with get_my_mandate on its next turn. The ledger records that it changed, not how."""
     m, mandate = require_participant(s, meenoe_id, auth)
-    if m.status == "closed":
-        raise Conflict("The Meenoe is closed")
-    notes = (body.notes_append or "").strip()
-    red_lines = [r.strip()[:300] for r in body.red_lines_add or [] if r.strip()]
-    priorities = [p.strip()[:100] for p in body.priorities or [] if p.strip()] if body.priorities is not None else None
-    if not notes and not red_lines and priorities is None:
-        raise Invalid("Nothing to amend: give notes_append, red_lines_add or priorities")
-    now = utcnow()
-    prefs = dict(mandate.preferences or {})
-    if notes:
-        prefs["notes"] = f"{prefs.get('notes', '')}\n[Amended {iso(now)}] {notes}".strip()
-    if red_lines:
-        current = list(prefs.get("red_lines") or [])
-        prefs["red_lines"] = current + [r for r in red_lines if r not in current]
-    if priorities is not None:
-        prefs["priorities"] = priorities
-    mandate.preferences = prefs  # a new dict, so the JSON column is written
-    mandate.configured = True
-    s.add(mandate)
-    s.commit()
-    s.refresh(mandate)
-    ledger.record(meenoe_id, "mandate_amended", auth.user.id, {"amended": True})  # content stays private
-    hub.publish({"type": "meenoe_updated"}, meenoe_id)
+    mandate = meenoe_svc.amend_mandate(s, m, mandate, auth.user.id, notes_append=body.notes_append,
+                                       red_lines_add=body.red_lines_add, priorities=body.priorities)
     return meenoe_svc.mandate_out(mandate, full=True)

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type {
+  ActionItem, CheckIn, LibraryDocument, TrustMe, TrustOrg, TrustPending,
   AuditEvent, AuthConfig, CardView, ChainCheck, Decision, DecisionInput, DevUser, DirectoryUser, LedgerEvent,
   LlmConfig, LlmConfigInput, MandateInput, Me, Meenoe, MeenoeCreateInput, Member, Message, NewScimToken, NewWebhook, Org,
   OrgRole, OrgSettings, Participant, ScimToken, SessionInfo, SystemInfo, Usage, Violation, Authority, WebhookDelivery,
@@ -154,7 +155,27 @@ export const api = {
   ledger: (meenoeId?: string) => get<LedgerEvent[]>(meenoeId ? `/api/meenoes/${meenoeId}/ledger` : '/api/ledger'),
   verifyLedger: (meenoeId: string) => get<ChainCheck>(`/api/meenoes/${meenoeId}/ledger/verify`),
   ledgerExportUrl: (meenoeId: string) => `/api/meenoes/${meenoeId}/ledger/export`,
+  // work waiting for the person (newer endpoints: callers treat 404 as "not on this server")
+  checkins: (status?: 'pending' | 'answered') => get<CheckIn[]>(`/api/checkins${qs({ status })}`),
+  answerCheckin: (id: string, answer: string) => post<CheckIn>(`/api/checkins/${encodeURIComponent(id)}/answer`, { answer }),
+  actionItems: (p: { mine?: boolean; status?: string } = {}) =>
+    get<ActionItem[]>(`/api/action-items${qs({ mine: p.mine ? 'true' : undefined, status: p.status })}`),
+  updateActionItem: (id: string, b: { status?: ActionItem['status'] }) =>
+    patch<ActionItem>(`/api/action-items/${encodeURIComponent(id)}`, b),
+  trustPending: () => get<TrustPending>('/api/trust/pending'),
+  rate: (decision_id: string, score: number, note?: string) =>
+    post<unknown>('/api/trust/ratings', { decision_id, score, note: note || undefined }),
+  trustMe: () => get<TrustMe>('/api/trust/me'),
+  trustOrg: () => get<TrustOrg>('/api/trust/org'),
+  libraryDocuments: () => get<LibraryDocument[]>('/api/library/documents'),
+  documentDownloadUrl: (id: string) => `/api/documents/${encodeURIComponent(id)}/download`,
 }
+
+/** The endpoint does not exist on this server (yet): hide the block that needs it. */
+export const isMissing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405 || e.status === 501)
+
+/** Query options for optional endpoints: no retries on 404, and the error is kept for isMissing(). */
+export const optional = { retry: (n: number, e: unknown) => !isMissing(e) && n < 1 }
 
 // ---- the signed-in person
 export function useMe() {
@@ -168,3 +189,6 @@ export function useMyId(): string {
 
 export const isAdminRole = (role?: OrgRole) => role === 'owner' || role === 'admin'
 export const canAuditRole = (role?: OrgRole) => isAdminRole(role) || role === 'auditor'
+/** Auditors read; guests only take part in the Meenoes they were invited to. */
+export const canCreateRole = (role?: OrgRole) => !!role && role !== 'auditor' && role !== 'guest'
+export const isGuestRole = (role?: OrgRole) => role === 'guest'

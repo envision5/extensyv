@@ -125,6 +125,8 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
     from . import webhooks
     webhooks.emit(org_id, "card_created", f"Decision needed: {title}",
                   f"A {kind} card is waiting for {ctx.name(decider)}.", "/inbox")
+    from . import hooks
+    hooks.emit("card_created", card_id=card.id, decision_id=decision_id, user_id=decider)
     return card
 
 
@@ -178,6 +180,9 @@ async def _create_vote_cards(rt: "Runtime", ctx, decision_id: str, conv: Converg
     from . import webhooks
     webhooks.emit(org_id, "card_created", f"Vote needed: {title}",
                   f"A {rule} vote is open for {len(made)} voter(s).", "/inbox")
+    from . import hooks
+    for card in made:
+        hooks.emit("card_created", card_id=card.id, decision_id=decision_id, user_id=card.user_id)
     return made[0]
 
 

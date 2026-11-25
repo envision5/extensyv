@@ -100,6 +100,7 @@ def rewrap_keys(_: argparse.Namespace) -> None:
     from .models import OrgLlmConfig, UserKey, Webhook
     ring = crypto.keyring()
     n = 0
+    failed: list[str] = []
     with session_scope() as s:
         for row in s.exec(select(UserKey)).all():
             if ring.kid_of(row.wrapped_key) != ring.active:
@@ -121,8 +122,58 @@ def rewrap_keys(_: argparse.Namespace) -> None:
                     setattr(row, field, ring.encrypt(ring.decrypt(value, aad), aad))
                     s.add(row)
                     n += 1
+        from .models import Document
+        for row in s.exec(select(Document)).all():  # per-file data keys (services/knowledge.py _seal_file)
+            if row.wrapped_key and ring.kid_of(row.wrapped_key) != ring.active:
+                aad = f"document-key:{row.id}"
+                row.wrapped_key = ring.encrypt(ring.decrypt(row.wrapped_key, aad), aad)
+                s.add(row)
+                n += 1
+        n += _rewrap_integrations(s, ring, failed)
         s.commit()
     print(f"re-wrapped {n} value(s) with key {ring.active}")
+    if failed:
+        print(f"could not re-wrap {len(failed)} value(s) (unknown binding): {', '.join(failed[:20])}")
+        sys.exit(1)
+
+
+def _rewrap_integrations(s, ring, failed: list[str]) -> int:  # noqa: ANN001
+    """Integration tokens (crypto.encrypt_secret: aad "<purpose>:<owner>"). The binding is tried from the known
+    purposes; values that match none are reported, not dropped. Secrets nested in `meta` are not covered."""
+    from . import crypto
+    from .models import IntegrationConnection, IntegrationSettings
+    from .models.integrations import ORG_OWNER
+
+    def rewrap(value: str | None, candidates: list[str], label: str) -> str | None:
+        if not value or ring.kid_of(value) == ring.active:
+            return None
+        for aad in candidates:
+            try:
+                plain = ring.decrypt(value, aad)
+            except crypto.CryptoError:
+                continue
+            return ring.encrypt(plain, aad)
+        failed.append(label)
+        return None
+
+    n = 0
+    for row in s.exec(select(IntegrationConnection)).all():
+        owner = row.org_id if row.owner_key == ORG_OWNER else row.owner_key
+        for field, whats in (("access_token_enc", ("access", "app-password")), ("refresh_token_enc", ("refresh",))):
+            cands = [f"integration:{row.provider}:{w}:{o}" for w in whats for o in dict.fromkeys((owner, row.org_id))]
+            new = rewrap(getattr(row, field), cands, f"integration_connections.{field}:{row.id}")
+            if new:
+                setattr(row, field, new)
+                s.add(row)
+                n += 1
+    for row in s.exec(select(IntegrationSettings)).all():
+        new = rewrap(row.webhook_secret_enc, [f"integration:webhook-secret:{row.org_id}"],
+                     f"integration_settings.webhook_secret_enc:{row.org_id}")
+        if new:
+            row.webhook_secret_enc = new
+            s.add(row)
+            n += 1
+    return n
 
 
 def new_key(_: argparse.Namespace) -> None:

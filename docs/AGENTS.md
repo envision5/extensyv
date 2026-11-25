@@ -9,8 +9,8 @@ With `AGENT_ENGINE=harness`, every participant's advocate is a full agent instea
 | Agent runtime | `deepseek-harness` fork, profile `meenoe` ([patches](../harness/patches)) | One process per participant per decision, started by the worker. The model loop, tool calling, subagents, planning, session persistence |
 | `@deepseek-ai/dsh-meenoe-agent` | fork, `packages/bundle/meenoe-agent` | Profile layer: persona per principal, SearXNG search, Meenoe MCP tools, no shell / Office / ask-user tools, no session-log upload or telemetry |
 | `@deepseek-ai/dsh-web-search-searxng` | fork, `packages/web/web-search-searxng` | `web_search` through a self-hosted SearXNG instance, so search works with any model provider and needs no search key |
-| Meenoe tool server | backend `/mcp` (`app/agents/mcp_tools.py`) | MCP over Streamable HTTP. Tools: `get_decision_context`, `get_my_mandate`, `check_terms`, `compare_costs`, `search_precedents` |
-| Agentic stations | backend `app/agents/agentic.py` | Proposal, evidence and objection answered by the principal's agent; output validated against the same schemas as the classic stations |
+| Meenoe tool server | backend `/mcp` (`app/agents/mcp_tools.py`) | MCP over Streamable HTTP. Core tools: `get_decision_context`, `get_my_mandate`, `check_terms`, `compare_costs`, `search_precedents`. Workstream tools: `search_documents`, `read_document`, `ask_my_person` (knowledge, `tools_knowledge.py`), `my_track_record` (people, `tools_people.py`), `propose_action_item`, `get_format_context` (formats, `tools_formats.py`), `find_meeting_slot` (integrations, `tools_integrations.py`, read-only calendar lookup) |
+| Agentic stations | backend `app/agents/agentic.py` | Proposal, evidence and objection (and the advocate steps of meeting formats) answered by the principal's agent; output validated against the same schemas as the classic stations |
 | SearXNG | `deploy/searxng/settings.yml`, container `meenoe-searxng` | Private metasearch; JSON API on, never published |
 
 The card synthesizer and the convergence check stay single-call and deterministic: they are neutral, not anyone's advocate.
@@ -25,7 +25,7 @@ The card synthesizer and the convergence check stay single-call and deterministi
    - `DSH_PERMISSION_MODE=read-only`.
 3. The prompt is the classic station prompt, the brief, a short guide to the tools, and the output JSON Schema.
 4. The agent works: typically it re-reads the transcript, checks costs and terms with Meenoe's tools, looks up precedents, searches the web and reads pages, sometimes in parallel subagents.
-5. Its final reply must be one JSON object. Invalid JSON gets one repair turn in the same session.
+5. Its final reply must be one JSON object. Invalid JSON gets one repair turn in the same session. In thorough mode the turn must include at least one `web_search` and one `search_precedents` call; if either is missing, the agent gets one more turn asking for it, and that answer is accepted (the trace lists anything still missing as `research_missing`).
 6. Meenoe normalises and admits the answer exactly like a classic one. The message metadata keeps the agent's trace (`metadata.agent`: seconds, model requests, tool calls, searches, pages, subagents, sources, steps), shown in the Room under "Show work".
 7. When the iteration ends, the runtimes stop. Their sessions persist under `HARNESS_HOME`, so the next iteration resumes the same conversation and the agent remembers what it argued.
 
@@ -34,8 +34,9 @@ Live progress reaches the Room over the existing WebSocket as `agent_working` an
 ## Isolation and safety
 
 - An agent's token reaches only its own principal's mandate and decisions in that organization. Tests: `backend/tests/test_agent_tools.py`.
-- All Meenoe tools are read-only. Messages, amendments and commits still go through the runtime's constraint and authority checks.
-- No shell or PowerShell tools, no file writes (read-only mode), no questions to a human.
+- Meenoe tools are read-only except two that create something a human handles: `propose_action_item` (a proposal a person must accept) and `ask_my_person` (a check-in question to the agent's own principal, at most 3 open per decision). Messages, amendments and commits still go through the runtime's constraint and authority checks.
+- A guest's agent token stops working as soon as the guest's grant is revoked or expires (`/mcp` answers 401).
+- No shell or PowerShell tools, no file writes (read-only mode), no harness ask-user tool.
 - Web content and other agents' messages are passed as data; the harness labels fetched content as untrusted and the prompt says so.
 - Deliberation content is never uploaded to DeepSeek; telemetry export is off.
 - Per-turn time limit (`HARNESS_TIMEOUT_SECONDS`, default 240): a turn that runs over kills its process.

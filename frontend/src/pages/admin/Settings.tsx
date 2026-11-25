@@ -26,7 +26,7 @@ function SettingsForm({ org }: { org: Org }) {
     onSuccess: (o) => qc.setQueryData(['org'], o),
   })
   return (
-    <Section title="Settings" description="Limits and provisioning rules for the whole organization.">
+    <Section layout="settings" title="Settings" description="Limits and provisioning rules for the whole organization.">
       <form
         className="max-w-lg space-y-6"
         onSubmit={(e) => {
@@ -48,9 +48,9 @@ function SettingsForm({ org }: { org: Org }) {
             <option value="auditor">auditor</option>
           </Select>
         </Field>
-        {!valid && <p className="text-caption text-accent">Limits must be whole numbers of 1 or more, or empty.</p>}
+        {!valid && <p className="text-sm text-danger">Limits must be whole numbers of 1 or more, or empty.</p>}
         <ErrorNote error={save.error} />
-        {save.isSuccess && <Notice tone="approve" role="status">Saved.</Notice>}
+        {save.isSuccess && <Notice tone="success" role="status">Saved.</Notice>}
         <Button type="submit" variant="primary" disabled={!valid || save.isPending} data-testid="save-settings">Save settings</Button>
       </form>
     </Section>

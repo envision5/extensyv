@@ -1,195 +1,287 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowRight, Check, Lock, Scale } from 'lucide-react'
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Copy, Download, Ellipsis, LayoutList, Lock, Play, ScrollText, Scale, SquarePen, Users } from 'lucide-react'
 import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
-import { Avatar, BackLink, Badge, Button, ErrorNote, Loading, Notice, PageHeader, Section, Select, buttonClass, cn } from '../components/ui'
-import { decisionState, meenoeTone, when } from '../lib/format'
-import type { Authority } from '../types'
+import { usePendingCards } from '../api/queries'
+import {
+  Avatar, Badge, Button, ButtonLink, DataTable, EmptyState, ErrorNote, ErrorState, LinkTabs, Menu, MenuContent, MenuItem,
+  MenuSeparator, MenuTrigger, Notice, PageHeader, Panel, PanelHeader, RelTime, Select, Sep, Skeleton, SkeletonGroup, cn, useToast,
+  type Column,
+} from '../components/ui'
+import { Tooltip } from '../components/ui/overlay'
+import { useBreadcrumbs } from '../components/shell/crumbs'
+import { MEENOE_STATUS_LABEL, decisionState, formatLabel, fullDate, meenoeTone, num, plural } from '../lib/format'
+import { decidedCount, nextStep, whenLabel } from '../lib/meenoe'
+import type { Authority, DecisionSummary, Meenoe, Participant } from '../types'
 
-const STAGES = [
-  { key: 'setup', label: 'Set mandates' },
-  { key: 'locked', label: 'Locked' },
-  { key: 'running', label: 'Deliberating' },
-  { key: 'closed', label: 'Closed' },
-] as const
+export function useMeenoe(id: string) {
+  const poll = usePollWhenOffline()
+  return useQuery({ queryKey: ['meenoe', id], queryFn: () => api.meenoe(id), refetchInterval: poll, enabled: !!id })
+}
 
-export default function MeenoePage() {
+const CONSTRAINT_KIND: Record<string, string> = {
+  max_amount: 'Amount cap', max_term_months: 'Term cap', approval_above: 'Approval', required_signoff: 'Sign-off',
+}
+const AUTHORITY: Record<Authority, string> = { decider: 'Decider', consulted: 'Consulted', informed: 'Informed' }
+
+function HeaderSkeleton() {
+  return (
+    <SkeletonGroup className="mb-6 space-y-2" label="Loading the Meenoe">
+      <Skeleton className="h-7 w-72" />
+      <Skeleton className="h-4 w-96 max-w-full" />
+      <Skeleton className="mt-5 h-8 w-64" />
+    </SkeletonGroup>
+  )
+}
+
+/** The Meenoe header and its tabs (Overview, Room, Ledger: routes, so each is a link); the tab renders below. */
+export default function MeenoeLayout() {
   const { id = '' } = useParams()
   const me = useMyId()
   const qc = useQueryClient()
-  const poll = usePollWhenOffline()
-  const { data: m, error } = useQuery({ queryKey: ['meenoe', id], queryFn: () => api.meenoe(id), refetchInterval: poll })
+  const toast = useToast()
+  const loc = useLocation()
+  const { data: m, error, refetch } = useMeenoe(id)
+  const tab = loc.pathname.endsWith('/room') ? 'Room' : loc.pathname.endsWith('/ledger') ? 'Ledger' : null
+  useBreadcrumbs([{ label: 'Meenoes', to: '/meenoes' }, { label: m?.title ?? 'Meenoe', to: tab ? `/meenoes/${id}` : undefined }, ...(tab ? [{ label: tab }] : [])])
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['meenoe', id] }); qc.invalidateQueries({ queryKey: ['meenoes'] }) }
+  const lockAll = useMutation({ mutationFn: () => api.lockAll(id), onSuccess: () => { refresh(); toast('All mandates are locked.', 'success') } })
+  const start = useMutation({ mutationFn: () => api.start(id), onSuccess: () => { refresh(); toast('Started. The agents are deliberating.', 'success') } })
+  if (error) return <ErrorState error={error} title="This Meenoe did not load" onRetry={() => refetch()} />
+  if (!m) return <HeaderSkeleton />
+  const isOwner = m.owner_id === me
+  const mine = m.participants.find((p) => p.user_id === me)
+  const owner = m.participants.find((p) => p.user_id === m.owner_id)?.name ?? 'Unknown'
+  const canStart = isOwner && (m.status === 'setup' || m.status === 'locked')
+  const copy = () => navigator.clipboard?.writeText(location.origin + `/meenoes/${id}`).then(() => toast('Link copied.'))
+  return (
+    <div>
+      <PageHeader
+        title={m.title} titleTestId="meenoe-title"
+        meta={
+          <>
+            <Badge tone={meenoeTone[m.status]}>
+              <span data-testid="meenoe-status" className="capitalize">{m.status}</span>
+            </Badge>
+            <span>{formatLabel(m.format)}</span>
+            <Sep /><span>Owner {owner}</span>
+            <Sep /><Tooltip content={fullDate(m.start_time)}><time dateTime={m.start_time}>{whenLabel(m).text}</time></Tooltip>
+            <Sep /><span className="tabular-nums">{m.duration_minutes} min</span>
+          </>
+        }
+        actions={
+          <>
+            {mine && mine.authority_level !== 'informed' && (
+              <ButtonLink to={`/meenoes/${id}/mandate`} data-testid="open-mandate" variant={m.status === 'setup' && !mine.locked && !canStart ? 'primary' : 'secondary'}>
+                <SquarePen aria-hidden className="h-4 w-4" strokeWidth={1.5} />
+                {mine.locked || m.status !== 'setup' ? 'View mandate' : mine.configured ? 'Edit mandate' : 'Write mandate'}
+              </ButtonLink>
+            )}
+            {isOwner && m.status === 'setup' && (
+              <Button onClick={() => lockAll.mutate()} loading={lockAll.isPending} data-testid="lock-all">
+                <Lock aria-hidden className="h-4 w-4" strokeWidth={1.5} />Lock all
+              </Button>
+            )}
+            {canStart && (
+              <Button variant="primary" onClick={() => start.mutate()} loading={start.isPending} disabled={m.decision_summaries.length === 0} data-testid="start-now">
+                {!start.isPending && <Play aria-hidden className="h-4 w-4" strokeWidth={1.5} />}Start now
+              </Button>
+            )}
+            <Menu>
+              <MenuTrigger asChild>
+                <Button aria-label="More actions" className="w-8 px-0 pointer-coarse:w-11"><Ellipsis aria-hidden className="h-4 w-4" strokeWidth={1.5} /></Button>
+              </MenuTrigger>
+              <MenuContent align="end">
+                <MenuItem asChild><Link to={`/meenoes/${id}/ledger`}><ScrollText aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} />Open the ledger</Link></MenuItem>
+                <MenuItem asChild><a href={api.ledgerExportUrl(id)} download><Download aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} />Export the ledger (JSON)</a></MenuItem>
+                <MenuSeparator />
+                <MenuItem onSelect={copy}><Copy aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} />Copy link</MenuItem>
+              </MenuContent>
+            </Menu>
+          </>
+        }
+      />
+      <ErrorNote error={lockAll.error ?? start.error} />
+      <LinkTabs
+        label="Meenoe" className="mb-5"
+        items={[
+          { to: `/meenoes/${id}`, label: 'Overview', end: true, testid: 'tab-overview' },
+          { to: `/meenoes/${id}/room`, label: 'Room', testid: 'open-room' },
+          { to: `/meenoes/${id}/ledger`, label: 'Ledger', testid: 'tab-ledger' },
+        ]}
+      />
+      <Outlet />
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- overview */
+
+function Invite({ m }: { m: Meenoe }) {
+  const qc = useQueryClient()
   const users = useQuery({ queryKey: ['users'], queryFn: api.users })
   const [inviteId, setInviteId] = useState('')
   const [level, setLevel] = useState<Authority>('consulted')
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['meenoe', id] }); qc.invalidateQueries({ queryKey: ['meenoes'] }) }
-  const lockAll = useMutation({ mutationFn: () => api.lockAll(id), onSuccess: refresh })
-  const start = useMutation({ mutationFn: () => api.start(id), onSuccess: refresh })
-  const invite = useMutation({ mutationFn: () => api.invite(id, inviteId, level), onSuccess: () => { setInviteId(''); refresh() } })
-  if (error) return <ErrorNote error={error} />
-  if (!m) return <Loading />
-  const isOwner = m.owner_id === me
-  const mine = m.participants.find((p) => p.user_id === me)
-  const locked = m.participants.filter((p) => p.locked).length
+  const invite = useMutation({
+    mutationFn: () => api.invite(m.id, inviteId, level),
+    onSuccess: () => { setInviteId(''); qc.invalidateQueries({ queryKey: ['meenoe', m.id] }); qc.invalidateQueries({ queryKey: ['meenoes'] }) },
+  })
   const invitable = users.data?.filter((u) => !m.participants.some((p) => p.user_id === u.id)) ?? []
-  const live = m.status === 'running' || m.status === 'closed'
-  const at = STAGES.findIndex((s) => s.key === m.status)
-  const owner = m.participants.find((p) => p.user_id === m.owner_id)?.name
+  if (!invitable.length) return null
   return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader
-        back={<BackLink to="/">All Meenoes</BackLink>}
-        eyebrow={<Badge tone={meenoeTone[m.status]} data-testid="meenoe-status">{m.status}</Badge>}
-        title={m.title} titleTestId="meenoe-title"
-        lead={m.objective}
-        actions={
-          <>
-            {live && (
-              <Link to={`/meenoes/${id}/room`} className={buttonClass('primary')} data-testid="open-room">
-                Open the Room<ArrowRight aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-              </Link>
-            )}
-            <Link to={`/meenoes/${id}/ledger`} className={buttonClass('secondary')}>Ledger</Link>
-          </>
-        }
-      >
-        <p className="mt-2 text-caption text-muted tabular-nums">
-          Starts {when(m.start_time)} · {m.duration_minutes} min · owner {owner}
-        </p>
-      </PageHeader>
+    <form className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3" onSubmit={(e) => { e.preventDefault(); if (inviteId) invite.mutate() }}>
+      <Select value={inviteId} onChange={(e) => setInviteId(e.target.value)} aria-label="Person to invite" className="min-w-48 flex-1">
+        <option value="">Invite someone…</option>
+        {invitable.map((u) => <option key={u.id} value={u.id}>{u.name}{u.title ? ` · ${u.title}` : ''}</option>)}
+      </Select>
+      <Select value={level} onChange={(e) => setLevel(e.target.value as Authority)} aria-label="Authority" className="w-36">
+        <option value="consulted">Consulted</option><option value="decider">Decider</option><option value="informed">Informed</option>
+      </Select>
+      <Button type="submit" disabled={!inviteId} loading={invite.isPending}>Add</Button>
+      <div className="w-full empty:hidden"><ErrorNote error={invite.error} /></div>
+    </form>
+  )
+}
 
-      <ol className="mb-8 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4" aria-label="Lifecycle">
-        {STAGES.map((s, i) => (
-          <li key={s.key} aria-current={i === at ? 'step' : undefined}>
-            <div className={cn('h-[3px]', i < at ? 'bg-ink' : i === at ? 'bg-accent' : 'bg-rule')} />
-            <div className="flex items-center gap-2 pt-2 text-caption">
-              <span className={cn('font-mono text-micro', i <= at ? 'text-ink' : 'text-muted')}>{i + 1}</span>
-              <span className={cn(i === at ? 'font-semibold text-ink' : i < at ? 'text-ink' : 'text-muted')}>{s.label}</span>
-              {i < at && <Check aria-hidden className="h-4 w-4 text-ink" strokeWidth={2} />}
-            </div>
-          </li>
-        ))}
-      </ol>
+export function MeenoeOverview() {
+  const { id = '' } = useParams()
+  const me = useMyId()
+  const nav = useNavigate()
+  const { data: m } = useMeenoe(id)
+  const cards = usePendingCards()
+  if (!m) return null
+  const isOwner = m.owner_id === me
+  const live = m.status === 'running' || m.status === 'closed'
+  const step = nextStep(m, me, cards.data ?? [])
+  const locked = m.participants.filter((p) => p.locked).length
+  const nameOf = (uid: string) => m.participants.find((p) => p.user_id === uid)?.name ?? uid
 
-      <div className="space-y-4">
-        {m.status === 'setup' && mine && (
+  const decisionCols: Column<DecisionSummary>[] = [
+    {
+      id: 'title', header: 'Decision', sort: (d) => d.title,
+      cell: (d) => live
+        ? <Link to={`/meenoes/${id}/room?d=${d.id}`} className="font-medium text-fg hover:underline">{d.title}</Link>
+        : <span className="font-medium text-fg">{d.title}</span>,
+    },
+    {
+      id: 'decider', header: 'Decider', width: '12rem', hideBelow: 'sm',
+      cell: (d) => <span className="flex items-center gap-2 text-sm"><Avatar name={nameOf(d.decider_id)} size="xs" />{nameOf(d.decider_id)}</span>,
+    },
+    { id: 'status', header: 'Status', width: '11rem', cell: (d) => { const s = decisionState(d.status, d.phase); return <Badge tone={s.tone}>{s.label}</Badge> } },
+  ]
+  const peopleCols: Column<Participant>[] = [
+    {
+      id: 'name', header: 'Person', sort: (p) => p.name,
+      cell: (p) => (
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Avatar name={p.name} size="sm" />
+          <span className="min-w-0">
+            <span className="block truncate font-medium text-fg">{p.name}{p.user_id === me && <span className="ml-1.5 font-normal text-muted">(you)</span>}</span>
+            <span className="block truncate text-sm text-muted">{p.title || p.roles.join(', ') || '—'}</span>
+          </span>
+        </span>
+      ),
+    },
+    {
+      id: 'authority', header: 'Authority', width: '8rem', sort: (p) => p.authority_level,
+      cell: (p) => <span className="text-sm text-fg">{AUTHORITY[p.authority_level]}{p.user_id === m.owner_id && <span className="text-muted"> · owner</span>}</span>,
+    },
+    {
+      id: 'mandate', header: 'Mandate', width: '8rem',
+      cell: (p) => p.locked ? <Badge tone="success" icon={Lock}>Locked</Badge> : p.configured ? <Badge tone="info">Ready</Badge> : <Badge>Not set</Badge>,
+    },
+    {
+      id: 'agent', header: 'Agent', width: '9rem', hideBelow: 'md',
+      cell: (p) => (
+        <span className="flex items-center gap-2 text-sm">
+          <Avatar name={p.name} agent userId={p.user_id} size="xs" />
+          {p.agent_state === 'frozen' ? <Badge tone="warning">Frozen</Badge> : <span className="text-muted">Active</span>}
+        </span>
+      ),
+    },
+  ]
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="min-w-0 space-y-6">
+        {step.needsMe && m.status !== 'closed' && (
           <Notice
-            tone={mine.locked ? 'approve' : 'warn'}
-            action={
-              <Link
-                to={`/meenoes/${id}/mandate`} data-testid="open-mandate"
-                className={buttonClass(mine.locked ? 'secondary' : 'primary')}
-              >
-                {mine.locked ? 'View my mandate' : 'Set my mandate'}
-              </Link>
-            }
+            tone="warning"
+            action={step.to && !step.to.endsWith(`/meenoes/${id}`) && <ButtonLink size="sm" variant="primary" to={step.to}>{step.to.startsWith('/inbox') ? 'Open card' : step.to.endsWith('/mandate') ? 'Open mandate' : 'Open'}</ButtonLink>}
           >
-            {mine.locked
-              ? <>Your mandate is locked. Waiting for the others: <span className="tabular-nums">{locked} of {m.participants.length}</span> locked.</>
-              : <><strong className="font-semibold">Your mandate is not locked.</strong> Set what your agent argues for, then lock it. At the start time, unlocked mandates are locked as they are.</>}
+            <span className="font-medium">{step.text}.</span>{' '}
+            {step.to?.startsWith('/inbox') && <span className="text-muted">The agents are waiting for your answer on the card.</span>}
+            {m.status === 'setup' && <span className="text-muted">{locked} of {m.participants.length} mandates are locked; unlocked ones lock as they are at the start time.</span>}
+            {m.status === 'locked' && <span className="text-muted">All mandates are locked. Start now or let it start <RelTime iso={m.start_time} />.</span>}
           </Notice>
         )}
-        {isOwner && (m.status === 'setup' || m.status === 'locked') && (
-          <Notice
-            tone="neutral"
-            action={
-              <div className="flex flex-wrap gap-2">
-                {m.status === 'setup' && (
-                  <Button onClick={() => lockAll.mutate()} disabled={lockAll.isPending} data-testid="lock-all">
-                    <Lock aria-hidden className="h-4 w-4" strokeWidth={1.75} />Lock all mandates
-                  </Button>
-                )}
-                <Button variant="primary" onClick={() => start.mutate()} disabled={start.isPending || m.decision_summaries.length === 0} data-testid="start-now">Start now</Button>
+        {m.objective && (
+          <section aria-labelledby="objective">
+            <h2 id="objective" className="mb-1 text-sm font-medium text-muted">Objective</h2>
+            <p className="max-w-[72ch] text-md text-fg">{m.objective}</p>
+          </section>
+        )}
+        <Panel>
+          <PanelHeader title={`Decisions · ${decidedCount(m)} of ${m.decision_summaries.length} closed`} />
+          <DataTable
+            caption="Decisions" columns={decisionCols} rows={m.decision_summaries} rowKey={(d) => d.id}
+            onOpen={live ? (d) => nav(`/meenoes/${id}/room?d=${d.id}`) : undefined}
+            empty={<EmptyState compact icon={LayoutList} title="No decisions yet">A Meenoe needs at least one decision before it can start.</EmptyState>}
+          />
+        </Panel>
+        <Panel>
+          <PanelHeader title={`Participants · ${plural(m.participants.length, 'person', 'people')}`} action={<span className="text-sm text-muted tabular-nums">{locked}/{m.participants.length} locked</span>} />
+          <div data-testid="participants">
+            <DataTable caption="Participants" columns={peopleCols} rows={m.participants} rowKey={(p) => p.user_id}
+              empty={<EmptyState compact icon={Users} title="Nobody invited yet" />} />
+          </div>
+          {isOwner && m.status === 'setup' && <Invite m={m} />}
+        </Panel>
+      </div>
+
+      <aside className="min-w-0 space-y-6">
+        <Panel>
+          <PanelHeader title="Details" />
+          <dl className="divide-y divide-border px-4 text-sm">
+            {([
+              ['Format', formatLabel(m.format)],
+              ['Status', MEENOE_STATUS_LABEL[m.status]],
+              ['Owner', nameOf(m.owner_id)],
+              ['Starts', <time key="s" dateTime={m.start_time} title={fullDate(m.start_time)}>{new Date(m.start_time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>],
+              ['Duration', `${num(m.duration_minutes)} min`],
+              ['Created', <RelTime key="c" iso={m.created_at} />],
+            ] as const).map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 py-2">
+                <dt className="text-muted">{k}</dt><dd className="text-right text-fg">{v}</dd>
               </div>
-            }
-          >
-            {m.status === 'setup' ? <><span className="tabular-nums">{locked} of {m.participants.length}</span> mandates locked.</> : 'All mandates are locked.'}{' '}
-            As the owner you can run the Meenoe now instead of waiting for the start time.
-          </Notice>
+            ))}
+          </dl>
+        </Panel>
+        {m.agenda.length > 0 && (
+          <Panel>
+            <PanelHeader title="Agenda" />
+            <ol className="space-y-1.5 px-4 py-3 text-sm text-fg">
+              {m.agenda.map((a, i) => (
+                <li key={i} className="flex gap-2.5"><span className="w-4 shrink-0 text-right text-muted tabular-nums">{i + 1}</span>{a}</li>
+              ))}
+            </ol>
+          </Panel>
         )}
-        <ErrorNote error={lockAll.error ?? start.error} />
-      </div>
-
-      <div className="mt-12 grid gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="space-y-12">
-          <Section title="Decisions">
-            <ul className="divide-y divide-rule border-b border-rule">
-              {m.decision_summaries.map((d) => {
-                const s = decisionState(d.status, d.phase)
-                const decider = m.participants.find((p) => p.user_id === d.decider_id)
-                return (
-                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-4">
-                    <div className="min-w-0">
-                      {live
-                        ? <Link to={`/meenoes/${id}/room?d=${d.id}`} className="font-serif text-heading font-medium text-ink hover:underline">{d.title}</Link>
-                        : <div className="font-serif text-heading font-medium text-ink">{d.title}</div>}
-                      <div className="text-caption text-muted">Decider: {decider?.name}</div>
-                    </div>
-                    <Badge tone={s.tone}>{s.label}</Badge>
-                  </li>
-                )
-              })}
-              {m.decision_summaries.length === 0 && <li className="py-4 text-body text-muted">No decisions yet.</li>}
-            </ul>
-          </Section>
-          {m.agenda.length > 0 && (
-            <Section title="Agenda">
-              <ol className="list-decimal space-y-1 pl-6 text-body text-ink marker:text-muted marker:tabular-nums">
-                {m.agenda.map((a, i) => <li key={i} className="pl-2">{a}</li>)}
-              </ol>
-            </Section>
-          )}
-        </div>
-        <div className="space-y-12">
-          <Section title="Constraints" description="Set by the owner. Enforced by the runtime, not by prompt.">
-            <ul className="divide-y divide-rule border-b border-rule text-body" data-testid="constraints">
-              {m.constraints.map((c, i) => (
-                <li key={i} className="flex gap-2 py-2 text-ink">
-                  <Scale aria-hidden className="mt-1 h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />{c.label}
-                </li>
-              ))}
-              {m.constraints.length === 0 && <li className="py-2 text-muted">None.</li>}
-            </ul>
-          </Section>
-          <Section title="Participants">
-            <ul className="divide-y divide-rule border-b border-rule" data-testid="participants">
-              {m.participants.map((p) => (
-                <li key={p.user_id} className="flex items-center gap-4 py-2">
-                  <Avatar name={p.name} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-body font-medium text-ink">
-                      {p.name}{p.user_id === m.owner_id && <span className="ml-2 text-caption font-normal text-muted">owner</span>}
-                    </div>
-                    <div className="truncate text-caption text-muted">{p.authority_level}{p.roles.length > 0 && ` · ${p.roles.join(', ')}`}</div>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <Badge tone={p.locked ? 'approve' : p.configured ? 'ink' : 'neutral'}>{p.locked ? 'locked' : p.configured ? 'ready' : 'not set'}</Badge>
-                    {p.agent_state === 'frozen' && <Badge tone="warn">frozen</Badge>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {isOwner && m.status === 'setup' && invitable.length > 0 && (
-              <form className="mt-4 space-y-2" onSubmit={(e) => { e.preventDefault(); if (inviteId) invite.mutate() }}>
-                <div className="text-caption font-semibold text-ink">Invite someone</div>
-                <Select value={inviteId} onChange={(e) => setInviteId(e.target.value)} aria-label="Invite">
-                  <option value="">Choose a person…</option>
-                  {invitable.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                </Select>
-                <div className="flex gap-2">
-                  <Select value={level} onChange={(e) => setLevel(e.target.value as Authority)} aria-label="Authority">
-                    <option value="consulted">Consulted</option><option value="decider">Decider</option><option value="informed">Informed</option>
-                  </Select>
-                  <Button type="submit" disabled={!inviteId || invite.isPending}>Add</Button>
-                </div>
-                <ErrorNote error={invite.error} />
-              </form>
-            )}
-          </Section>
-        </div>
-      </div>
+        <Panel>
+          <PanelHeader title="Constraints" action={<span className="text-xs text-muted">enforced by the runtime</span>} />
+          <dl className="divide-y divide-border px-4 text-sm" data-testid="constraints">
+            {m.constraints.map((c, i) => (
+              <div key={i} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 py-2">
+                <dt className="flex items-center gap-1.5 text-muted"><Scale aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />{CONSTRAINT_KIND[c.kind] ?? c.kind}</dt>
+                <dd className={cn('text-fg')}>{c.label}</dd>
+              </div>
+            ))}
+            {m.constraints.length === 0 && <p className="py-3 text-muted">None. The agents argue freely within their mandates.</p>}
+          </dl>
+        </Panel>
+      </aside>
     </div>
   )
 }

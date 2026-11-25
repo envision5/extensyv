@@ -5,7 +5,7 @@ import { Badge, Button, ErrorNote, Field, Input, Loading, Notice, Section, Selec
 import { ROLE_TONE, type Tone, when } from '../../lib/format'
 import type { Member, OrgRole } from '../../types'
 
-const STATUS_TONE: Record<Member['status'], Tone> = { invited: 'warn', active: 'approve', deactivated: 'neutral' }
+const STATUS_TONE: Record<Member['status'], Tone> = { invited: 'warning', active: 'success', deactivated: 'neutral' }
 
 export const parseRoles = (s: string) => [...new Set(s.split(',').map((r) => r.trim().toLowerCase()).filter(Boolean))]
 
@@ -35,7 +35,7 @@ function InviteForm({ myRole }: { myRole: OrgRole }) {
     },
   })
   return (
-    <Section title="Invite someone" description="They join on their first sign-in, with the role you choose here.">
+    <Section layout="settings" title="Invite someone" description="They join on their first sign-in, with the role you choose here.">
       <form className="max-w-2xl space-y-6" onSubmit={(e) => { e.preventDefault(); if (email.trim()) invite.mutate() }}>
         <div className="grid gap-6 sm:grid-cols-2">
           <Field label="Work email"><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@company.com" data-testid="invite-email" /></Field>
@@ -48,7 +48,7 @@ function InviteForm({ myRole }: { myRole: OrgRole }) {
           <Field label="Functional roles" hint="Comma-separated, e.g. legal, finance."><Input value={functional} onChange={(e) => setFunctional(e.target.value)} /></Field>
         </div>
         <ErrorNote error={invite.error} />
-        {invite.data && <Notice tone="approve" role="status">Invited {invite.data.email}. They join on their first sign-in.</Notice>}
+        {invite.data && <Notice tone="success" role="status">Invited {invite.data.email}. They join on their first sign-in.</Notice>}
         <Button type="submit" variant="primary" disabled={!email.trim() || invite.isPending} data-testid="invite-submit">Send invitation</Button>
       </form>
     </Section>
@@ -75,8 +75,8 @@ function MemberRow({ m, myId, myRole }: { m: Member; myId: string; myRole: OrgRo
     <>
       <tr className="align-top" data-testid={`member-${m.email ?? m.user_id}`}>
         <td className={TD}>
-          <div className="font-medium text-ink">{m.name || '—'}{self && <span className="ml-2 text-caption text-muted">(you)</span>}</div>
-          <div className="text-caption text-muted">{m.email ?? '—'}{m.title && ` · ${m.title}`}</div>
+          <div className="font-medium text-fg">{m.name || '—'}{self && <span className="ml-2 text-sm text-muted">(you)</span>}</div>
+          <div className="text-sm text-muted">{m.email ?? '—'}{m.title && ` · ${m.title}`}</div>
         </td>
         <td className={TD}>
           {canEditRole ? (
@@ -94,13 +94,13 @@ function MemberRow({ m, myId, myRole }: { m: Member; myId: string; myRole: OrgRo
         </td>
         <td className={TD}>
           <Badge tone={STATUS_TONE[m.status]}>{m.status}</Badge>
-          <div className="mt-1 text-caption text-muted">{m.source}</div>
+          <div className="mt-1 text-sm text-muted">{m.source}</div>
         </td>
-        <td className={`${TD} text-caption text-muted tabular-nums`}>{m.last_login_at ? when(m.last_login_at) : 'never'}</td>
+        <td className={`${TD} text-sm text-muted tabular-nums`}>{m.last_login_at ? when(m.last_login_at) : 'never'}</td>
         <td className="py-2 text-right whitespace-nowrap">
           {!self && m.status !== 'deactivated' && <Button size="sm" disabled={busy} onClick={() => deactivate.mutate()}>Deactivate</Button>}
           {!self && m.status === 'deactivated' && <Button size="sm" disabled={busy} onClick={() => reactivate.mutate()}>Reactivate</Button>}
-          {!self && myRole === 'owner' && <Button size="sm" variant="quiet" className="ml-1 !text-accent" disabled={busy} aria-expanded={erasing} onClick={() => setErasing(!erasing)}>Erase…</Button>}
+          {!self && myRole === 'owner' && <Button size="sm" variant="quiet" className="ml-1 !text-danger" disabled={busy} aria-expanded={erasing} onClick={() => setErasing(!erasing)}>Erase…</Button>}
         </td>
       </tr>
       {(erasing || error) && (
@@ -108,9 +108,9 @@ function MemberRow({ m, myId, myRole }: { m: Member; myId: string; myRole: OrgRo
           <td colSpan={6} className="pb-4">
             <ErrorNote error={error} />
             {erasing && (
-              <form className="mt-2 space-y-4 rounded-md bg-accent-soft p-4"
+              <form className="mt-2 space-y-4 rounded-md bg-danger-subtle p-4"
                 onSubmit={(e) => { e.preventDefault(); if (confirm === confirmText) erase.mutate() }}>
-                <p className="text-body text-ink">
+                <p className="text-base text-fg">
                   Erasing removes {m.name || 'this person'}'s personal data and cannot be undone. Decision records keep only a pseudonymous id.
                   Type <strong>{confirmText}</strong> to confirm.
                 </p>

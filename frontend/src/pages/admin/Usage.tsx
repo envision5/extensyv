@@ -12,7 +12,7 @@ export default function UsagePage() {
       <ErrorNote error={usage.error} />
       {usage.data && (
         <>
-          <p className="mb-6 text-body text-ink" data-testid="usage-budget">
+          <p className="mb-6 text-base text-fg" data-testid="usage-budget">
             Monthly call budget: <span className="font-semibold tabular-nums">{budget ? n(budget) : 'no limit'}</span>.
           </p>
           {usage.data.months.length === 0 ? <EmptyState title="No model calls recorded yet" /> : (
@@ -27,11 +27,11 @@ export default function UsagePage() {
                       <td className={`${TD} font-medium tabular-nums`}>{m.month}</td>
                       <td className={`${TD} text-right tabular-nums`}>
                         {n(m.calls)}
-                        {budget ? <span className="ml-2 text-caption text-muted">({Math.round((m.calls / budget) * 100)}%)</span> : null}
+                        {budget ? <span className="ml-2 text-sm text-muted">({Math.round((m.calls / budget) * 100)}%)</span> : null}
                       </td>
                       <td className={`${TD} text-right tabular-nums`}>{n(m.prompt_tokens)}</td>
                       <td className={`${TD} text-right tabular-nums`}>{n(m.completion_tokens)}</td>
-                      <td className={`${TD} pl-4 text-caption text-muted tabular-nums`}>
+                      <td className={`${TD} pl-4 text-sm text-muted tabular-nums`}>
                         {Object.entries(m.by_station).map(([k, v]) => `${k}: ${n(v)}`).join(' · ') || '—'}
                       </td>
                     </tr>

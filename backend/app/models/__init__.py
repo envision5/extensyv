@@ -14,7 +14,7 @@ from .identity import (
     ScimGroup,
     ScimToken,
 )
-from .ledger import LedgerEvent
+from .ledger import ChainHead, LedgerEvent
 from .mandate import Mandate
 from .meenoe import Meenoe
 from .message import DeliberationMessage
@@ -27,7 +27,7 @@ from .integrations import *  # noqa: F401,F403
 from .knowledge import *  # noqa: F401,F403
 from .people import *  # noqa: F401,F403
 
-__all__ = ["ADMIN_ROLES", "ORG_ROLES", "AuditEvent", "AuthSession", "BusIdentity", "Card", "Commitment", "Counter",
+__all__ = ["ADMIN_ROLES", "ORG_ROLES", "AuditEvent", "AuthSession", "BusIdentity", "Card", "ChainHead", "Commitment", "Counter",
            "Decision", "DeliberationMessage", "EmailOutbox", "Identity", "Job", "Lease", "LedgerEvent", "LlmUsage",
            "LoginState", "Mandate", "Meenoe", "Membership", "OrgLlmConfig", "Organization", "ScimGroup", "ScimToken",
            "Signoff", "UserKey", "Vote", "Webhook", "WebhookDelivery",

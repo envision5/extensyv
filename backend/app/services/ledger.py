@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from ..db import session_scope
 from ..events import hub
@@ -59,6 +59,9 @@ def record(
             prev_hash=prev,
         )
         ev.hash = _digest(prev, ev)
+        chain.advance_head(s, f"ledger:{meenoe_id}", org_id, ev.hash,
+                           lambda: s.exec(select(func.count()).select_from(LedgerEvent)
+                                          .where(LedgerEvent.meenoe_id == meenoe_id)).one())
         s.add(ev)
         s.commit()
     hub.publish({"type": "ledger_event", "meenoe_id": meenoe_id, "decision_id": decision_id,
@@ -74,11 +77,29 @@ def list_events(s: Session, meenoe_id: str, decision_id: str | None = None) -> l
 
 
 def verify(s: Session, meenoe_id: str) -> dict[str, Any]:
-    """Recompute the chain. `ok` is False and `broken_at` names the first bad event if anything was altered."""
-    prev = GENESIS
-    events = list_events(s, meenoe_id)
-    for ev in events:
-        if ev.prev_hash != prev or ev.hash != _digest(prev, ev):
-            return {"ok": False, "events": len(events), "broken_at": ev.id, "head": None}
-        prev = ev.hash
-    return {"ok": True, "events": len(events), "broken_at": None, "head": prev}
+    """Recompute the chain and compare it with its recorded head.
+
+    `ok` is False when an event was edited or removed from the middle (`broken_at` names the first bad event and
+    `reason` is "edited"), or when the newest events were removed or the recorded head does not match (`reason` is
+    "truncated", "head_mismatch" or "anchor_invalid"). `anchored: false` means the chain predates head recording;
+    it is not an error. `length` and `head` can be pinned outside the database."""
+    walked: dict[str, Any] = {}
+
+    def walk() -> tuple[int, str]:
+        prev = GENESIS
+        events = list_events(s, meenoe_id)
+        walked["events"] = len(events)
+        for ev in events:
+            if ev.prev_hash != prev or ev.hash != _digest(prev, ev):
+                walked["broken_at"] = ev.id
+                return len(events), prev
+            prev = ev.hash
+        walked.pop("broken_at", None)
+        return len(events), prev
+
+    anchor = chain.check_anchor(s, f"ledger:{meenoe_id}", walk)
+    broken = walked.get("broken_at")
+    reason = "edited" if broken else anchor["reason"]
+    return {"ok": reason is None, "events": walked.get("events", 0), "broken_at": broken,
+            "head": None if broken else anchor["head"], "length": anchor["length"],
+            "anchored": anchor["anchored"], "reason": reason}

@@ -25,6 +25,19 @@ class LedgerEvent(SQLModel, table=True):
     hash: str = ""
 
 
+class ChainHead(SQLModel, table=True):
+    """The recorded length and head hash of one hash chain ("ledger:<meenoe_id>" or "audit:<org_id>"), kept with a
+    keyed MAC. Without it a chain with its newest rows deleted is still internally consistent. Rewritten on every
+    append, in the same transaction, so unlike the events it is not append-only."""
+    __tablename__ = "chain_heads"
+    chain_key: str = Field(primary_key=True)
+    org_id: str = Field(index=True)
+    length: int = 0
+    head_hash: str = ""
+    mac: str = ""
+    updated_at: datetime = created_field()
+
+
 @event.listens_for(LedgerEvent, "before_update")
 def _no_update(*_):  # noqa: ANN002
     raise RuntimeError("The ledger is append-only: events cannot be updated.")

@@ -1,0 +1,59 @@
+# Design: anchor the head of every hash chain
+
+## Approach
+
+Add one table, `chain_heads`, holding the latest `(length, head_hash)` of each chain plus a MAC. The append path
+updates it inside the transaction that inserts the event, under the lock that already serialises appends to that
+chain. `verify` compares the walked chain to the recorded head.
+
+```
+chain_heads
+  chain_key   text primary key      "ledger:<meenoe_id>" | "audit:<org_id>"
+  org_id      text, indexed         for row-level security
+  length      integer
+  head_hash   text
+  mac         text                  "<kid>.<hex hmac-sha256>" over "chain_key|length|head_hash"
+  updated_at  timestamptz
+```
+
+## Why this shape
+
+| Option | Detects tail truncation | Detects DB-only attacker | Cost |
+|---|---|---|---|
+| Head in the org audit log | Only until the audit tail is also cut | No | Couples two chains |
+| `chain_heads` row, unkeyed | Yes, against accidental loss | No: attacker updates the row too | One table |
+| `chain_heads` row + keyed MAC (chosen) | Yes | Yes, unless the keys are also stolen | One table, one HMAC |
+| External transparency log | Yes | Yes | New infrastructure, out of scope |
+
+The MAC key is derived from the active data-encryption key with a fixed label, so it is separate from the AES key
+use. The key id is stored in the MAC string, so keyring rotation keeps old anchors valid.
+
+## Components
+
+- `app/models/ledger.py`: `ChainHead` table (not append-only; it is rewritten on every append).
+- `app/crypto.py`: `mac(data)` and `check_mac(data, token)` on the keyring.
+- `app/services/chain.py`: `advance_head(...)`, `read_head(...)`, `check_anchor(...)`, shared by ledger and audit.
+- `app/services/ledger.py`, `app/services/audit.py`: call `advance_head` in `record`, `check_anchor` in `verify`.
+- `migrations/versions/0004_chain_heads.py`: table, RLS policy, grants, backfill of existing chains.
+
+## Verify result
+
+```
+{ ok, events, broken_at, head, length, anchored, reason }
+```
+
+`reason` is `null` when `ok` is true.
+
+## Backfill and legacy chains
+
+The migration computes `(count, last hash)` per chain and writes a head with a MAC. Databases created with
+`create_all` (development) have no heads for old rows. They report `anchored: false` until the next append creates
+the head from the current tail. This is trust-on-first-use, and `anchored: false` is visible, so it is not silent.
+
+## Testing
+
+- Unit: truncating the last event is reported as `truncated`; editing the head hash is `anchor_invalid`; a head
+  with a valid MAC for a longer chain than the rows is `truncated`.
+- Property: for any chain of length n in 1..30 and any k in 1..n deleted from the tail, `verify` fails.
+- Regression: the existing mid-chain edit and delete detections still fire first.
+- PostgreSQL (CI): parallel appends keep `length == count(*)`.

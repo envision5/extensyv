@@ -1,0 +1,40 @@
+# Requirements: anchor the head of every hash chain
+
+## Background
+
+The decision ledger (per Meenoe) and the security audit log (per organization) are hash chains. `verify` walks the
+rows and recomputes each hash, so editing a row or deleting a row in the middle is detected. Deleting the last N
+rows is not: the shorter chain is still internally consistent, so `verify` returns `ok: true`. This was found by an
+adversarial review of the running system (raw SQL against a copy of the demo database).
+
+## User stories
+
+1. As an auditor, I want `verify` to fail when the newest ledger events were deleted, so that "nothing was edited"
+   also covers "nothing was removed".
+2. As an organization owner, I want the expected chain length and head hash to be exportable, so that I can pin them
+   outside the database and detect a rollback that the database itself cannot see.
+3. As an operator, I want existing deployments to migrate without breaking verification of their current chains.
+
+## Acceptance criteria (EARS)
+
+1. WHEN an event is appended to a ledger or audit chain, THE SYSTEM SHALL update that chain's recorded head
+   (length and head hash) in the same database transaction as the append.
+2. WHEN `verify` runs, THE SYSTEM SHALL compare the recomputed length and head hash with the recorded head and
+   return `ok: false` with `reason: "truncated"` if the chain is shorter than recorded, or `reason: "head_mismatch"`
+   if the length matches but the hash does not.
+3. THE SYSTEM SHALL protect the recorded head with a keyed MAC derived from the encryption keyring, so that a party
+   with write access to the database but without the key cannot forge a head that matches a truncated chain.
+   WHEN the MAC does not validate, `verify` SHALL return `ok: false` with `reason: "anchor_invalid"`.
+4. WHEN a chain has rows but no recorded head (created before this change), THE SYSTEM SHALL report `ok: true` with
+   `anchored: false`, and SHALL NOT create a head implicitly during `verify`.
+5. THE migration that adds the head table SHALL record a head for every existing chain.
+6. THE `verify` response SHALL include `length`, `head` and `anchored` so that callers can pin them externally.
+7. THE head table SHALL be covered by row-level security on PostgreSQL in the same way as the other tenant tables.
+8. WHILE two writers append to the same chain concurrently, THE SYSTEM SHALL keep the recorded length equal to the
+   number of rows (the existing per-chain advisory lock covers this).
+
+## Out of scope
+
+- External anchoring (a transparency log or object-store receipt). The `verify` output makes it possible, but this
+  change does not ship a publisher.
+- Protection against an attacker who holds both database write access and the encryption keys.

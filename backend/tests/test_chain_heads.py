@@ -1,0 +1,146 @@
+"""Chain heads: removing the newest events of a ledger or audit chain is detected (spec: ledger-head-anchoring)."""
+from __future__ import annotations
+
+import base64
+import hashlib
+import uuid
+
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+from sqlalchemy import delete, update
+from sqlmodel import select
+
+from app import crypto
+from app.db import session_scope
+from app.models import ChainHead, LedgerEvent
+from app.services import audit, ledger
+from tests.conftest import h
+
+
+def _verify(mid: str) -> dict:
+    with session_scope() as s:
+        return ledger.verify(s, mid)
+
+
+def _drop_newest(mid: str, n: int) -> None:
+    """Raw bulk delete: bypasses the ORM guard exactly as an attacker with database access would."""
+    with session_scope() as s:
+        ids = [e.id for e in s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == mid)
+                                    .order_by(LedgerEvent.seq.desc()).limit(n)).all()]
+        s.execute(delete(LedgerEvent).where(LedgerEvent.id.in_(ids)))
+        s.commit()
+
+
+def test_intact_chain_is_anchored(client, demo):
+    v = _verify(demo["id"])
+    assert v["ok"] and v["anchored"] and v["reason"] is None
+    assert v["length"] == v["events"] > 0 and v["head"]
+
+
+def test_deleting_the_newest_events_is_detected(client, demo):
+    before = _verify(demo["id"])
+    _drop_newest(demo["id"], 1)
+    v = _verify(demo["id"])
+    assert not v["ok"] and v["reason"] == "truncated"
+    assert v["length"] == before["length"] - 1
+    # the same answer through the API an auditor uses
+    api = client.get(f"/api/meenoes/{demo['id']}/ledger/verify", headers=h("dana")).json()
+    assert api["ok"] is False and api["reason"] == "truncated"
+
+
+def test_rewriting_the_head_without_the_key_is_detected(client, demo):
+    mid = demo["id"]
+    _drop_newest(mid, 2)
+    with session_scope() as s:  # an attacker also rewinds the recorded head to match the shorter chain
+        tail = s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == mid)
+                      .order_by(LedgerEvent.seq.desc()).limit(1)).one()
+        n = len(ledger.list_events(s, mid))
+        s.execute(update(ChainHead).where(ChainHead.chain_key == f"ledger:{mid}")
+                  .values(length=n, head_hash=tail.hash))
+        s.commit()
+    v = _verify(mid)
+    assert not v["ok"] and v["reason"] == "anchor_invalid"
+
+
+def test_rows_added_outside_the_application_are_detected(client, demo):
+    mid = demo["id"]
+    with session_scope() as s:
+        last = s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == mid)
+                      .order_by(LedgerEvent.seq.desc()).limit(1)).one()
+        forged = LedgerEvent(seq=last.seq + 1000, org_id=last.org_id, meenoe_id=mid, event_type="decision_made",
+                             actor_id="mallory", payload={}, prev_hash=last.hash)
+        forged.hash = ledger._digest(last.hash, forged)  # a valid link: the event chain itself has no secret
+        s.add(forged)
+        s.commit()
+    v = _verify(mid)
+    assert not v["ok"] and v["reason"] == "head_mismatch"
+
+
+def test_editing_an_event_is_still_reported_as_edited(client, demo):
+    mid = demo["id"]
+    with session_scope() as s:
+        first = s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == mid).order_by(LedgerEvent.seq)).first()
+        s.execute(update(LedgerEvent).where(LedgerEvent.id == first.id).values(actor_id="mallory"))
+        s.commit()
+    v = _verify(mid)
+    assert not v["ok"] and v["reason"] == "edited" and v["broken_at"] == first.id
+
+
+def test_a_chain_without_a_head_is_unanchored_not_broken_and_is_anchored_by_the_next_append(client, demo):
+    mid = demo["id"]
+    with session_scope() as s:
+        s.execute(delete(ChainHead).where(ChainHead.chain_key == f"ledger:{mid}"))
+        s.commit()
+    v = _verify(mid)
+    assert v["ok"] and v["anchored"] is False
+    n = v["events"]
+    ledger.record(mid, "note_added", "alice", {"text": "after the migration"})
+    v = _verify(mid)
+    assert v["ok"] and v["anchored"] and v["length"] == n + 1
+
+
+def test_the_audit_log_detects_truncation_too(client, people):
+    org = people["org_id"]
+    for i in range(3):
+        audit.record(org, "setting_changed", "alice", payload={"i": i})
+    with session_scope() as s:
+        assert audit.verify(s, org)["ok"]
+    with session_scope() as s:
+        newest = s.exec(select(audit.AuditEvent).where(audit.AuditEvent.org_id == org)
+                        .order_by(audit.AuditEvent.seq.desc())).first()
+        s.execute(delete(audit.AuditEvent).where(audit.AuditEvent.id == newest.id))
+        s.commit()
+    with session_scope() as s:
+        v = audit.verify(s, org)
+    assert not v["ok"] and v["reason"] == "truncated"
+    assert client.get("/api/org/audit/verify", headers=h("dana")).json()["reason"] == "truncated"
+
+
+# ----------------------------------------------------------------------------------------------- keyring MAC
+def _key(seed: bytes) -> str:
+    return base64.b64encode(hashlib.sha256(seed).digest()).decode()
+
+
+def test_mac_survives_key_rotation_and_rejects_tampering():
+    old = crypto.Keyring(f"k1:{_key(b'one')}")
+    token = old.mac("ledger:m|3|abc")
+    rotated = crypto.Keyring(f"k2:{_key(b'two')},k1:{_key(b'one')}")
+    assert rotated.check_mac("ledger:m|3|abc", token)
+    assert not rotated.check_mac("ledger:m|2|abc", token)
+    assert not rotated.check_mac("ledger:m|3|abc", "k3.deadbeef")
+    assert not crypto.Keyring(f"k1:{_key(b'other')}").check_mac("ledger:m|3|abc", token)
+    assert rotated.mac("x").startswith("k2.")
+
+
+# ----------------------------------------------------------------------------------------------- property
+@settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(length=st.integers(min_value=1, max_value=25), data=st.data())
+def test_removing_any_number_of_newest_events_is_always_detected(client, length, data):
+    mid = f"pbt-{uuid.uuid4().hex}"
+    for i in range(length):
+        ledger.record(mid, "note_added", "alice", {"i": i})
+    assert _verify(mid)["ok"]
+    k = data.draw(st.integers(min_value=1, max_value=length))
+    _drop_newest(mid, k)
+    v = _verify(mid)
+    assert not v["ok"] and v["reason"] == "truncated" and v["length"] == length - k

@@ -91,13 +91,15 @@ function Verdict({ meenoeId, head, count }: { meenoeId: string; head?: LedgerEve
           <>
             <ShieldCheck aria-hidden className="h-5 w-5 shrink-0 text-success" strokeWidth={1.5} />
             <span className="text-md font-semibold whitespace-nowrap text-fg">{t('ledger.verified')}</span>
-            <span className="text-sm text-muted tabular-nums">· {t('ledger.entries', { count: v.events })}{head && <> · {t('ledger.head')} <code className="font-mono text-xs text-fg">{head.hash.slice(0, 4)}…</code></>}</span>
+            <span className="text-sm text-muted tabular-nums">· {t('ledger.entries', { count: v.events })}{head && <> · {t('ledger.head')} <code className="font-mono text-xs text-fg">{head.hash.slice(0, 4)}…</code></>}{v.anchored === false && <> · {t('ledger.unanchored')}</>}</span>
           </>
         ) : v ? (
           <>
             <ShieldAlert aria-hidden className="h-5 w-5 shrink-0 text-danger" strokeWidth={1.5} />
             <span className="text-md font-semibold text-fg">{t('ledger.broken')}</span>
-            <span className="text-sm text-muted">{t('ledger.brokenAt', { seq: v.broken_at })}</span>
+            <span className="text-sm text-muted">
+              {v.reason && v.reason !== 'edited' ? t(`ledger.reason.${v.reason}`) : t('ledger.brokenAt', { seq: v.broken_at })}
+            </span>
           </>
         ) : verify.error ? (
           <span className="text-base text-danger">{(verify.error as Error).message}</span>

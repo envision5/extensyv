@@ -56,7 +56,16 @@ rate limited). A token can only see and change its own organization's membership
 
 - Decision ledger and security audit log are append-only, SHA-256 hash-chained (per Meenoe and per organization),
   with appends serialised across replicas by PostgreSQL advisory locks. The ORM refuses updates and deletes; any
-  raw edit is detected by `verify`. `python -m app.cli verify-ledgers` checks every chain.
+  raw edit, and any deletion from the middle of a chain, is detected by `verify`. `python -m app.cli verify-ledgers`
+  checks every chain.
+- Removing the newest events of a chain leaves a chain that is still internally consistent, so each chain also has a
+  recorded head (`chain_heads`: length and head hash) written in the same transaction as every append and protected
+  with a keyed MAC derived from the encryption keyring. `verify` reports `truncated`, `head_mismatch` or
+  `anchor_invalid` when the chain and its head disagree, and returns `length` and `head` so an auditor can pin them
+  outside the database. A party with database write access but without the keys cannot forge a matching head. A party
+  with both can, which is what external pinning of the head is for. Chains written before heads existed are anchored
+  by migration 0004, or by their next append, and show `anchored: false` until then. Found by an adversarial review of
+  the running system; specified in `.kiro/specs/ledger-head-anchoring`.
 - User ids are opaque; names and e-mails are only in `users` and resolved at read time, so erasure removes them
   from every screen and export. Free text people write into the ledger is sealed with a per-person key; erasure
   destroys the key (crypto-shredding) and the chain still verifies.

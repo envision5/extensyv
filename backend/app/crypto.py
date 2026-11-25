@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import os
 import threading
 import time
@@ -70,6 +71,21 @@ class Keyring:
 
     def kid_of(self, token: str) -> str:
         return token.split(".", 1)[0]
+
+    def _mac_key(self, kid: str) -> bytes:
+        """A MAC key derived from the data key with a fixed label, so the two uses of one key never mix."""
+        return hmac.new(self.keys[kid], b"meenoe-mac-v1", hashlib.sha256).digest()
+
+    def mac(self, data: str) -> str:
+        """Keyed MAC, `<kid>.<hex>`; the key id keeps old MACs valid after the keyring rotates."""
+        return f"{self.active}.{hmac.new(self._mac_key(self.active), data.encode(), hashlib.sha256).hexdigest()}"
+
+    def check_mac(self, data: str, token: str) -> bool:
+        kid, _, given = (token or "").partition(".")
+        if kid not in self.keys:
+            return False
+        want = hmac.new(self._mac_key(kid), data.encode(), hashlib.sha256).hexdigest()
+        return hmac.compare_digest(want, given)
 
 
 @lru_cache

@@ -54,6 +54,13 @@
   "head": "head",
   "broken": "Chain broken",
   "brokenAt": "at entry {{seq}} · it, or one before it, was altered after it was written",
+  "reason": {
+    "truncated": "the newest entries were removed: the chain is shorter than the length recorded when they were written",
+    "head_mismatch": "the chain does not end where its recorded head says it should",
+    "anchor_invalid": "the recorded head was changed without the server key"
+  },
+  "unanchored": "no recorded head yet",
+  "anchoredHint": "{{count}} entries, head recorded and signed",
   "verify": "Verify",
   "export": "Export",
   "exportHint": "Download the full chain as JSON",

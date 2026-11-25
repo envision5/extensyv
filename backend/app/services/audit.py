@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from sqlmodel import Session, select
+from sqlmodel import Session, func, select
 
 from ..db import session_scope
 from ..models import AuditEvent
@@ -32,6 +32,9 @@ def record(org_id: str | None, event_type: str, actor_id: str, *, target_id: str
         ev = AuditEvent(seq=chain.next_seq(s), org_id=org, actor_id=actor_id, event_type=event_type,
                         target_id=target_id, payload=clean, ip=ip, created_at=utcnow(), prev_hash=prev)
         ev.hash = chain.digest(prev, _fields(ev))
+        chain.advance_head(s, f"audit:{org}", org, ev.hash,
+                           lambda: s.exec(select(func.count()).select_from(AuditEvent)
+                                          .where(AuditEvent.org_id == org)).one())
         s.add(ev)
         s.commit()
     log.info("audit %s actor=%s org=%s target=%s", event_type, actor_id, org, target_id)
@@ -46,13 +49,27 @@ def list_events(s: Session, org_id: str, event_type: str | None = None, limit: i
 
 
 def verify(s: Session, org_id: str) -> dict[str, Any]:
-    prev = chain.GENESIS
-    events = list(s.exec(select(AuditEvent).where(AuditEvent.org_id == org_id).order_by(AuditEvent.seq)).all())
-    for ev in events:
-        if ev.prev_hash != prev or ev.hash != chain.digest(prev, _fields(ev)):
-            return {"ok": False, "events": len(events), "broken_at": ev.id}
-        prev = ev.hash
-    return {"ok": True, "events": len(events), "broken_at": None}
+    """Same checks as the decision ledger: edits, mid-chain deletes and removal of the newest events."""
+    walked: dict[str, Any] = {}
+
+    def walk() -> tuple[int, str]:
+        prev = chain.GENESIS
+        events = list(s.exec(select(AuditEvent).where(AuditEvent.org_id == org_id).order_by(AuditEvent.seq)).all())
+        walked["events"] = len(events)
+        for ev in events:
+            if ev.prev_hash != prev or ev.hash != chain.digest(prev, _fields(ev)):
+                walked["broken_at"] = ev.id
+                return len(events), prev
+            prev = ev.hash
+        walked.pop("broken_at", None)
+        return len(events), prev
+
+    anchor = chain.check_anchor(s, f"audit:{org_id}", walk)
+    broken = walked.get("broken_at")
+    reason = "edited" if broken else anchor["reason"]
+    return {"ok": reason is None, "events": walked.get("events", 0), "broken_at": broken,
+            "head": None if broken else anchor["head"], "length": anchor["length"],
+            "anchored": anchor["anchored"], "reason": reason}
 
 
 def event_out(ev: AuditEvent, names: dict[str, str]) -> dict[str, Any]:

@@ -83,12 +83,12 @@ def verify_ledgers(_: argparse.Namespace) -> None:
             r = ledger.verify(s, m.id)
             if not r["ok"]:
                 bad += 1
-                print(f"BROKEN ledger {m.id} at {r['broken_at']}")
+                print(f"BROKEN ledger {m.id}: {r['reason']}" + (f" at {r['broken_at']}" if r["broken_at"] else ""))
         for org in s.exec(select(Organization)).all():
             r = audit.verify(s, org.id)
             if not r["ok"]:
                 bad += 1
-                print(f"BROKEN audit log {org.id} at {r['broken_at']}")
+                print(f"BROKEN audit log {org.id}: {r['reason']}" + (f" at {r['broken_at']}" if r["broken_at"] else ""))
     print("all chains verified" if not bad else f"{bad} broken chain(s)")
     sys.exit(1 if bad else 0)
 
@@ -202,7 +202,9 @@ def main() -> None:
     m.add_argument("--functional", action="append")
     m.set_defaults(fn=add_member)
     d = sub.add_parser("seed-demo")
-    d.add_argument("--start-in-minutes", type=int, default=30)
+    # Far enough ahead that the scheduler does not lock Bob's mandate and start the Meenoe while the demo is being
+    # set up or filmed: the demo starts when Alice presses "Start now".
+    d.add_argument("--start-in-minutes", type=int, default=600)
     d.add_argument("--people-only", action="store_true")
     d.set_defaults(fn=seed_demo)
     v = sub.add_parser("verify-ledgers")

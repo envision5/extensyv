@@ -12,6 +12,7 @@ from .. import crypto
 from ..db import session_scope
 from ..models import (
     Card,
+    ChainHead,
     Commitment,
     Decision,
     DeliberationMessage,
@@ -100,6 +101,7 @@ def purge_meenoe(meenoe_id: str, reason: str, actor_id: str = "system") -> dict[
             s.execute(delete(Job).where(Job.decision_id.in_(decision_ids)))
         for table in (DeliberationMessage, Card, Commitment, Signoff, Decision, Mandate, LedgerEvent):
             s.execute(delete(table).where(table.meenoe_id == meenoe_id))
+        s.execute(delete(ChainHead).where(ChainHead.chain_key == f"ledger:{meenoe_id}"))
         s.execute(delete(Meenoe).where(Meenoe.id == meenoe_id))
         s.commit()
     audit.record(org_id, "meenoe_purged", actor_id, target_id=meenoe_id, payload=summary)

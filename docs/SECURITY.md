@@ -71,7 +71,9 @@ rate limited). A token can only see and change its own organization's membership
 - A whole chain cannot be removed quietly either. Each Meenoe is registered in its organization's audit chain when it is
   created, and a purge writes `meenoe_purged`. `verify` reports `missing` for a Meenoe with no ledger events at all,
   `meenoe_removed` when the audit chain registered a Meenoe that is gone without a purge, and `unregistered` for a
-  Meenoe the audit chain never registered (what a wiped audit chain looks like). A Meenoe younger than two minutes is
+  Meenoe the audit chain never registered (what a wiped audit chain looks like). A purge writes `meenoe_purged` before
+  it deletes anything, so verifying mid-purge is clean; if the delete fails it writes `meenoe_purge_failed`, and a
+  later removal of that Meenoe is still reported. A Meenoe younger than two minutes is
   exempt, because its row is committed just before its first events. Deleting a Meenoe's rows, its ledger and its head
   therefore contradicts the audit chain, and deleting the audit chain contradicts the Meenoes that remain.
 - What is still outside the database's own reach: removing every trace at once (the organization, all its Meenoes,

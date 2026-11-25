@@ -282,3 +282,42 @@ def test_registering_meenoes_that_predate_the_registry_is_explicit_and_idempoten
     assert audit.register_missing_meenoes() >= 1
     assert audit.register_missing_meenoes() == 0
     assert _audit_verify(org)["ok"]
+
+def test_a_purge_never_looks_like_a_removal_while_it_is_in_progress(client, demo, people, monkeypatch):
+    """The audit event is written before the rows go, so verifying at any moment of a purge is clean."""
+    from app.services import privacy
+    org, mid = people["org_id"], demo["id"]
+    seen = {}
+    real_delete = privacy.delete
+
+    def spying_delete(table):
+        seen.setdefault("audit_at_first_delete", _audit_verify(org))  # runs after the audit event, before any row goes
+        return real_delete(table)
+
+    monkeypatch.setattr(privacy, "delete", spying_delete)
+    privacy.purge_meenoe(mid, "retention", actor_id="alice")
+    assert seen["audit_at_first_delete"]["ok"]
+    assert _audit_verify(org)["ok"]
+
+
+def test_a_failed_purge_is_recorded_and_excuses_no_later_removal(client, demo, people, monkeypatch):
+    from app.services import privacy
+    org, mid = people["org_id"], demo["id"]
+
+    def broken_delete(table):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(privacy, "delete", broken_delete)
+    with pytest.raises(RuntimeError):
+        privacy.purge_meenoe(mid, "retention", actor_id="alice")
+    monkeypatch.undo()
+    with session_scope() as s:
+        kinds = [e.event_type for e in audit.list_events(s, org) if e.target_id == mid]
+    assert "meenoe_purged" in kinds and "meenoe_purge_failed" in kinds
+    assert _verify(mid)["ok"] and _audit_verify(org)["ok"]  # the Meenoe is still there, intact
+    _wipe_ledger(mid)  # now someone removes it for real, pointing at the failed purge as cover
+    with session_scope() as s:
+        s.execute(delete(Meenoe).where(Meenoe.id == mid))
+        s.commit()
+    v = _audit_verify(org)
+    assert not v["ok"] and v["reason"] == "meenoe_removed"

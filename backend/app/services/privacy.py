@@ -87,7 +87,11 @@ def export_ledger(s: Session, meenoe_id: str) -> dict[str, Any]:
 
 def purge_meenoe(meenoe_id: str, reason: str, actor_id: str = "system") -> dict[str, Any]:
     """Delete a Meenoe and everything under it. The audit log keeps the final ledger head as proof of what
-    existed. This is the only code path that removes ledger rows (bulk delete bypasses the ORM guard)."""
+    existed. This is the only code path that removes ledger rows (bulk delete bypasses the ORM guard).
+
+    The audit event is written before the rows are deleted. Verification compares the audit log with the Meenoes that
+    exist, so a purge that deleted first would look like a removal to anyone verifying in between. If the delete fails,
+    `meenoe_purge_failed` is recorded so the log never claims a purge that did not happen."""
     with session_scope() as s:
         m = s.get(Meenoe, meenoe_id)
         if not m:
@@ -96,17 +100,21 @@ def purge_meenoe(meenoe_id: str, reason: str, actor_id: str = "system") -> dict[
         summary = {"meenoe_id": meenoe_id, "title": m.title, "ledger_events": result["events"],
                    "ledger_head": result.get("head"), "ledger_ok": result["ok"], "reason": reason}
         org_id = m.org_id
-        decision_ids = list(s.exec(select(Decision.id).where(Decision.meenoe_id == meenoe_id)).all())
-        if decision_ids:
-            s.execute(delete(Job).where(Job.decision_id.in_(decision_ids)))
-        for table in (DeliberationMessage, Card, Commitment, Signoff, Decision, Mandate, LedgerEvent):
-            s.execute(delete(table).where(table.meenoe_id == meenoe_id))
-        s.execute(delete(ChainHead).where(ChainHead.chain_key == f"ledger:{meenoe_id}"))
-        s.execute(delete(Meenoe).where(Meenoe.id == meenoe_id))
-        s.commit()
     audit.record(org_id, "meenoe_purged", actor_id, target_id=meenoe_id, payload=summary)
+    try:
+        with session_scope() as s:
+            decision_ids = list(s.exec(select(Decision.id).where(Decision.meenoe_id == meenoe_id)).all())
+            if decision_ids:
+                s.execute(delete(Job).where(Job.decision_id.in_(decision_ids)))
+            for table in (DeliberationMessage, Card, Commitment, Signoff, Decision, Mandate, LedgerEvent):
+                s.execute(delete(table).where(table.meenoe_id == meenoe_id))
+            s.execute(delete(ChainHead).where(ChainHead.chain_key == f"ledger:{meenoe_id}"))
+            s.execute(delete(Meenoe).where(Meenoe.id == meenoe_id))
+            s.commit()
+    except Exception as e:
+        audit.record(org_id, "meenoe_purge_failed", actor_id, target_id=meenoe_id, payload={"error": str(e)[:300]})
+        raise
     return summary
-
 
 def run_retention() -> int:
     """Purge closed Meenoes older than each organization's retention_days."""

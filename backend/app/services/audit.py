@@ -84,8 +84,13 @@ def check_registry(s: Session, org_id: str) -> dict[str, Any]:
     contradicting the other. A Meenoe younger than the grace period may not be registered yet."""
     registered = set(s.exec(select(AuditEvent.target_id).where(AuditEvent.org_id == org_id,
                                                                AuditEvent.event_type.in_(REGISTERED))).all())
-    purged = set(s.exec(select(AuditEvent.target_id).where(AuditEvent.org_id == org_id,
-                                                           AuditEvent.event_type == "meenoe_purged")).all())
+    # the latest of purged / purge_failed decides: a purge whose delete failed excuses nothing
+    state: dict[str | None, str] = {}
+    for target, kind in s.exec(select(AuditEvent.target_id, AuditEvent.event_type).where(
+            AuditEvent.org_id == org_id, AuditEvent.event_type.in_(("meenoe_purged", "meenoe_purge_failed")))
+            .order_by(AuditEvent.seq)).all():
+        state[target] = kind
+    purged = {t for t, kind in state.items() if kind == "meenoe_purged"}
     existing = {m.id: m.created_at for m in s.exec(select(Meenoe).where(Meenoe.org_id == org_id)).all()}
     cutoff = utcnow() - timedelta(seconds=chain.REGISTRY_GRACE_SECONDS)
     missing = sorted(i for i in registered - purged - set(existing) if i)

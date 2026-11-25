@@ -66,8 +66,9 @@ existence of each chain independently attested, so that removing it is itself a 
     `ok: false`, `reason: "meenoe_removed"` and the ids in `missing_meenoes`.
 15. WHEN a Meenoe row exists, is older than the grace period and is not registered in the audit chain, the audit `verify`
     SHALL return `ok: false` with `reason: "unregistered"` (this is what a wiped audit chain looks like).
-16. WHEN a Meenoe is purged by `privacy.purge_meenoe`, the audit chain SHALL carry the `meenoe_purged` event, so a
-    legitimate purge verifies.
+16. WHEN a Meenoe is purged by `privacy.purge_meenoe`, the audit chain SHALL carry the `meenoe_purged` event before any
+    row is deleted, so a legitimate purge verifies at every moment. WHEN the delete fails, THE SYSTEM SHALL record
+    `meenoe_purge_failed`, and a failed purge SHALL NOT excuse a later removal of that Meenoe.
 
 Still out of scope: removing every trace at once (organization, Meenoes, ledgers, audit chain, heads). That needs an
 anchor outside the database; `verify` returns `length` and `head` for that purpose.

@@ -12,7 +12,12 @@ against the Kiro session store on the author's machine (`~/.kiro/sessions/`) and
 | Production Readiness Audit For Meenoe | 24 Nov 01:42 to 25 Nov 14:04 | Claude Opus 5.5 | Enterprise work: OIDC, organizations, SCIM, Postgres and Alembic, row-level security, crypto-shredding, full-agent engine, formats, governance, knowledge, people, integrations, UI redesign |
 | Understand Meenoe Architecture And Purpose, then the compliance and gap-closing work | 25 Nov 12:59 onward | Claude Sonnet 5.5, Opus 5.5 | Architecture review, the hackathon compliance pass, the fixes listed below |
 
-All sessions ran in autopilot "vibe" mode with Kiro's semantic review enabled. The transcripts are in the session store.
+The session store also holds one older session ("New Session", 13 Nov, workspace `AI billing`). It belongs to a different
+project and did not touch this repository.
+
+All sessions ran in autopilot "vibe" mode with Kiro's semantic review enabled. Kiro's own spec-plan and workflow
+settings were off in every session; the spec, steering and hooks in `.kiro/` are files this project uses, and the specs
+were written and followed by hand in a vibe-mode session rather than driven by Kiro's spec workflow. The transcripts are in the session store.
 They are not copied into the repository because they contain local paths and the full text of tool output.
 
 ## Kiro features
@@ -55,6 +60,7 @@ Each has a test or a command that shows it working.
 | Change | Evidence |
 |---|---|
 | Ledger and audit log chain heads, keyed MAC, migration `0004` with backfill | `tests/test_chain_heads.py`, `alembic upgrade head && alembic check && alembic downgrade base`, backfill checked on a populated database |
+| A chain with events and no head is an error; appends to it are refused; anchoring is explicit (`anchor-chains`, migration, dev `init_db`) | `tests/test_chain_heads.py` (head removed with newest events, refused append, property test with and without the head) |
 | Corrupted LLM prompts restored, guard test added | `tests/test_prompts_and_cards.py` |
 | Split cards always read "No consensus" (set in code, shown in the UI) | `test_a_split_card_never_carries_a_recommendation_whatever_the_model_wrote`, `Card.test.tsx` |
 | One shared definition of hours returned this month (UTC month), used by the sidebar and Insights | `lib/timeReturned.test.ts` |

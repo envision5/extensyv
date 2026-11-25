@@ -56,11 +56,10 @@
   "brokenAt": "en la entrada {{seq}} · esa entrada, o una anterior, se modificó después de escribirse",
   "reason": {
     "truncated": "se eliminaron las entradas más recientes: la cadena es más corta que la longitud registrada al escribirlas",
+    "unanchored": "esta cadena tiene entradas pero no cabecera registrada: se eliminó, o la cadena nunca se ancló",
     "head_mismatch": "la cadena no termina donde indica su cabecera registrada",
     "anchor_invalid": "la cabecera registrada se modificó sin la clave del servidor"
   },
-  "unanchored": "aún sin cabecera registrada",
-  "anchoredHint": "{{count}} entradas, cabecera registrada y firmada",
   "verify": "Verificar",
   "export": "Exportar",
   "exportHint": "Descargar la cadena completa en JSON",

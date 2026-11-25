@@ -30,6 +30,8 @@ Without the submodule the app still runs on SQLite only (`dev.ps1 -NoSwarmChat`)
 
 Without `-Demo`, `dev.ps1` keeps your data. `-NoSwarmChat` runs on SQLite only. Logs are in `.data/logs/`.
 
+Development databases (SQLite) are created directly from the models at start-up, not by Alembic, so `alembic upgrade head` is for PostgreSQL and will fail on a dev SQLite file. `dev.ps1` does not use `--reload`: restart it (`-Stop`, then run it again) after changing backend code.
+
 Local runs use **development sign-in**: the login page lists the seeded people of *Acme Corp* (Alice, owner; Bob; Carol, legal; Dana, auditor) and signs you in with one click. It is switched on by `DEV_LOGIN_ENABLED=true` and refused in production, where sign-in is single sign-on only (see [Enterprise deployment](#enterprise-deployment)). A database created by v0.1 has no accounts: start once with `-Demo` (or delete `backend/meenoe.db`).
 
 | What | Where |
@@ -91,7 +93,7 @@ frontend/         Vite + React + TS + Tailwind, TanStack Query, WebSocket
 - **Authority is per decision.** Only the decider's own card response (or direct decision after a takeover) closes it. A consulted agent cannot amend options; an informed participant's agent stays silent.
 - **The card's objection cannot be dropped.** `CardInput` requires an `ObjectionOutput` from a separate `ObjectionStation` call, and `CardStation` overwrites `strongest_objection` with the objector's text whatever the synthesizer wrote.
 - **Swapping a station** means replacing a field on `agents.Stations`. Nothing in `orchestrator/` or `api/` changes. `tests/test_units.py::test_stations_are_swappable` shows it.
-- **Ledger** rows are hash-chained per Meenoe. The ORM refuses updates and deletes; a raw SQL edit or a deleted row is caught by `/ledger/verify`. Each chain's length and head hash are also recorded with a keyed MAC in the same transaction as every append, so deleting the *newest* events (which leaves a self-consistent chain) is caught too. That gap was found by an adversarial review of this project and closed under [`.kiro/specs/ledger-head-anchoring`](.kiro/specs/ledger-head-anchoring).
+- **Ledger** rows are hash-chained per Meenoe. The ORM refuses updates and deletes; a raw SQL edit or a deleted row is caught by `/ledger/verify`. Each chain's length and head hash are also recorded with a keyed MAC in the same transaction as every append, so deleting the *newest* events (which leaves a self-consistent chain) is caught too, and so is deleting the head record along with them. Both gaps were found by adversarial review of this project and closed under [`.kiro/specs/ledger-head-anchoring`](.kiro/specs/ledger-head-anchoring).
 - **A split card says so.** When the agents do not converge, the card reads "No consensus" and shows each faction. The runtime sets that, whatever the model wrote.
 
 ### Where this differs from the guide

@@ -26,8 +26,13 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
 - Append through `ledger.record` or `audit.record` only. They take the per-chain lock and update the chain head in
   the same transaction. Never insert `LedgerEvent` or `AuditEvent` rows directly outside tests.
 - Only `privacy.purge_meenoe` removes ledger rows, and it removes the chain head with them.
-- `verify` must keep detecting: an edited row, a deleted middle row, deleted newest rows (`truncated`), rows added
-  outside the app (`head_mismatch`), and a forged head (`anchor_invalid`). See `.kiro/specs/ledger-head-anchoring`.
+- `verify` must keep detecting six things: an edited row or a deleted middle row (`edited`), deleted newest rows
+  (`truncated`), a removed head record (`unanchored`), rows added outside the app (`head_mismatch`), and a forged head
+  (`anchor_invalid`). `tests/test_chain_heads.py` covers each, and a property test covers removal of any number of newest
+  rows with and without the head. See `.kiro/specs/ledger-head-anchoring`.
+- A chain with events and no head is an error, and an append to it is refused. Never make "no head" a soft state, and
+  never anchor a chain as a side effect of an append. Anchoring is explicit: migration 0004, `init_db` on development
+  databases, or `python -m app.cli anchor-chains`.
 - Free text people write into the ledger is sealed with their per-person key so erasure can crypto-shred it.
 
 ## Failure behaviour

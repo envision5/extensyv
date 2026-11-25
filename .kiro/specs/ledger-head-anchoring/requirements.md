@@ -38,3 +38,17 @@ adversarial review of the running system (raw SQL against a copy of the demo dat
 - External anchoring (a transparency log or object-store receipt). The `verify` output makes it possible, but this
   change does not ship a publisher.
 - Protection against an attacker who holds both database write access and the encryption keys.
+
+## Amendment 1: a missing head is an error
+
+Found by a second adversarial review: deleting the newest events and also the `chain_heads` row downgraded the chain to
+"legacy" mode, and `verify` returned `ok: true` with `anchored: false`. Criterion 4 above is replaced.
+
+4. (replaces the earlier criterion 4) WHEN a chain has events but no recorded head, THE SYSTEM SHALL return
+   `ok: false` with `reason: "unanchored"`. A chain with no events and no head is valid.
+9. WHEN an event is appended to a chain that has events but no recorded head, THE SYSTEM SHALL refuse the append and
+   leave the chain unchanged, so a removed head cannot be silently recreated from a shortened chain.
+10. THE SYSTEM SHALL provide one explicit way to anchor chains that predate heads: migration 0004 in production,
+    `init_db` on development databases (which are built without migrations), and `python -m app.cli anchor-chains`.
+    The CLI SHALL write an audit event saying how many chains it anchored.
+11. THE property test SHALL cover removal of the head together with any number of newest events.

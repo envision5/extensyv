@@ -57,3 +57,13 @@ the head from the current tail. This is trust-on-first-use, and `anchored: false
 - Property: for any chain of length n in 1..30 and any k in 1..n deleted from the tail, `verify` fails.
 - Regression: the existing mid-chain edit and delete detections still fire first.
 - PostgreSQL (CI): parallel appends keep `length == count(*)`.
+
+## Amendment 1: design changes
+
+- `check_anchor`: no head row and `length > 0` gives `reason: "unanchored"`. Zero events and no head stays valid.
+- `advance_head`: no head row and existing events raises `ChainUnanchored`; it no longer anchors from the current tail.
+  Failing closed turns a removed head into a visible outage instead of a silent re-anchor of a shortened chain.
+- `chain.anchor_missing_heads(session)`: the single trust-on-first-use step, used by `init_db` (development only),
+  and by the `anchor-chains` CLI command. Migration 0004 does the same in SQL for production.
+- Trade-off: a development database from before this change is anchored at start-up, which trusts its current
+  contents once. That is the same trust the migration places in a production database at upgrade time.

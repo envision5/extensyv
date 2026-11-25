@@ -63,9 +63,13 @@ rate limited). A token can only see and change its own organization's membership
   with a keyed MAC derived from the encryption keyring. `verify` reports `truncated`, `head_mismatch` or
   `anchor_invalid` when the chain and its head disagree, and returns `length` and `head` so an auditor can pin them
   outside the database. A party with database write access but without the keys cannot forge a matching head. A party
-  with both can, which is what external pinning of the head is for. Chains written before heads existed are anchored
-  by migration 0004, or by their next append, and show `anchored: false` until then. Found by an adversarial review of
-  the running system; specified in `.kiro/specs/ledger-head-anchoring`.
+  with both can, which is what external pinning of the head is for. A chain with events and no head record is an error
+  (`unanchored`), so deleting the head together with the newest events does not downgrade the chain to a legacy one,
+  and an append to such a chain is refused instead of re-anchoring it. Chains written before heads existed are anchored
+  once and explicitly: by migration 0004 in production, by `init_db` on development databases, or by
+  `python -m app.cli anchor-chains`. Deleting a whole chain, head included, leaves nothing to verify; the audit log's
+  `meenoe_purged` event is the record of a legitimate purge. Both gaps were found by adversarial review of the running
+  system; specified in `.kiro/specs/ledger-head-anchoring`.
 - User ids are opaque; names and e-mails are only in `users` and resolved at read time, so erasure removes them
   from every screen and export. Free text people write into the ledger is sealed with a per-person key; erasure
   destroys the key (crypto-shredding) and the chain still verifies.

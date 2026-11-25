@@ -491,7 +491,7 @@ export interface ChainCheck {
   events: number
   broken_at: string | null
   /** why the check failed: an edit or mid-chain delete, or the newest entries were removed */
-  reason?: 'edited' | 'truncated' | 'head_mismatch' | 'anchor_invalid' | null
+  reason?: 'edited' | 'truncated' | 'unanchored' | 'head_mismatch' | 'anchor_invalid' | null
   /** length and head hash, so they can be pinned outside the database */
   length?: number
   head?: string | null

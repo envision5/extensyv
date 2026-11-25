@@ -91,7 +91,7 @@ function Verdict({ meenoeId, head, count }: { meenoeId: string; head?: LedgerEve
           <>
             <ShieldCheck aria-hidden className="h-5 w-5 shrink-0 text-success" strokeWidth={1.5} />
             <span className="text-md font-semibold whitespace-nowrap text-fg">{t('ledger.verified')}</span>
-            <span className="text-sm text-muted tabular-nums">· {t('ledger.entries', { count: v.events })}{head && <> · {t('ledger.head')} <code className="font-mono text-xs text-fg">{head.hash.slice(0, 4)}…</code></>}{v.anchored === false && <> · {t('ledger.unanchored')}</>}</span>
+            <span className="text-sm text-muted tabular-nums">· {t('ledger.entries', { count: v.events })}{head && <> · {t('ledger.head')} <code className="font-mono text-xs text-fg">{head.hash.slice(0, 4)}…</code></>}</span>
           </>
         ) : v ? (
           <>

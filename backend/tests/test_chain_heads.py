@@ -5,6 +5,7 @@ import base64
 import hashlib
 import uuid
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from sqlalchemy import delete, update
@@ -13,7 +14,7 @@ from sqlmodel import select
 from app import crypto
 from app.db import session_scope
 from app.models import ChainHead, LedgerEvent
-from app.services import audit, ledger
+from app.services import audit, chain, ledger
 from tests.conftest import h
 
 
@@ -86,17 +87,59 @@ def test_editing_an_event_is_still_reported_as_edited(client, demo):
     assert not v["ok"] and v["reason"] == "edited" and v["broken_at"] == first.id
 
 
-def test_a_chain_without_a_head_is_unanchored_not_broken_and_is_anchored_by_the_next_append(client, demo):
-    mid = demo["id"]
+def _drop_head(mid: str) -> None:
     with session_scope() as s:
         s.execute(delete(ChainHead).where(ChainHead.chain_key == f"ledger:{mid}"))
         s.commit()
+
+
+def test_removing_the_head_together_with_the_newest_events_is_detected(client, demo):
+    """The downgrade attack: delete the anchor too, hoping the chain is treated as one from before anchors."""
+    mid = demo["id"]
+    _drop_newest(mid, 2)
+    _drop_head(mid)
     v = _verify(mid)
-    assert v["ok"] and v["anchored"] is False
-    n = v["events"]
-    ledger.record(mid, "note_added", "alice", {"text": "after the migration"})
+    assert not v["ok"] and v["reason"] == "unanchored" and v["anchored"] is False
+    assert client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("dana")).json()["reason"] == "unanchored"
+
+
+def test_an_append_cannot_re_anchor_a_chain_whose_head_was_removed(client, demo):
+    mid = demo["id"]
+    _drop_newest(mid, 1)
+    _drop_head(mid)
+    with pytest.raises(chain.ChainUnanchored):
+        ledger.record(mid, "note_added", "alice", {"text": "blessing the shortened chain"})
+    with session_scope() as s:
+        assert s.get(ChainHead, f"ledger:{mid}") is None  # nothing was written
+    assert _verify(mid)["reason"] == "unanchored"
+
+
+def test_anchoring_a_chain_that_predates_heads_is_explicit_and_then_appends_work(client, demo):
+    mid = demo["id"]
+    _drop_head(mid)  # stands in for a chain written before heads existed
+    assert not _verify(mid)["ok"]
+    with session_scope() as s:
+        assert chain.anchor_missing_heads(s) >= 1
+        assert chain.anchor_missing_heads(s) == 0  # idempotent
     v = _verify(mid)
-    assert v["ok"] and v["anchored"] and v["length"] == n + 1
+    assert v["ok"] and v["anchored"]
+    ledger.record(mid, "note_added", "alice", {"text": "after anchoring"})
+    assert _verify(mid)["length"] == v["length"] + 1
+
+
+def test_an_empty_chain_is_valid_without_a_head(client, people):
+    with session_scope() as s:
+        v = ledger.verify(s, f"empty-{uuid.uuid4().hex}")
+    assert v["ok"] and v["length"] == 0 and v["reason"] is None
+
+
+def test_init_db_anchors_old_development_databases(client, demo):
+    """Development databases are built without migrations, so init_db does what migration 0004 does."""
+    from app import db
+    mid = demo["id"]
+    _drop_head(mid)
+    db.init_db()
+    assert _verify(mid)["ok"]
 
 
 def test_the_audit_log_detects_truncation_too(client, people):
@@ -134,13 +177,21 @@ def test_mac_survives_key_rotation_and_rejects_tampering():
 
 # ----------------------------------------------------------------------------------------------- property
 @settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
-@given(length=st.integers(min_value=1, max_value=25), data=st.data())
-def test_removing_any_number_of_newest_events_is_always_detected(client, length, data):
+@given(length=st.integers(min_value=1, max_value=25), also_drop_head=st.booleans(), data=st.data())
+def test_removing_any_number_of_newest_events_is_always_detected(client, length, also_drop_head, data):
+    """Whatever the attacker removes from the tail, with or without the head record, verify fails. Removing every
+    event leaves an empty chain, which is only detectable while the head record exists."""
     mid = f"pbt-{uuid.uuid4().hex}"
     for i in range(length):
         ledger.record(mid, "note_added", "alice", {"i": i})
     assert _verify(mid)["ok"]
     k = data.draw(st.integers(min_value=1, max_value=length))
     _drop_newest(mid, k)
+    if also_drop_head:
+        _drop_head(mid)
     v = _verify(mid)
-    assert not v["ok"] and v["reason"] == "truncated" and v["length"] == length - k
+    if also_drop_head and k == length:
+        assert v["ok"] and v["length"] == 0  # nothing left to verify: indistinguishable from a chain never written
+    else:
+        assert not v["ok"]
+        assert v["reason"] == ("unanchored" if also_drop_head else "truncated")

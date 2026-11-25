@@ -93,6 +93,18 @@ def verify_ledgers(_: argparse.Namespace) -> None:
     sys.exit(1 if bad else 0)
 
 
+def anchor_chains(_: argparse.Namespace) -> None:
+    """Record a head for every chain that has events and none. Trust on first use: run it once, on a database whose
+    chains you accept as they are (migration 0004 does this on upgrade). Chains that already have a head are untouched."""
+    from .services import chain
+
+    with session_scope() as s:
+        made = chain.anchor_missing_heads(s)
+    if made:
+        audit.record(None, "chains_anchored", "system", payload={"chains": made})
+    print(f"anchored {made} chain(s)" if made else "every chain already has a recorded head")
+
+
 def rewrap_keys(_: argparse.Namespace) -> None:
     """Key rotation: re-encrypt every wrapped key and organization secret with the active KEK. Put the new key first
     in DATA_ENCRYPTION_KEYS (keep the old one after it), run this, then remove the old key."""
@@ -209,6 +221,8 @@ def main() -> None:
     d.set_defaults(fn=seed_demo)
     v = sub.add_parser("verify-ledgers")
     v.set_defaults(fn=verify_ledgers)
+    a = sub.add_parser("anchor-chains", help="record a head for chains that have events but none (trust on first use)")
+    a.set_defaults(fn=anchor_chains)
     r = sub.add_parser("rewrap-keys", help="re-encrypt secrets with the first key in DATA_ENCRYPTION_KEYS")
     r.set_defaults(fn=rewrap_keys)
     k = sub.add_parser("new-key", help="print a new DATA_ENCRYPTION_KEYS entry")

@@ -79,6 +79,11 @@ def init_db() -> None:
         SQLModel.metadata.create_all(engine)
     with engine.begin() as conn:
         _ensure_counter(conn)
+    if get_settings().env != "production":
+        # development databases are built without migrations, so do here what migration 0004 does in production
+        from .services import chain
+        with Session(engine) as s:
+            chain.anchor_missing_heads(s)
 
 
 def check_db() -> None:

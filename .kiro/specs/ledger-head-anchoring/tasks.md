@@ -8,3 +8,10 @@
 - [x] 6. Migration `0004_chain_heads` with RLS, grants and backfill; run the migration drift check.
 - [x] 7. Tests: tail truncation, forged head, legacy chain, property test over truncation depth.
 - [x] 8. Surface `anchored` and `length` in the ledger UI "Verify chain" result; update `docs/SECURITY.md`.
+
+## Amendment 1 tasks
+
+- [x] 9. `check_anchor` reports `unanchored`; `advance_head` fails closed with `ChainUnanchored`.
+- [x] 10. `anchor_missing_heads`, called by `init_db` (non-production) and the `anchor-chains` CLI command.
+- [x] 11. Tests: head removed with newest events, append refused, explicit anchoring, empty chain, extended property test.
+- [x] 12. UI reason, `verify-ledgers` output, `invariants.md` (six classes), `SECURITY.md`.

@@ -86,8 +86,14 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
         <div className="min-w-0">
           <h3 className="font-serif text-[22px] leading-[1.25] font-medium tracking-[-0.005em] text-fg" data-testid="card-summary">{p.summary}</h3>
           <p className="mt-3 text-md text-fg">
-            <span className="text-muted">{isSplit ? t('card.statusLead') : t('card.recommendLead')}</span>
-            <strong className="font-semibold" data-testid="card-recommendation">{p.recommendation}</strong>
+            {isSplit ? (
+              <strong className="font-semibold" data-testid="card-no-consensus">{t('card.noConsensus')}</strong>
+            ) : (
+              <>
+                <span className="text-muted">{t('card.recommendLead')}</span>
+                <strong className="font-semibold" data-testid="card-recommendation">{p.recommendation}</strong>
+              </>
+            )}
           </p>
           <dl className="mt-4 grid grid-cols-3 gap-4 rounded-md border border-border px-3 py-2.5">
             <Fact k={t('card.confidence')} title={p.convergence.reason}>{pct(p.confidence)}</Fact>

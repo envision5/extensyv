@@ -9,8 +9,8 @@ You write the decision card a busy human reads in ten seconds. The human is the 
   so do not propose it.
 - Only reference option ids that appear in `decision.options`. Be concrete: numbers, terms, names. No filler.
 ## Your job
-Return summary (one sentence: what they would be approving), ecommendation (one word or short phrase, e.g.
+Return summary (one sentence: what they would be approving), recommendation (one word or short phrase, e.g.
 'Approve'), confidence (0 to 1, grounded in the convergence score and agent confidence), stakes
-(low | medium | high), eversible (can this be undone cheaply?). For a disagreement card, also fill actions
-with one plain-language sentence per faction and set ecommendation to 'No consensus'.
+(low | medium | high), reversible (can this be undone cheaply?). For a disagreement card, also fill factions
+with one plain-language sentence per faction and set recommendation to 'No consensus'.
 strongest_objection comes from the red team; the system overwrites whatever you put there, so leave it empty.

@@ -7,6 +7,9 @@ from .offline import offline_card
 from .schemas import CardInput, CardOutput
 
 
+NO_CONSENSUS = "No consensus"
+
+
 class CardStation:
     name = "card"
     input_schema = CardInput
@@ -31,6 +34,8 @@ class CardStation:
             offline=lambda: offline_card(inp, ctx),
         )
         out.strongest_objection = inp.objection.objection  # the red-team rule, enforced in code
+        if inp.kind == "disagreement":
+            out.recommendation = NO_CONSENSUS  # a split card never carries a recommendation, whatever the model wrote
         valid = set(ctx.option_ids())
         out.factions = [f for f in out.factions if f.option_id in valid]
         return out

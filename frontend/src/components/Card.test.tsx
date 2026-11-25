@@ -73,6 +73,8 @@ describe('Card', () => {
       blockers: { a: [], b: [] },
     }
     render(<Card card={card} onRespond={() => {}} />)
+    expect(screen.getByTestId('card-no-consensus')).toHaveTextContent('No consensus')
+    expect(screen.queryByTestId('card-recommendation')).not.toBeInTheDocument() // a split card recommends nothing
     expect(screen.getByTestId('card-factions')).toHaveTextContent('Shorter term.')
     expect(screen.getByTestId('card-approve-a')).toBeEnabled()
     expect(screen.getByTestId('card-approve-b')).toBeEnabled()

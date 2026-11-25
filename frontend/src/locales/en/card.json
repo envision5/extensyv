@@ -22,7 +22,7 @@
   "toVoter": "You, as a voter",
   "toYou": "You, as decider",
   "fromAgents": "The advocate agents",
-  "statusLead": "Status: ",
+  "noConsensus": "No consensus. The agents split between the options below, and the choice is yours.",
   "recommendLead": "We recommend ",
   "confidence": "Confidence",
   "stakes": "Stakes",

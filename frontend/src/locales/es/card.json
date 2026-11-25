@@ -22,7 +22,7 @@
   "toVoter": "Tú, como votante",
   "toYou": "Tú, como quien decide",
   "fromAgents": "Los agentes representantes",
-  "statusLead": "Estado: ",
+  "noConsensus": "Sin consenso. Los agentes se dividen entre las opciones de abajo, y la decisión es tuya.",
   "recommendLead": "Recomendamos ",
   "confidence": "Confianza",
   "stakes": "Impacto",

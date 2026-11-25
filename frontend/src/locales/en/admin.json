@@ -97,6 +97,14 @@
     "verified_one": "Chain verified · <n>{{count}}</n> entry, none altered",
     "verified_other": "Chain verified · <n>{{count}}</n> entries, none altered",
     "broken": "Chain broken at entry {{seq}}",
+    "reason": {
+      "truncated": "The newest audit entries were removed: the log is shorter than the length recorded when they were written",
+      "unanchored": "The audit log has entries but no recorded head",
+      "head_mismatch": "The audit log does not end where its recorded head says it should",
+      "anchor_invalid": "The recorded head was changed without the server key",
+      "meenoe_removed": "A Meenoe that was registered here no longer exists and was not purged: {{ids}}",
+      "unregistered": "A Meenoe exists that this log never registered, which is what a wiped log looks like: {{ids}}"
+    },
     "empty": "No events",
     "col": {
       "when": "When",

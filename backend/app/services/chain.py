@@ -43,6 +43,9 @@ def lock_chain(s: Session, key: str) -> None:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": key})
 
 
+REGISTRY_GRACE_SECONDS = 120  # a Meenoe is committed a moment before its first ledger and audit events
+
+
 class ChainUnanchored(RuntimeError):
     """An append was refused because the chain has events but no recorded head."""
 

@@ -15,3 +15,10 @@
 - [x] 10. `anchor_missing_heads`, called by `init_db` (non-production) and the `anchor-chains` CLI command.
 - [x] 11. Tests: head removed with newest events, append refused, explicit anchoring, empty chain, extended property test.
 - [x] 12. UI reason, `verify-ledgers` output, `invariants.md` (six classes), `SECURITY.md`.
+
+## Amendment 2 tasks
+
+- [x] 13. Registry events at creation and purge; `register_missing_meenoes`; `init_db` and CLI call it.
+- [x] 14. `missing`, `meenoe_removed`, `unregistered` in `verify`; UI strings; `verify-ledgers` output.
+- [x] 15. Tests for each reason, the legitimate purge, and explicit registration after a wipe.
+- [x] 16. `invariants.md`, `SECURITY.md`, `OPERATIONS.md` upgrade step.

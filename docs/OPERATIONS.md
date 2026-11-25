@@ -63,7 +63,10 @@ use it in a single-customer deployment, because e-mail ownership is asserted by 
 ## Releases and migrations
 
 1. Build and push both images with the same version tag.
-2. Run `migrate` (`alembic upgrade head`). Migrations must stay backwards compatible with the previous release
+2. Run `migrate` (`alembic upgrade head`). When upgrading from a release that has no chain heads (before migration 0004),
+   run `python -m app.cli anchor-chains` once afterwards. Migration 0004 anchors the existing ledger and audit chains,
+   and the command registers existing Meenoes in the audit log. Until it has run, the audit log's verify reports
+   `unregistered`, by design. Run `python -m app.cli verify-ledgers` after it and expect "all chains verified". Migrations must stay backwards compatible with the previous release
    (expand, deploy, contract), because old pods keep serving during the rollout. `0003` (formats, governance,
    knowledge, people, integrations) only adds tables and columns; every new column on `meenoe` and `decision` has
    a server default (`format` 'decision', `effort` 'standard', `effort_auto` true, `rule` 'single', JSON lists

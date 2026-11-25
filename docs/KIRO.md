@@ -61,6 +61,7 @@ Each has a test or a command that shows it working.
 |---|---|
 | Ledger and audit log chain heads, keyed MAC, migration `0004` with backfill | `tests/test_chain_heads.py`, `alembic upgrade head && alembic check && alembic downgrade base`, backfill checked on a populated database |
 | A chain with events and no head is an error; appends to it are refused; anchoring is explicit (`anchor-chains`, migration, dev `init_db`) | `tests/test_chain_heads.py` (head removed with newest events, refused append, property test with and without the head) |
+| A whole chain cannot vanish: Meenoes are registered in the audit chain at creation, and `verify` reports `missing`, `meenoe_removed` and `unregistered` | `tests/test_chain_heads.py` (whole ledger removed, Meenoe and chain removed, audit chain wiped, legitimate purge, registration of old Meenoes) |
 | Corrupted LLM prompts restored, guard test added | `tests/test_prompts_and_cards.py` |
 | Split cards always read "No consensus" (set in code, shown in the UI) | `test_a_split_card_never_carries_a_recommendation_whatever_the_model_wrote`, `Card.test.tsx` |
 | One shared definition of hours returned this month (UTC month), used by the sidebar and Insights | `lib/timeReturned.test.ts` |

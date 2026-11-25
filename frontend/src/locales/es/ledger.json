@@ -57,6 +57,7 @@
   "reason": {
     "truncated": "se eliminaron las entradas más recientes: la cadena es más corta que la longitud registrada al escribirlas",
     "unanchored": "esta cadena tiene entradas pero no cabecera registrada: se eliminó, o la cadena nunca se ancló",
+    "missing": "este Meenoe no tiene ninguna entrada en el libro, ni siquiera su creación: se eliminó toda la cadena",
     "head_mismatch": "la cadena no termina donde indica su cabecera registrada",
     "anchor_invalid": "la cabecera registrada se modificó sin la clave del servidor"
   },

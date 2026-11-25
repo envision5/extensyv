@@ -57,6 +57,7 @@
   "reason": {
     "truncated": "the newest entries were removed: the chain is shorter than the length recorded when they were written",
     "unanchored": "this chain has entries but no recorded head: it was removed, or the chain was never anchored",
+    "missing": "this Meenoe has no ledger entries at all, not even its creation: the whole chain was removed",
     "head_mismatch": "the chain does not end where its recorded head says it should",
     "anchor_invalid": "the recorded head was changed without the server key"
   },

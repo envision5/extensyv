@@ -12,7 +12,7 @@ from ..models import Decision, Mandate, Meenoe, User
 from ..orchestrator import constraints
 from ..orchestrator.authority import AuthorityError
 from ..util import iso, to_utc, utcnow
-from . import decisions, governance, guests, ledger, notify
+from . import audit, decisions, governance, guests, ledger, notify
 from .errors import Conflict, Invalid, NotFound
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -85,6 +85,8 @@ def create_meenoe(s: Session, org_id: str, owner_id: str, *, title: str, objecti
                   {"title": meenoe.title, "objective": meenoe.objective, "constraints": cons,
                    "start_time": iso(meenoe.start_time), "participants": sorted(seen),
                    "format": meenoe.format, "effort": meenoe.effort})
+    # the organization's audit chain registers every Meenoe, so a ledger chain cannot vanish without a trace
+    audit.record(org_id, "meenoe_created", owner_id, target_id=meenoe.id, payload={"title": meenoe.title})
     for spec in decision_specs:
         decisions.create_decision(s, meenoe, owner_id, **spec)
     for uid in seen - {owner_id}:

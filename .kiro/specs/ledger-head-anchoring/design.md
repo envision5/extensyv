@@ -67,3 +67,15 @@ the head from the current tail. This is trust-on-first-use, and `anchored: false
   and by the `anchor-chains` CLI command. Migration 0004 does the same in SQL for production.
 - Trade-off: a development database from before this change is anchored at start-up, which trusts its current
   contents once. That is the same trust the migration places in a production database at upgrade time.
+
+## Amendment 2: design
+
+- `audit.record(org, "meenoe_created", ...)` from `create_meenoe`; `audit.register_missing_meenoes()` writes
+  `meenoe_registered` for rows with no registry event. `init_db` (development) and `anchor-chains` call it after
+  `anchor_missing_heads`.
+- `ledger.verify`: Meenoe row present, no events, no head, older than `chain.REGISTRY_GRACE_SECONDS` gives `missing`.
+- `audit.verify`: after the chain checks, compare registered ids, existing rows and purged ids. `meenoe_removed` and
+  `unregistered` come from that comparison. The grace period covers the moment between a Meenoe's commit and its
+  first events.
+- Production: migration 0004 cannot write audit events (it would have to recompute the audit hash chain in SQL), so the
+  upgrade runs `python -m app.cli anchor-chains` once. Until then `verify` fails closed with `unregistered`.

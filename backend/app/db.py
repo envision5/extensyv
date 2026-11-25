@@ -81,9 +81,10 @@ def init_db() -> None:
         _ensure_counter(conn)
     if get_settings().env != "production":
         # development databases are built without migrations, so do here what migration 0004 does in production
-        from .services import chain
+        from .services import audit, chain
         with Session(engine) as s:
             chain.anchor_missing_heads(s)
+        audit.register_missing_meenoes()
 
 
 def check_db() -> None:

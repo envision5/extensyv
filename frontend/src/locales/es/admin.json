@@ -97,6 +97,14 @@
     "verified_one": "Cadena verificada · <n>{{count}}</n> entrada, ninguna alterada",
     "verified_other": "Cadena verificada · <n>{{count}}</n> entradas, ninguna alterada",
     "broken": "Cadena rota en la entrada {{seq}}",
+    "reason": {
+      "truncated": "Se eliminaron las entradas de auditoría más recientes: el registro es más corto que la longitud registrada al escribirlas",
+      "unanchored": "El registro de auditoría tiene entradas pero no cabecera registrada",
+      "head_mismatch": "El registro de auditoría no termina donde indica su cabecera registrada",
+      "anchor_invalid": "La cabecera registrada se modificó sin la clave del servidor",
+      "meenoe_removed": "Un Meenoe registrado aquí ya no existe y no fue purgado: {{ids}}",
+      "unregistered": "Existe un Meenoe que este registro nunca registró, lo que ocurre cuando se borra el registro: {{ids}}"
+    },
     "empty": "No hay eventos",
     "col": {
       "when": "Cuándo",

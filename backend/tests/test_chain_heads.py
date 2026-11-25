@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import uuid
+from datetime import timedelta
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -13,8 +14,9 @@ from sqlmodel import select
 
 from app import crypto
 from app.db import session_scope
-from app.models import ChainHead, LedgerEvent
+from app.models import ChainHead, LedgerEvent, Meenoe
 from app.services import audit, chain, ledger
+from app.util import utcnow
 from tests.conftest import h
 
 
@@ -195,3 +197,88 @@ def test_removing_any_number_of_newest_events_is_always_detected(client, length,
     else:
         assert not v["ok"]
         assert v["reason"] == ("unanchored" if also_drop_head else "truncated")
+
+
+# ----------------------------------------------------------------------------------------------- whole-chain removal
+def _age_meenoe(mid: str) -> None:
+    """Make a Meenoe older than the registry grace period (the grace covers a Meenoe committed a moment ago)."""
+    with session_scope() as s:
+        s.execute(update(Meenoe).where(Meenoe.id == mid).values(created_at=utcnow() - timedelta(hours=1)))
+        s.commit()
+
+
+def _wipe_ledger(mid: str) -> None:
+    with session_scope() as s:
+        s.execute(delete(LedgerEvent).where(LedgerEvent.meenoe_id == mid))
+        s.execute(delete(ChainHead).where(ChainHead.chain_key == f"ledger:{mid}"))
+        s.commit()
+
+
+def _audit_verify(org: str) -> dict:
+    with session_scope() as s:
+        return audit.verify(s, org)
+
+
+def test_deleting_a_whole_ledger_chain_with_its_head_is_detected(client, demo):
+    mid = demo["id"]
+    _age_meenoe(mid)
+    _wipe_ledger(mid)
+    v = _verify(mid)
+    assert not v["ok"] and v["reason"] == "missing" and v["length"] == 0
+
+
+def test_a_brand_new_meenoe_without_events_yet_is_not_flagged(client, people):
+    """The Meenoe row is committed a moment before its first events; the grace period covers that window."""
+    from app.models import Meenoe as M
+    with session_scope() as s:
+        m = M(title="t", objective="o", org_id=people["org_id"], owner_id="alice", start_time=utcnow())
+        s.add(m)
+        s.commit()
+        mid = m.id
+    assert _verify(mid)["ok"]
+
+
+def test_deleting_a_meenoe_and_its_chain_is_caught_by_the_audit_log(client, demo, people):
+    org, mid = people["org_id"], demo["id"]
+    assert _audit_verify(org)["ok"]
+    _wipe_ledger(mid)
+    with session_scope() as s:  # an attacker removes the Meenoe's rows as well, and leaves the audit log alone
+        s.execute(delete(Meenoe).where(Meenoe.id == mid))
+        s.commit()
+    v = _audit_verify(org)
+    assert not v["ok"] and v["reason"] == "meenoe_removed" and v["missing_meenoes"] == [mid]
+    assert client.get("/api/org/audit/verify", headers=h("dana")).json()["missing_meenoes"] == [mid]
+
+
+def test_a_legitimate_purge_still_verifies(client, demo, people):
+    from app.services import privacy
+    org, mid = people["org_id"], demo["id"]
+    privacy.purge_meenoe(mid, "retention", actor_id="alice")
+    v = _audit_verify(org)
+    assert v["ok"] and v["missing_meenoes"] == []
+
+
+def test_wiping_the_audit_chain_is_caught_by_the_meenoes_that_remain(client, demo, people):
+    org, mid = people["org_id"], demo["id"]
+    _age_meenoe(mid)
+    with session_scope() as s:
+        s.execute(delete(audit.AuditEvent).where(audit.AuditEvent.org_id == org))
+        s.execute(delete(ChainHead).where(ChainHead.chain_key == f"audit:{org}"))
+        s.commit()
+    v = _audit_verify(org)
+    assert not v["ok"] and v["reason"] == "unregistered" and v["unregistered_meenoes"] == [mid]
+
+
+def test_registering_meenoes_that_predate_the_registry_is_explicit_and_idempotent(client, demo, people):
+    org, mid = people["org_id"], demo["id"]
+    _age_meenoe(mid)
+    with session_scope() as s:  # stands in for a database from before the registry existed
+        s.execute(delete(audit.AuditEvent).where(audit.AuditEvent.event_type == "meenoe_created"))
+        s.execute(delete(ChainHead).where(ChainHead.chain_key == f"audit:{org}"))
+        s.commit()
+    assert not _audit_verify(org)["ok"]
+    with session_scope() as s:
+        chain.anchor_missing_heads(s)
+    assert audit.register_missing_meenoes() >= 1
+    assert audit.register_missing_meenoes() == 0
+    assert _audit_verify(org)["ok"]

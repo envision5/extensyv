@@ -41,7 +41,9 @@ export default function AuditLog() {
             <p className="text-md text-fg">
               {verify.data.ok
                 ? <Trans i18nKey="admin.audit.verified" count={verify.data.events} components={{ n: <span className="tabular-nums" /> }} />
-                : t('admin.audit.broken', { seq: verify.data.broken_at })}
+                : verify.data.reason && verify.data.reason !== 'edited'
+                  ? t(`admin.audit.reason.${verify.data.reason}`, { ids: [...(verify.data.missing_meenoes ?? []), ...(verify.data.unregistered_meenoes ?? [])].join(', ') })
+                  : t('admin.audit.broken', { seq: verify.data.broken_at })}
             </p>
           </div>
         )}

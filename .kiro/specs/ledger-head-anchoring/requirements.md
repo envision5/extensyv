@@ -52,3 +52,22 @@ Found by a second adversarial review: deleting the newest events and also the `c
     `init_db` on development databases (which are built without migrations), and `python -m app.cli anchor-chains`.
     The CLI SHALL write an audit event saying how many chains it anchored.
 11. THE property test SHALL cover removal of the head together with any number of newest events.
+
+## Amendment 2: a chain cannot disappear without a trace
+
+Amendment 1 left one gap: delete a whole chain, head included, and there is nothing left to verify. The fix is to make the
+existence of each chain independently attested, so that removing it is itself a detectable inconsistency.
+
+12. WHEN a Meenoe is created, THE SYSTEM SHALL record `meenoe_created` in its organization's audit chain. Meenoes that
+    predate this are registered once, explicitly, as `meenoe_registered` (same anchoring step as the chain heads).
+13. WHEN a Meenoe row exists, is older than a short grace period, and has no ledger events and no head, `verify`
+    SHALL return `ok: false` with `reason: "missing"`.
+14. WHEN the audit chain registers a Meenoe that has no row and no `meenoe_purged` event, the audit `verify` SHALL return
+    `ok: false`, `reason: "meenoe_removed"` and the ids in `missing_meenoes`.
+15. WHEN a Meenoe row exists, is older than the grace period and is not registered in the audit chain, the audit `verify`
+    SHALL return `ok: false` with `reason: "unregistered"` (this is what a wiped audit chain looks like).
+16. WHEN a Meenoe is purged by `privacy.purge_meenoe`, the audit chain SHALL carry the `meenoe_purged` event, so a
+    legitimate purge verifies.
+
+Still out of scope: removing every trace at once (organization, Meenoes, ledgers, audit chain, heads). That needs an
+anchor outside the database; `verify` returns `length` and `head` for that purpose.

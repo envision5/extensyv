@@ -1,6 +1,7 @@
 """Append-only decision ledger with a per-Meenoe hash chain."""
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from sqlmodel import Session, func, select
@@ -8,7 +9,7 @@ from sqlmodel import Session, func, select
 from ..db import session_scope
 from ..events import hub
 from ..models import LedgerEvent, Meenoe
-from ..util import iso, utcnow
+from ..util import iso, to_utc, utcnow
 from . import chain
 
 GENESIS = chain.GENESIS
@@ -100,6 +101,12 @@ def verify(s: Session, meenoe_id: str) -> dict[str, Any]:
     anchor = chain.check_anchor(s, f"ledger:{meenoe_id}", walk)
     broken = walked.get("broken_at")
     reason = "edited" if broken else anchor["reason"]
+    if reason is None and anchor["length"] == 0:
+        # A Meenoe always has at least its `meenoe_created` event. Zero events and no head for a Meenoe that exists
+        # means the whole chain, head included, was removed.
+        m = s.get(Meenoe, meenoe_id)
+        if m is not None and to_utc(m.created_at) < utcnow() - timedelta(seconds=chain.REGISTRY_GRACE_SECONDS):
+            reason = "missing"
     return {"ok": reason is None, "events": walked.get("events", 0), "broken_at": broken,
             "head": None if broken else anchor["head"], "length": anchor["length"],
             "anchored": anchor["anchored"], "reason": reason}

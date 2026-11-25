@@ -88,7 +88,9 @@ def verify_ledgers(_: argparse.Namespace) -> None:
             r = audit.verify(s, org.id)
             if not r["ok"]:
                 bad += 1
-                print(f"BROKEN audit log {org.id}: {r['reason']}" + (f" at {r['broken_at']}" if r["broken_at"] else ""))
+                ids = ", ".join(r["missing_meenoes"] + r["unregistered_meenoes"])
+                print(f"BROKEN audit log {org.id}: {r['reason']}" + (f" at {r['broken_at']}" if r["broken_at"] else "")
+                      + (f" ({ids})" if ids else ""))
     print("all chains verified" if not bad else f"{bad} broken chain(s)")
     sys.exit(1 if bad else 0)
 
@@ -100,9 +102,11 @@ def anchor_chains(_: argparse.Namespace) -> None:
 
     with session_scope() as s:
         made = chain.anchor_missing_heads(s)
-    if made:
-        audit.record(None, "chains_anchored", "system", payload={"chains": made})
-    print(f"anchored {made} chain(s)" if made else "every chain already has a recorded head")
+    registered = audit.register_missing_meenoes()
+    if made or registered:
+        audit.record(None, "chains_anchored", "system", payload={"chains": made, "meenoes_registered": registered})
+    print(f"anchored {made} chain(s), registered {registered} Meenoe(s)" if made or registered
+          else "every chain already has a recorded head and every Meenoe is registered")
 
 
 def rewrap_keys(_: argparse.Namespace) -> None:

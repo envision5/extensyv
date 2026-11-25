@@ -67,9 +67,17 @@ rate limited). A token can only see and change its own organization's membership
   (`unanchored`), so deleting the head together with the newest events does not downgrade the chain to a legacy one,
   and an append to such a chain is refused instead of re-anchoring it. Chains written before heads existed are anchored
   once and explicitly: by migration 0004 in production, by `init_db` on development databases, or by
-  `python -m app.cli anchor-chains`. Deleting a whole chain, head included, leaves nothing to verify; the audit log's
-  `meenoe_purged` event is the record of a legitimate purge. Both gaps were found by adversarial review of the running
-  system; specified in `.kiro/specs/ledger-head-anchoring`.
+  `python -m app.cli anchor-chains`.
+- A whole chain cannot be removed quietly either. Each Meenoe is registered in its organization's audit chain when it is
+  created, and a purge writes `meenoe_purged`. `verify` reports `missing` for a Meenoe with no ledger events at all,
+  `meenoe_removed` when the audit chain registered a Meenoe that is gone without a purge, and `unregistered` for a
+  Meenoe the audit chain never registered (what a wiped audit chain looks like). A Meenoe younger than two minutes is
+  exempt, because its row is committed just before its first events. Deleting a Meenoe's rows, its ledger and its head
+  therefore contradicts the audit chain, and deleting the audit chain contradicts the Meenoes that remain.
+- What is still outside the database's own reach: removing every trace at once (the organization, all its Meenoes,
+  ledgers, the audit chain and every head). Only a value stored elsewhere covers that, which is why `verify` returns
+  `length` and `head`; pin them in a system the database administrator does not control. Both gaps above were found by
+  adversarial review of the running system; specified in `.kiro/specs/ledger-head-anchoring`.
 - User ids are opaque; names and e-mails are only in `users` and resolved at read time, so erasure removes them
   from every screen and export. Free text people write into the ledger is sealed with a per-person key; erasure
   destroys the key (crypto-shredding) and the chain still verifies.

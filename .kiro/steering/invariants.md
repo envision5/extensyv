@@ -30,6 +30,10 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
   (`truncated`), a removed head record (`unanchored`), rows added outside the app (`head_mismatch`), and a forged head
   (`anchor_invalid`). `tests/test_chain_heads.py` covers each, and a property test covers removal of any number of newest
   rows with and without the head. See `.kiro/specs/ledger-head-anchoring`.
+- Chains cannot vanish quietly. `create_meenoe` registers each Meenoe in the audit chain (`meenoe_created`) and
+  `purge_meenoe` records `meenoe_purged`. `ledger.verify` reports `missing` for a Meenoe with no ledger events; the audit
+  `verify` reports `meenoe_removed` (registered, gone, not purged) and `unregistered` (exists, never registered). New
+  code that creates or deletes Meenoes must go through those two functions.
 - A chain with events and no head is an error, and an append to it is refused. Never make "no head" a soft state, and
   never anchor a chain as a side effect of an append. Anchoring is explicit: migration 0004, `init_db` on development
   databases, or `python -m app.cli anchor-chains`.

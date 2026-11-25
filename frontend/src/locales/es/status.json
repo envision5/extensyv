@@ -1,0 +1,17 @@
+{
+  "meenoe": {
+    "setup": "Preparación",
+    "locked": "Bloqueado",
+    "running": "En curso",
+    "closed": "Cerrado"
+  },
+  "decision": {
+    "decided": "Decidida",
+    "failed": "Fallida",
+    "takeover": "Una persona tiene la palabra",
+    "split": "División: te necesita",
+    "cardReady": "Tarjeta lista",
+    "deliberating": "Deliberando",
+    "idle": "Sin ejecutar"
+  }
+}

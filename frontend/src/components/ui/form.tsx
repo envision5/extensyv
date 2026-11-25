@@ -4,6 +4,7 @@ import {
 } from 'react'
 import * as SwitchPrimitive from '@radix-ui/react-switch'
 import { ChevronDown } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from './cn'
 
 // 16px on small screens (no iOS zoom), 14px from sm up
@@ -36,12 +37,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
 export function Field({ label, hint, children, className, optional }: {
   label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string; optional?: boolean
 }) {
+  const { t } = useTranslation()
   const id = useId()
   const hintId = `${id}-hint`
   const labelText = (
     <>
       {label}
-      {optional && <span className="ml-1 font-normal text-faint">optional</span>}
+      {optional && <span className="ml-1 font-normal text-faint">{t('common.optional')}</span>}
     </>
   )
   if (!isValidElement(children)) {

@@ -9,6 +9,16 @@ describe('keysFor', () => {
     expect(keysFor({ type: 'card_created', decision_id: 'd1' })).toContainEqual(['cards'])
   })
 
+  it('refreshes the format view and the outcome when an outcome is ready', () => {
+    const keys = keysFor({ type: 'outcome_ready', meenoe_id: 'm1' })
+    expect(keys).toContainEqual(['outcome', 'm1'])
+    expect(keys).toContainEqual(['format', 'm1'])
+  })
+
+  it('refreshes the ledger when a live conversation is recommended', () => {
+    expect(keysFor({ type: 'live_conversation_recommended', meenoe_id: 'm1' })).toContainEqual(['ledger'])
+  })
+
   it('ignores event types it does not know', () => {
     expect(keysFor({ type: 'something_else' })).toEqual([])
   })

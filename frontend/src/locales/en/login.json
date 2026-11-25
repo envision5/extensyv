@@ -1,0 +1,25 @@
+{
+  "title": "Sign in",
+  "heading": "Sign in to Meenoe",
+  "facts": {
+    "mandate": "Each participant writes a private mandate for their own advocate agent.",
+    "rounds": "The agents deliberate in rounds; the decider gets one card with the strongest objection.",
+    "ledger": "Every step lands in a hash-chained ledger you can verify and export."
+  },
+  "workEmail": "Work email",
+  "workEmailHint": "Optional. Helps your identity provider pick the right account.",
+  "sso": "Sign in with SSO",
+  "notConfigured": "Sign-in is not configured on this server. Ask your administrator.",
+  "dev": "Development sign-in",
+  "devOnly": "local servers only",
+  "tagline": "Meenoe replaces the meeting with its record.",
+  "preview": "What a decider receives instead of a meeting",
+  "previewAria": "What a decision card looks like",
+  "linkProblem": "That sign-in link did not work.",
+  "guestEmail": "Your email address",
+  "magicRequest": "Email me a new link",
+  "magicSent": "If {{email}} has guest access, a new sign-in link is on its way. It works once.",
+  "noPeople": "No people yet. Run",
+  "noPeopleEnd": ".",
+  "emailPlaceholder": "you@company.com"
+}

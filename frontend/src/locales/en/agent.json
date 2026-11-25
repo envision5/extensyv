@@ -1,0 +1,42 @@
+{
+  "station": {
+    "proposal": "forming a position",
+    "evidence": "gathering evidence",
+    "objection": "objecting"
+  },
+  "of": "{{name}}'s agent",
+  "isDoing": "is {{what}}",
+  "working": "Agents working",
+  "tool": {
+    "web_search": "Searched the web",
+    "web_fetch": "Read a page",
+    "subagent": "Delegated to a subagent",
+    "todo_write": "Planned",
+    "compare_costs": "Computed costs",
+    "check_terms": "Checked terms against constraints",
+    "search_precedents": "Looked up precedents",
+    "get_decision_context": "Read the latest discussion",
+    "get_my_mandate": "Re-read the mandate"
+  },
+  "perYear": "{{amount}}/yr",
+  "months_one": "{{count}} mo",
+  "months_other": "{{count}} mo",
+  "toolFailed": "Tool failed",
+  "noOutput": "(no output)",
+  "startedSubagent": "Started a subagent",
+  "retrying": "Retrying ({{attempt}}/{{of}})",
+  "error": "Error",
+  "errorCode": "Error ({{code}})",
+  "tools_one": "{{count}} tool",
+  "tools_other": "{{count}} tools",
+  "searches_one": "{{count}} search",
+  "searches_other": "{{count}} searches",
+  "pages_one": "{{count}} page",
+  "pages_other": "{{count}} pages",
+  "subagents_one": "{{count}} subagent",
+  "subagents_other": "{{count}} subagents",
+  "fallback": "Single model call (agent fallback: {{reason}})",
+  "showWork": "Show work",
+  "hideWork": "Hide work",
+  "sources": "Sources"
+}

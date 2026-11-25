@@ -1,51 +1,55 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Dialog, Kbd } from '../ui'
 import { MOD } from './TopBar'
 
+/** Titles and labels are keys under shell.keys. */
 const GROUPS: { title: string; rows: [ReactNode, string][] }[] = [
   {
-    title: 'Anywhere',
+    title: 'anywhere',
     rows: [
-      [<><Kbd>{MOD}</Kbd><Kbd>K</Kbd></>, 'Search or jump to…'],
-      [<Kbd>?</Kbd>, 'Show these shortcuts'],
-      [<><Kbd>G</Kbd><Kbd>H</Kbd></>, 'Go to Home'],
-      [<><Kbd>G</Kbd><Kbd>I</Kbd></>, 'Go to Inbox'],
-      [<><Kbd>G</Kbd><Kbd>M</Kbd></>, 'Go to Meenoes'],
-      [<><Kbd>G</Kbd><Kbd>A</Kbd></>, 'Go to Action items'],
-      [<><Kbd>G</Kbd><Kbd>L</Kbd></>, 'Go to Ledger'],
+      [<><Kbd>{MOD}</Kbd><Kbd>K</Kbd></>, 'search'],
+      [<Kbd>?</Kbd>, 'show'],
+      [<><Kbd>G</Kbd><Kbd>H</Kbd></>, 'goHome'],
+      [<><Kbd>G</Kbd><Kbd>I</Kbd></>, 'goInbox'],
+      [<><Kbd>G</Kbd><Kbd>M</Kbd></>, 'goMeenoes'],
+      [<><Kbd>G</Kbd><Kbd>A</Kbd></>, 'goActions'],
+      [<><Kbd>G</Kbd><Kbd>L</Kbd></>, 'goLedger'],
     ],
   },
   {
-    title: 'Inbox',
+    title: 'inbox',
     rows: [
-      [<><Kbd>J</Kbd><Kbd>K</Kbd></>, 'Next / previous item'],
-      [<Kbd>Enter</Kbd>, 'Open the item'],
-      [<Kbd>A</Kbd>, 'Approve the recommendation'],
-      [<Kbd>O</Kbd>, 'Object (writes a note)'],
-      [<Kbd>T</Kbd>, 'Take over'],
+      [<><Kbd>J</Kbd><Kbd>K</Kbd></>, 'next'],
+      [<Kbd>Enter</Kbd>, 'openItem'],
+      [<Kbd>A</Kbd>, 'approve'],
+      [<Kbd>O</Kbd>, 'object'],
+      [<Kbd>T</Kbd>, 'takeover'],
     ],
   },
   {
-    title: 'Tables and the Room',
+    title: 'tables',
     rows: [
-      [<><Kbd>↑</Kbd><Kbd>↓</Kbd></>, 'Move between rows'],
-      [<Kbd>Enter</Kbd>, 'Open the row'],
-      [<><Kbd>{MOD}</Kbd><Kbd>Enter</Kbd></>, 'Send guidance in the Room'],
+      [<><Kbd>↑</Kbd><Kbd>↓</Kbd></>, 'rows'],
+      [<Kbd>Enter</Kbd>, 'openRow'],
+      [<><Kbd>{MOD}</Kbd><Kbd>Enter</Kbd></>, 'guidance'],
     ],
   },
 ]
 
 export default function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const k = (key: string) => t(`shell.keys.${key}`)
   return (
-    <Dialog open={open} onClose={onClose} title="Keyboard shortcuts" size="lg">
+    <Dialog open={open} onClose={onClose} title={t('shell.shortcuts')} size="lg">
       <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
         {GROUPS.map((g) => (
           <section key={g.title}>
-            <h3 className="mb-1.5 text-xs font-medium text-muted">{g.title}</h3>
+            <h3 className="mb-1.5 text-xs font-medium text-muted">{k(g.title)}</h3>
             <dl className="divide-y divide-border">
               {g.rows.map(([keys, label], i) => (
                 <div key={i} className="flex h-8 items-center justify-between gap-4">
-                  <dt className="text-sm text-fg">{label}</dt>
+                  <dt className="text-sm text-fg">{k(label)}</dt>
                   <dd className="flex gap-0.5">{keys}</dd>
                 </div>
               ))}

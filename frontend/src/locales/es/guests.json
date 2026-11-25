@@ -1,0 +1,33 @@
+{
+  "chip": "Invitado",
+  "title_one": "Invitados · {{count}}",
+  "title_other": "Invitados · {{count}}",
+  "invite": "Invitar a alguien externo",
+  "inviteTitle": "Invitar a alguien externo",
+  "inviteBody": "Alguien de fuera de la organización. Entra con un enlace de un solo uso por correo y solo ve este Meenoe.",
+  "email": "Correo electrónico",
+  "name": "Nombre",
+  "authority": "Autoridad",
+  "authorityHint": "Un invitado nunca decide.",
+  "expires": "Acceso durante (días)",
+  "expiresHint": "Si está vacío, se aplica el valor del servidor.",
+  "send": "Enviar invitación",
+  "invited": "Invitación enviada a {{email}}.",
+  "emptyTitle": "No hay invitados",
+  "emptyBody": "Invita a personas de fuera de la organización mientras el Meenoe está en preparación.",
+  "emptyNoRights": "El propietario o un administrador pueden invitar durante la preparación.",
+  "closed": "Las invitaciones se cierran al bloquear los mandatos.",
+  "status": {
+    "active": "Activo",
+    "revoked": "Revocado",
+    "expired": "Caducado"
+  },
+  "until": "hasta el {{date}}",
+  "revokedOn": "revocado el {{date}}",
+  "resend": "Reenviar enlace",
+  "resent": "Hemos enviado un nuevo enlace de acceso.",
+  "revoke": "Revocar",
+  "revokeTitle": "¿Revocar el acceso de {{name}}?",
+  "revokeBody": "Sus sesiones terminan ahora y sus enlaces de acceso dejan de funcionar.",
+  "revoked": "Acceso revocado."
+}

@@ -1,29 +1,29 @@
+import i18n from '../i18n'
 import type { AgentStation, AgentStep, HarnessRun } from '../types'
+import { currency } from './format'
 
+const t = (k: string, o: Record<string, unknown> = {}) => i18n.t(k, o)
+
+/** What an agent is doing at a station, in the active language ("forming a position"). */
 export const STATION_LABEL: Record<AgentStation, string> = {
-  proposal: 'forming a position',
-  evidence: 'gathering evidence',
-  objection: 'objecting',
+  get proposal() { return t('agent.station.proposal') },
+  get evidence() { return t('agent.station.evidence') },
+  get objection() { return t('agent.station.objection') },
 }
 
-const TOOL_LABEL: Record<string, string> = {
-  web_search: 'Searched the web',
-  web_fetch: 'Read a page',
-  subagent: 'Delegated to a subagent',
-  todo_write: 'Planned',
-  compare_costs: 'Computed costs',
-  check_terms: 'Checked terms against constraints',
-  search_precedents: 'Looked up precedents',
-  get_decision_context: 'Read the latest discussion',
-  get_my_mandate: 'Re-read the mandate',
-}
+/** Tools with a friendly label under agent.tool. */
+const KNOWN_TOOLS = new Set([
+  'web_search', 'web_fetch', 'subagent', 'todo_write', 'compare_costs', 'check_terms', 'search_precedents',
+  'get_decision_context', 'get_my_mandate',
+])
 
 const MCP_PREFIX = 'mcp__meenoe__'
 export const shortTool = (tool: string) => (tool.startsWith(MCP_PREFIX) ? tool.slice(MCP_PREFIX.length) : tool)
 
 /** Friendly name for a tool; unknown tools keep their raw name. */
 export function toolLabel(tool: string): string {
-  return TOOL_LABEL[shortTool(tool)] ?? tool
+  const short = shortTool(tool)
+  return KNOWN_TOOLS.has(short) ? t(`agent.tool.${short}`) : tool
 }
 
 /** Tool inputs arrive as JSON strings that may be truncated: parse when possible, otherwise pull out simple
@@ -67,8 +67,8 @@ export function toolDetail(tool: string, input: string): string {
       return str(a.description) || str(a.label) || str(a.task)
     case 'check_terms': {
       const parts = [str(a.label)]
-      if (a.amount != null && a.amount !== '') parts.push(`$${Number(a.amount).toLocaleString('en-US')}/yr`)
-      if (a.term_months != null && a.term_months !== '') parts.push(`${str(a.term_months)} mo`)
+      if (a.amount != null && a.amount !== '') parts.push(t('agent.perYear', { amount: currency(Number(a.amount)) }))
+      if (a.term_months != null && a.term_months !== '') parts.push(t('agent.months', { count: Number(a.term_months) }))
       return parts.filter(Boolean).join(' · ')
     }
     case 'search_precedents':
@@ -98,17 +98,17 @@ export function describeStep(s: AgentStep): StepView {
     case 'tool_call':
       return { label: toolLabel(s.tool), detail: toolDetail(s.tool, s.input) || undefined, tone: 'normal', subagent }
     case 'tool_result':
-      return { label: s.error ? 'Tool failed' : '', detail: oneLine(s.output || '(no output)'), tone: s.error ? 'error' : 'muted', subagent }
+      return { label: s.error ? t('agent.toolFailed') : '', detail: oneLine(s.output || t('agent.noOutput')), tone: s.error ? 'error' : 'muted', subagent }
     case 'subagent':
-      return { label: 'Started a subagent', detail: s.label, tone: 'normal', subagent }
+      return { label: t('agent.startedSubagent'), detail: s.label, tone: 'normal', subagent }
     case 'message':
       return { label: oneLine(s.text, 300), tone: 'italic', subagent }
     case 'thinking':
       return { label: oneLine(s.text, 300), tone: 'italic', subagent }
     case 'retry':
-      return { label: `Retrying (${s.attempt}/${s.of})`, detail: s.reason, tone: 'muted', subagent }
+      return { label: t('agent.retrying', { attempt: s.attempt, of: s.of }), detail: s.reason, tone: 'muted', subagent }
     case 'error':
-      return { label: `Error${s.code ? ` (${s.code})` : ''}`, detail: s.message, tone: 'error', subagent }
+      return { label: s.code ? t('agent.errorCode', { code: s.code }) : t('agent.error'), detail: s.message, tone: 'error', subagent }
     default:
       return { label: (s as { kind: string }).kind, tone: 'muted', subagent }
   }
@@ -119,14 +119,14 @@ export function duration(seconds: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
 
 /** "Full agent · 48s · 7 tools · 2 searches · 1 page · 1 subagent" (zero counts other than tools are left out). */
 export function runSummary(r: HarnessRun): string {
-  const parts = ['Full agent', duration(r.seconds), plural(r.tool_calls ?? 0, 'tool', 'tools')]
-  if (r.web_searches) parts.push(plural(r.web_searches, 'search', 'searches'))
-  if (r.web_fetches) parts.push(plural(r.web_fetches, 'page', 'pages'))
+  const parts = [t('shell.fullAgent'), duration(r.seconds), t('agent.tools', { count: r.tool_calls ?? 0 })]
+  if (r.web_searches) parts.push(t('agent.searches', { count: r.web_searches }))
+  if (r.web_fetches) parts.push(t('agent.pages', { count: r.web_fetches }))
   const subs = r.subagents?.length ?? 0
-  if (subs) parts.push(plural(subs, 'subagent', 'subagents'))
+  if (subs) parts.push(t('agent.subagents', { count: subs }))
   return parts.join(' · ')
 }

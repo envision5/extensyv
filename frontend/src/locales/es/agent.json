@@ -1,0 +1,42 @@
+{
+  "station": {
+    "proposal": "formando una postura",
+    "evidence": "reuniendo evidencia",
+    "objection": "objetando"
+  },
+  "of": "Agente de {{name}}",
+  "isDoing": "está {{what}}",
+  "working": "Agentes trabajando",
+  "tool": {
+    "web_search": "Buscó en la web",
+    "web_fetch": "Leyó una página",
+    "subagent": "Delegó en un subagente",
+    "todo_write": "Planificó",
+    "compare_costs": "Calculó costos",
+    "check_terms": "Comprobó las condiciones frente a las restricciones",
+    "search_precedents": "Consultó precedentes",
+    "get_decision_context": "Leyó la discusión más reciente",
+    "get_my_mandate": "Releyó el mandato"
+  },
+  "perYear": "{{amount}}/año",
+  "months_one": "{{count}} mes",
+  "months_other": "{{count}} meses",
+  "toolFailed": "La herramienta falló",
+  "noOutput": "(sin salida)",
+  "startedSubagent": "Inició un subagente",
+  "retrying": "Reintentando ({{attempt}}/{{of}})",
+  "error": "Error",
+  "errorCode": "Error ({{code}})",
+  "tools_one": "{{count}} herramienta",
+  "tools_other": "{{count}} herramientas",
+  "searches_one": "{{count}} búsqueda",
+  "searches_other": "{{count}} búsquedas",
+  "pages_one": "{{count}} página",
+  "pages_other": "{{count}} páginas",
+  "subagents_one": "{{count}} subagente",
+  "subagents_other": "{{count}} subagentes",
+  "fallback": "Llamada única al modelo (alternativa al agente: {{reason}})",
+  "showWork": "Ver el trabajo",
+  "hideWork": "Ocultar el trabajo",
+  "sources": "Fuentes"
+}

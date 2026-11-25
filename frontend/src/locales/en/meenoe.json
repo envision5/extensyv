@@ -1,0 +1,95 @@
+{
+  "fallbackTitle": "Meenoe",
+  "loadFailed": "This Meenoe did not load",
+  "tabsLabel": "Meenoe",
+  "tab": {
+    "overview": "Overview",
+    "outcome": "Outcome",
+    "room": "Room",
+    "actions": "Action items",
+    "documents": "Documents",
+    "ledger": "Ledger"
+  },
+  "toast": {
+    "locked": "All mandates are locked.",
+    "started": "Started. The agents are working.",
+    "copied": "Link copied."
+  },
+  "ownerIs": "Owner {{name}}",
+  "owner": "owner",
+  "amendMandate": "Amend mandate",
+  "viewMandate": "View mandate",
+  "editMandate": "Edit mandate",
+  "writeMandate": "Write mandate",
+  "lockAll": "Lock all",
+  "startNow": "Start now",
+  "more": "More actions",
+  "minutes": "Minutes",
+  "minutesPdf": "Minutes (PDF)",
+  "minutesTitle": "Minutes · {{title}}",
+  "openLedger": "Open the ledger",
+  "exportLedger": "Export the ledger (JSON)",
+  "copyLink": "Copy link",
+  "invitePerson": "Person to invite",
+  "inviteSomeone": "Invite someone…",
+  "authority": "Authority",
+  "addDecision": "Add decision",
+  "decisionAdded": "Decision added.",
+  "checkins": {
+    "title": "Check-ins",
+    "pending": "Waiting",
+    "defaulted": "Defaulted",
+    "answered": "Answered",
+    "expired": "Expired",
+    "private": "Counts only. The questions and answers stay between each person and their agent."
+  },
+  "openOutcome": "Open the outcome",
+  "col": {
+    "decision": "Decision",
+    "how": "Decided by",
+    "status": "Status",
+    "person": "Person",
+    "authority": "Authority",
+    "mandate": "Mandate",
+    "agent": "Agent"
+  },
+  "mandate": {
+    "locked": "Locked",
+    "ready": "Ready",
+    "notSet": "Not set"
+  },
+  "agent": {
+    "frozen": "Frozen",
+    "active": "Active"
+  },
+  "openCard": "Open card",
+  "openMandate": "Open mandate",
+  "notice": {
+    "card": "The agents are waiting for your answer on the card.",
+    "setup": "{{locked}} of {{total}} mandates are locked; unlocked ones lock as they are at the start time.",
+    "locked": "All mandates are locked. Start now or let it start"
+  },
+  "objective": "Objective",
+  "decisionsClosed": "Decisions · {{closed}} of {{total}} closed",
+  "noDecisions": "No decisions yet",
+  "noDecisionsBody": "A decision Meenoe needs at least one decision before it can start.",
+  "participants_one": "Participants · {{count}} person",
+  "participants_other": "Participants · {{count}} people",
+  "lockedOf": "{{locked}}/{{total}} locked",
+  "participantsCaption": "Participants",
+  "nobody": "Nobody invited yet",
+  "details": "Details",
+  "detail": {
+    "format": "Format",
+    "effort": "Effort",
+    "status": "Status",
+    "owner": "Owner",
+    "starts": "Starts",
+    "duration": "Duration",
+    "created": "Created"
+  },
+  "agenda": "Agenda",
+  "constraints": "Constraints",
+  "enforced": "enforced by the runtime",
+  "noConstraints": "None. The agents argue freely within their mandates."
+}

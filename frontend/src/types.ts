@@ -11,6 +11,7 @@ export interface User {
 }
 
 export type ConstraintKind = 'max_amount' | 'max_term_months' | 'approval_above' | 'required_signoff'
+  | 'field_max' | 'field_min' | 'field_required' | 'rule'
 
 export interface Constraint {
   id?: string
@@ -30,6 +31,8 @@ export interface Participant {
   locked: boolean
   locked_at: string | null
   agent_state: 'active' | 'frozen'
+  /** an external guest of this Meenoe (backend: every participant entry, GET /api/meenoes and /api/meenoes/{id}) */
+  is_guest: boolean
   // only present for the viewer's own mandate
   preferences?: MandatePreferences
   rules?: string[]
@@ -55,6 +58,8 @@ export interface DecisionSummary {
   status: DecisionStatus
   phase: DecisionPhase
   decider_id: string
+  rule?: VoteRule
+  tally?: Tally | null
 }
 
 export interface Meenoe {
@@ -70,6 +75,10 @@ export interface Meenoe {
   /** decision | governance | incident | …; older servers leave it out ("decision") */
   format?: string
   updated_at?: string
+  effort?: Effort | null
+  effort_auto?: boolean
+  format_config?: Record<string, unknown>
+  outcome_status?: 'draft' | 'approved' | null
   channel_id: string | null
   created_at: string
   participants: Participant[]
@@ -106,6 +115,17 @@ export interface Decision {
   signoffs: string[]
   commitment?: { id: string; option_id: string; summary: string; committed_by: string; created_at: string } | null
   cards?: CardView[]
+  rule?: VoteRule
+  threshold?: number | null
+  approver_ids?: string[]
+  veto_ids?: string[]
+  quorum?: number | null
+  voters?: string[]
+  notice_hours?: number
+  voting_deadline?: string | null
+  proposal_option_id?: string | null
+  outcome_reason?: string | null
+  tally?: Tally | null
 }
 
 export type MessageKind =
@@ -183,6 +203,18 @@ export interface CardPayload {
   escalations: { user_id: string; name: string; threshold: number; note: string }[]
   convergence: { score: number; reason: string; converged: boolean }
   iteration: number
+  // voting rules (governance): every eligible voter gets the card
+  vote?: boolean
+  rule?: VoteRule
+  threshold?: number | null
+  approver_ids?: string[]
+  veto_ids?: string[]
+  quorum?: number | null
+  eligible?: string[]
+  proposal_option_id?: string | null
+  opens_at?: string
+  closes_at?: string
+  agent_recommendation?: AgentRecommendation | null
 }
 
 export interface CardView {
@@ -204,6 +236,9 @@ export interface CardView {
   payload: CardPayload
   blockers: Record<string, string[]>
   decision_status: DecisionStatus
+  rule?: VoteRule
+  tally?: Tally | null
+  my_vote?: Vote | null
 }
 
 export interface LedgerEvent {
@@ -244,6 +279,9 @@ export interface MeenoeCreateInput {
   duration_minutes: number
   invitees: { user_id: string; authority_level: Authority }[]
   decisions: DecisionInput[]
+  format?: FormatName
+  effort?: Effort | null
+  format_config?: Record<string, unknown>
 }
 
 export interface DecisionInput {
@@ -253,6 +291,14 @@ export interface DecisionInput {
   options: Partial<Option>[]
   decider_id?: string | null
   deadline?: string | null
+  rule?: VoteRule
+  threshold?: number | null
+  approver_ids?: string[]
+  veto_ids?: string[]
+  quorum?: number | null
+  voters?: string[]
+  notice_hours?: number
+  voting_deadline?: string | null
 }
 
 // ---- identity, organizations, administration
@@ -287,6 +333,10 @@ export interface ActionItem {
   status: 'open' | 'in_progress' | 'done' | 'cancelled'
   proposed: boolean
   created_at?: string
+  source?: string
+  external_system?: string | null
+  external_url?: string | null
+  sync_status?: string | null
 }
 export interface PendingRating {
   decision_id: string
@@ -295,6 +345,9 @@ export interface PendingRating {
   meenoe_title: string
   question: string
   requested_at?: string
+  score?: number | null
+  rated_at?: string | null
+  chosen_option_label?: string | null
 }
 export interface TrustPending {
   ratings: PendingRating[]
@@ -309,6 +362,8 @@ export interface TrustMe {
   /** only on servers that also report time returned per person */
   hours_returned?: number
   trend?: TrustTrendPoint[]
+  follow_up_average?: number | null
+  history?: TrustHistoryRow[]
 }
 export interface TrustTrendPoint {
   month: string
@@ -349,6 +404,7 @@ export interface LibraryDocument {
 }
 export interface DirectoryUser extends User {
   email: string | null
+  guest?: boolean
 }
 export interface Me {
   user: { id: string; name: string; title: string; email: string | null; status: string }
@@ -495,3 +551,258 @@ export interface WebhookDelivery {
   created_at: string
   sent_at: string | null
 }
+// ---- meeting formats (backend/app/services/formats, api/formats_api.py)
+export type FormatName =
+  | 'decision' | 'governance' | 'incident' | 'brainstorm' | 'status' | 'prioritization' | 'alignment' | 'retro' | 'conversation_prep'
+export type Effort = 'fast' | 'standard' | 'thorough'
+export interface FormatSpec {
+  name: FormatName
+  label: string
+  protocol: 'decision' | 'format'
+  rounds: string[]
+  stations: string[]
+  synthesis: string | null
+  artifact: string | null
+  config_keys: string[]
+  human_inputs: string[]
+  notes: string
+}
+export type FormatState = 'waiting' | 'running' | 'outcome_ready' | 'approved' | 'failed' | 'n/a'
+export interface FormatEntry {
+  id: string
+  meenoe_id: string
+  user_id: string
+  name: string
+  actor_kind: 'agent' | 'human' | 'system'
+  round: number
+  kind: string
+  content: string
+  payload: Record<string, any>
+  visibility: string
+  created_at: string
+}
+export type OutcomeKind = 'shortlist' | 'digest' | 'ranking' | 'alignment' | 'retro' | 'agenda'
+export interface Outcome {
+  id: string
+  meenoe_id: string
+  kind: OutcomeKind
+  payload: Record<string, any>
+  status: 'draft' | 'approved'
+  approver_id: string | null
+  approved_by: string | null
+  approved_at: string | null
+  created_at: string
+  updated_at: string
+}
+export interface OutcomeView extends Outcome {
+  format: FormatName
+  state: FormatState
+  action_items: ActionItem[]
+}
+export interface FormatView {
+  meenoe_id: string
+  format: FormatName
+  effort: Effort | null
+  effort_auto: boolean
+  format_config: Record<string, any>
+  spec: FormatSpec
+  state: FormatState
+  entries: FormatEntry[]
+  outcome: Outcome | null
+}
+export interface ShortlistOption { id: string; label: string; detail: string; idea_ids: string[]; supporters: string[]; risks: string[] }
+export interface Promotion { decision_id: string; meenoe_id: string; target: 'same' | 'new'; source: string; option_ids?: string[]; item_id?: string; at: string }
+export interface PromoteInput {
+  target?: 'same' | 'new'; option_ids?: string[]; item_id?: string; title?: string; description?: string; decider_id?: string
+  decision_type?: string
+}
+export interface ActionItemInput { title: string; detail?: string; owner_id?: string | null; due_date?: string | null; decision_id?: string | null }
+export interface ActionItemPatch {
+  title?: string; detail?: string | null; owner_id?: string | null; due_date?: string | null; status?: ActionItem['status']; proposed?: false
+}
+
+// ---- governance (backend/app/services/governance.py)
+export type VoteRule = 'single' | 'majority' | 'supermajority' | 'unanimous' | 'approvers' | 'consent'
+export type VoteChoice = 'approve' | 'reject' | 'abstain'
+export interface Tally {
+  rule: VoteRule
+  eligible: number
+  cast: number
+  approve_by_option: Record<string, number>
+  reject: number
+  abstain: number
+  quorum_required: number
+  quorum_met: boolean
+  voting_open: boolean
+  opens_at: string
+  closes_at: string
+  status: 'waiting_notice' | 'open' | 'passed' | 'failed'
+  option_id: string | null
+  reason: string | null
+  blockers?: string[]
+}
+export interface Vote {
+  user_id: string
+  name: string
+  choice: VoteChoice
+  option_id: string | null
+  option_label: string | null
+  note: string | null
+  iteration: number
+  created_at: string
+  updated_at: string | null
+}
+export interface VotesView { rule: VoteRule; tally: Tally | null; votes: Vote[] }
+export interface AgentRecommendation {
+  choice: VoteChoice
+  option_id: string | null
+  label: string | null
+  confidence: number
+  position: string
+  reason: string | null
+  source: string
+}
+
+// ---- knowledge (backend/app/api/knowledge_api.py)
+export interface DocumentPreview extends LibraryDocument { preview: string; source_ref?: string | null }
+export interface SearchHit { document_id: string; filename: string; chunk: number; score: number; excerpt: string }
+export interface MeenoeCheckins { mine: CheckIn[]; counts: Record<string, number> | null }
+export interface MandateAmend { notes_append?: string; red_lines_add?: string[]; priorities?: string[] }
+
+// ---- guests (backend/app/services/guests.py grant_out)
+export interface Guest {
+  user_id: string
+  name: string
+  email: string | null
+  meenoe_id: string
+  authority_level: 'consulted' | 'informed'
+  invited_by: string
+  created_at: string
+  expires_at: string
+  revoked_at: string | null
+  last_login_at: string | null
+  status: 'active' | 'revoked' | 'expired'
+}
+export interface GuestInvite { email: string; name?: string; authority_level: 'consulted' | 'informed'; expires_in_days?: number }
+
+// ---- trust (backend/app/services/trust.py)
+export interface TrustHistoryRow {
+  decision_id: string
+  meenoe_id: string
+  user_id: string
+  score: number | null
+  rated_at: string | null
+  requested_at: string
+  follow_up_score: number | null
+  follow_up_at: string | null
+  note?: string | null
+  decision_title: string
+  meenoe_title: string
+  outcome: string | null
+  chosen_option_id: string | null
+  agent_top_choice: string | null
+  my_choice: string | null
+  agent_matched_me: boolean | null
+}
+export interface TrustSuggestion {
+  kind: 'add_rule' | 'add_priority' | 'add_red_line' | 'edit_notes' | string
+  text: string
+  reason: string
+  decision_ids: string[]
+}
+export interface TrustSuggestions { suggestions: TrustSuggestion[]; source: string; based_on: { ratings: number; low_ratings: number; mismatches: number } }
+
+// ---- integrations (backend/app/api/integrations_api.py, integrations/connections.py)
+export type ProviderId = 'jira' | 'linear' | 'asana' | 'google' | 'microsoft' | 'slack' | 'teams'
+export interface ProviderConnection {
+  provider: ProviderId
+  label: string
+  kinds: ('tracker' | 'calendar' | 'files' | 'chat')[]
+  configured: boolean
+  connected: boolean
+  status: string | null
+  account_label: string | null
+  scopes: string[]
+  last_error: string | null
+  connected_at: string | null
+  connected_by: string | null
+}
+export interface IntegrationSettings {
+  tracker_provider: 'jira' | 'linear' | 'asana' | null
+  tracker_target: Record<string, string> | null
+  calendar_provider: 'google' | 'microsoft' | null
+  files_providers: ('google' | 'microsoft')[] | null
+  timezone: string | null
+  webhook_secret_set: boolean
+  tracker_webhook_url: string | null
+  updated_at?: string | null
+  updated_by?: string | null
+}
+export interface IntegrationSettingsInput {
+  tracker_provider?: 'jira' | 'linear' | 'asana' | null
+  tracker_target?: Record<string, string> | null
+  calendar_provider?: 'google' | 'microsoft' | null
+  files_providers?: ('google' | 'microsoft')[]
+  timezone?: string | null
+  webhook_secret?: string
+}
+export interface IntegrationsView {
+  providers: ProviderConnection[]
+  settings: IntegrationSettings
+  endpoints: { oauth_redirect_uri: string; slack_interactivity_url: string; teams_messaging_endpoint: string; tracker_webhook_url: string }
+}
+export interface IntegrationJob {
+  id: string
+  kind: string
+  provider: string
+  target_id: string | null
+  status: 'queued' | 'running' | 'done' | 'failed' | 'skipped'
+  attempts: number
+  last_error: string | null
+  result: Record<string, unknown> | null
+  created_at: string
+  updated_at: string | null
+  run_after: string | null
+}
+export interface CalendarEvent {
+  provider: 'google' | 'microsoft'
+  event_id: string
+  title: string
+  start: string
+  end: string | null
+  attendee_count: number
+  recurring: boolean
+  has_agenda: boolean
+  web_link: string | null
+  score: number
+  could_be_meenoe: boolean
+  reasons: string[]
+  reason: string
+  minutes: number
+  suggested_format: FormatName
+}
+export interface CalendarDraft {
+  title: string
+  objective: string
+  agenda: string[]
+  start_time: string
+  duration_minutes: number
+  invitees: { user_id: string; name: string; email: string | null; authority_level: Authority }[]
+  unmatched_attendees: string[]
+  format: FormatName
+  suggested_format: FormatName
+  format_reason: string
+  source: { provider: string; event_id: string; web_link: string | null }
+}
+export interface DriveFile {
+  provider: 'google' | 'microsoft'
+  file_id: string
+  name: string | null
+  mime: string | null
+  size: number | null
+  modified_at: string | null
+  web_url: string | null
+  owner: string | null
+  folder: boolean
+}
+export interface ImportResult { file_id: string; status: 'imported' | 'failed' | 'skipped'; name?: string; error?: string; document_id?: string }

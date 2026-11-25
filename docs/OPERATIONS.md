@@ -64,7 +64,10 @@ use it in a single-customer deployment, because e-mail ownership is asserted by 
 
 1. Build and push both images with the same version tag.
 2. Run `migrate` (`alembic upgrade head`). Migrations must stay backwards compatible with the previous release
-   (expand, deploy, contract), because old pods keep serving during the rollout.
+   (expand, deploy, contract), because old pods keep serving during the rollout. `0003` (formats, governance,
+   knowledge, people, integrations) only adds tables and columns; every new column on `meenoe` and `decision` has
+   a server default (`format` 'decision', `effort` 'standard', `effort_auto` true, `rule` 'single', JSON lists
+   '[]' and objects '{}'), so existing rows migrate and the previous release can keep writing.
 3. Roll `api`, then `worker`, then `web`. A worker that is stopped fails its running iterations gracefully: the
    room says so and the decider can resume. A worker that crashes has its leases reaped within `JOB_LEASE_SECONDS`
    (30 s) by the scheduler on another worker.

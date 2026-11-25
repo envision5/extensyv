@@ -1,0 +1,39 @@
+{
+  "title": "Meenoes",
+  "count_one": "{{count}} Meenoe",
+  "count_other": "{{count}} Meenoes",
+  "needYou_one": "{{count}} te necesita",
+  "needYou_other": "{{count}} te necesitan",
+  "tabsLabel": "Filtrar Meenoes",
+  "tab": {
+    "needs": "Para mí",
+    "active": "Activos",
+    "setup": "Preparación",
+    "closed": "Cerrados",
+    "all": "Todos"
+  },
+  "col": {
+    "title": "Título",
+    "format": "Formato",
+    "status": "Estado",
+    "decided": "Decididas",
+    "next": "Tu siguiente paso",
+    "participants": "Participantes",
+    "when": "Cuándo"
+  },
+  "filter": "Filtrar por título",
+  "filterPlaceholder": "Filtrar por título…",
+  "clearFilter": "Quitar el filtro",
+  "noMatch": "Ningún Meenoe coincide con «{{q}}»",
+  "noMatchBody": "La búsqueda revisa títulos y objetivos.",
+  "clearSearch": "Borrar la búsqueda",
+  "needsEmpty": "Nada te espera",
+  "needsEmptyBody": "Los Meenoes aparecen aquí cuando una tarjeta, un mandato o un inicio te necesitan.",
+  "empty": {
+    "all": "Aún no hay Meenoes",
+    "active": "No hay Meenoes activos",
+    "setup": "No hay Meenoes en preparación",
+    "closed": "No hay Meenoes cerrados"
+  },
+  "emptyBody": "Cada Meenoe sustituye una reunión: los agentes defienden los mandatos y tú decides sobre una tarjeta."
+}

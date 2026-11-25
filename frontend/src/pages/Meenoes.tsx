@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { LayoutList, Plus, Search, X } from 'lucide-react'
 import { canCreateRole, useMe } from '../api/client'
@@ -9,7 +10,7 @@ import {
 } from '../components/ui'
 import { Tooltip } from '../components/ui/overlay'
 import { useBreadcrumbs } from '../components/shell/crumbs'
-import { MEENOE_STATUS_LABEL, formatLabel, fullDate, meenoeTone, plural } from '../lib/format'
+import { MEENOE_STATUS_LABEL, formatLabel, fullDate, meenoeTone } from '../lib/format'
 import { decidedCount, nextStep, whenLabel } from '../lib/meenoe'
 import type { Meenoe } from '../types'
 
@@ -17,13 +18,14 @@ type TabKey = 'needs' | 'active' | 'setup' | 'closed' | 'all'
 
 /** Every Meenoe I take part in, as a table: tabs and the search filter live in the URL. */
 export default function Meenoes() {
+  const { t } = useTranslation()
   const me = useMe().data!
   const nav = useNavigate()
   const meenoes = useMeenoes()
   const cards = usePendingCards()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
-  useBreadcrumbs([{ label: 'Meenoes' }])
+  useBreadcrumbs([{ label: t('nav.meenoes') }])
   const userId = me.user.id
   const pending = cards.data ?? []
 
@@ -49,7 +51,7 @@ export default function Meenoes() {
 
   const columns: Column<Meenoe>[] = [
     {
-      id: 'title', header: 'Title', sort: (m) => m.title.toLowerCase(), skeleton: '70%',
+      id: 'title', header: t('meenoes.col.title'), sort: (m) => m.title.toLowerCase(), skeleton: '70%',
       cell: (m) => (
         <div className="min-w-0 py-0.5">
           <Link to={`/meenoes/${m.id}`} className="block truncate font-medium text-fg hover:underline">{m.title}</Link>
@@ -57,14 +59,14 @@ export default function Meenoes() {
         </div>
       ),
     },
-    { id: 'format', header: 'Format', width: '7.5rem', hideBelow: 'xl', sort: (m) => m.format ?? 'decision', cell: (m) => <span className="text-sm text-muted">{formatLabel(m.format)}</span> },
-    { id: 'status', header: 'Status', width: '7rem', sort: (m) => m.status, cell: (m) => <Badge tone={meenoeTone[m.status]}>{MEENOE_STATUS_LABEL[m.status]}</Badge> },
+    { id: 'format', header: t('meenoes.col.format'), width: '7.5rem', hideBelow: 'xl', sort: (m) => m.format ?? 'decision', cell: (m) => <span className="text-sm text-muted">{formatLabel(m.format)}</span> },
+    { id: 'status', header: t('meenoes.col.status'), width: '7rem', sort: (m) => m.status, cell: (m) => <Badge tone={meenoeTone[m.status]}>{MEENOE_STATUS_LABEL[m.status]}</Badge> },
     {
-      id: 'progress', header: 'Decided', width: '9rem', hideBelow: 'lg', sort: (m) => (m.decision_summaries.length ? decidedCount(m) / m.decision_summaries.length : 0),
+      id: 'progress', header: t('meenoes.col.decided'), width: '9rem', hideBelow: 'lg', sort: (m) => (m.decision_summaries.length ? decidedCount(m) / m.decision_summaries.length : 0),
       cell: (m) => <Progress value={decidedCount(m)} total={m.decision_summaries.length} />,
     },
     {
-      id: 'next', header: 'Next step for you', width: '13rem', hideBelow: 'md',
+      id: 'next', header: t('meenoes.col.next'), width: '13rem', hideBelow: 'md',
       cell: (m) => {
         const s = nextStep(m, userId, pending)
         return (
@@ -76,25 +78,25 @@ export default function Meenoes() {
       },
     },
     {
-      id: 'people', header: 'Participants', width: '8rem', hideBelow: 'lg',
+      id: 'people', header: t('meenoes.col.participants'), width: '8rem', hideBelow: 'lg',
       cell: (m) => <AvatarStack people={m.participants.map((p) => ({ id: p.user_id, name: p.name }))} />,
     },
     {
-      id: 'when', header: 'When', width: '8rem', align: 'right', sort: (m) => m.start_time, hideBelow: 'sm',
+      id: 'when', header: t('meenoes.col.when'), width: '8rem', align: 'right', sort: (m) => m.start_time, hideBelow: 'sm',
       cell: (m) => <Tooltip content={fullDate(m.start_time)}><time dateTime={m.start_time} className="whitespace-nowrap text-sm text-muted">{whenLabel(m).text}</time></Tooltip>,
     },
   ]
 
   const canCreate = canCreateRole(me.membership.role)
   const emptyFor = (tab: string) => {
-    if (q) return <EmptyState compact icon={Search} title={`No Meenoe matches “${q}”`} action={<ButtonLink size="sm" to="/meenoes">Clear the search</ButtonLink>}>Search looks at titles and objectives.</EmptyState>
-    if (tab === 'needs') return <EmptyState compact icon={LayoutList} title="Nothing waits on you">Meenoes appear here when a card, a mandate or a start needs you.</EmptyState>
+    if (q) return <EmptyState compact icon={Search} title={t('meenoes.noMatch', { q })} action={<ButtonLink size="sm" to="/meenoes">{t('meenoes.clearSearch')}</ButtonLink>}>{t('meenoes.noMatchBody')}</EmptyState>
+    if (tab === 'needs') return <EmptyState compact icon={LayoutList} title={t('meenoes.needsEmpty')}>{t('meenoes.needsEmptyBody')}</EmptyState>
     return (
       <EmptyState
-        compact icon={LayoutList} title={tab === 'all' ? 'No Meenoes yet' : `No ${tab} Meenoes`}
-        action={canCreate && <ButtonLink to="/meenoes/new" variant="primary" size="sm"><Plus aria-hidden className="h-4 w-4" strokeWidth={1.75} />New Meenoe</ButtonLink>}
+        compact icon={LayoutList} title={t(`meenoes.empty.${tab}`)}
+        action={canCreate && <ButtonLink to="/meenoes/new" variant="primary" size="sm"><Plus aria-hidden className="h-4 w-4" strokeWidth={1.75} />{t('shell.newMeenoe')}</ButtonLink>}
       >
-        Each Meenoe replaces a meeting: agents argue the mandates, you decide on one card.
+        {t('meenoes.emptyBody')}
       </EmptyState>
     )
   }
@@ -102,27 +104,27 @@ export default function Meenoes() {
   return (
     <div>
       <PageHeader
-        title="Meenoes"
-        meta={meenoes.data && <span>{plural(meenoes.data.length, 'Meenoe')} · {plural(groups.needs.length, 'needs', 'need')} you</span>}
+        title={t('meenoes.title')}
+        meta={meenoes.data && <span>{t('meenoes.count', { count: meenoes.data.length })} · {t('meenoes.needYou', { count: groups.needs.length })}</span>}
       />
       <UrlTabs
-        label="Filter Meenoes" defaultValue={groups.needs.length || !meenoes.data ? 'needs' : 'all'}
+        label={t('meenoes.tabsLabel')} defaultValue={groups.needs.length || !meenoes.data ? 'needs' : 'all'}
         items={[
-          { value: 'needs', label: 'Needs me', count: groups.needs.length, testid: 'tab-needs' },
-          { value: 'active', label: 'Active', count: groups.active.length, testid: 'tab-active' },
-          { value: 'setup', label: 'Setup', count: groups.setup.length, testid: 'tab-setup' },
-          { value: 'closed', label: 'Closed', count: groups.closed.length, testid: 'tab-closed' },
-          { value: 'all', label: 'All', count: groups.all.length, testid: 'tab-all' },
+          { value: 'needs', label: t('meenoes.tab.needs'), count: groups.needs.length, testid: 'tab-needs' },
+          { value: 'active', label: t('meenoes.tab.active'), count: groups.active.length, testid: 'tab-active' },
+          { value: 'setup', label: t('meenoes.tab.setup'), count: groups.setup.length, testid: 'tab-setup' },
+          { value: 'closed', label: t('meenoes.tab.closed'), count: groups.closed.length, testid: 'tab-closed' },
+          { value: 'all', label: t('meenoes.tab.all'), count: groups.all.length, testid: 'tab-all' },
         ]}
         actions={
           <div className="relative w-56 max-sm:w-40">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2 h-4 w-4 -translate-y-1/2 text-faint" strokeWidth={1.5} />
             <Input
-              type="search" aria-label="Filter by title" placeholder="Filter by title…" value={q} onChange={(e) => setQ(e.target.value)}
+              type="search" aria-label={t('meenoes.filter')} placeholder={t('meenoes.filterPlaceholder')} value={q} onChange={(e) => setQ(e.target.value)}
               className="h-7 pl-7 text-sm" data-testid="meenoes-filter"
             />
             {q && (
-              <IconButton size="sm" aria-label="Clear filter" className="absolute top-0 right-0 h-7 w-7" onClick={() => setQ('')}>
+              <IconButton size="sm" aria-label={t('meenoes.clearFilter')} className="absolute top-0 right-0 h-7 w-7" onClick={() => setQ('')}>
                 <X aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} />
               </IconButton>
             )}
@@ -132,7 +134,7 @@ export default function Meenoes() {
         {(tab) => (
           <Panel className="mt-4">
             <DataTable
-              caption="Meenoes" columns={columns} rows={meenoes.data ? groups[tab as TabKey] : undefined}
+              caption={t('meenoes.title')} columns={columns} rows={meenoes.data ? groups[tab as TabKey] : undefined}
               rowKey={(m) => m.id} rowTestId="meenoe-item" onOpen={(m) => nav(`/meenoes/${m.id}`)}
               loading={meenoes.isPending} error={meenoes.error} onRetry={() => meenoes.refetch()} empty={emptyFor(tab)}
               initialSort={{ id: 'when', dir: 'desc' }}

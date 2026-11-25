@@ -1,0 +1,17 @@
+{
+  "decideCards_one": "Decide sobre una tarjeta",
+  "decideCards_other": "Decide sobre {{count}} tarjetas",
+  "lockMandate": "Bloquea tu mandato",
+  "writeMandate": "Escribe tu mandato",
+  "ready": "Listo para empezar",
+  "waitingMandates": "Esperando mandatos · {{locked}}/{{total}}",
+  "starts": "Empieza {{when}}",
+  "startingNow": "Empieza ahora",
+  "startedEarly": "Empezó antes",
+  "started": "Empezó {{when}}",
+  "reviewOutcome": "Revisa el resultado",
+  "outcomeReady": "Resultado listo para revisar",
+  "agentsWorking": "Agentes trabajando",
+  "deliberating": "Agentes deliberando",
+  "closed": "Nada: cerrado"
+}

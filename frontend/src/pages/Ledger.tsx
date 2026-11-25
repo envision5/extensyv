@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import i18n, { locale } from '../i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Download, ScrollText, ShieldAlert, ShieldCheck } from 'lucide-react'
@@ -13,54 +15,35 @@ import { useBreadcrumbs } from '../components/shell/crumbs'
 import { fullDate, num, type Tone } from '../lib/format'
 import type { CardView, LedgerEvent } from '../types'
 
-const TYPES: Record<string, { label: string; tone?: Tone }> = {
-  meenoe_created: { label: 'Meenoe created' },
-  participant_invited: { label: 'Invited' },
-  mandate_configured: { label: 'Mandate set' },
-  mandate_locked: { label: 'Mandate locked' },
-  meenoe_locked: { label: 'Meenoe locked' },
-  meenoe_started: { label: 'Started', tone: 'info' },
-  decision_created: { label: 'Decision created' },
-  iteration_started: { label: 'Deliberation began', tone: 'info' },
-  iteration_completed: { label: 'Deliberation ended', tone: 'info' },
-  iteration_halted: { label: 'Deliberation halted', tone: 'warning' },
-  iteration_failed: { label: 'Deliberation error', tone: 'danger' },
-  option_amended: { label: 'Option amended' },
-  card_shown: { label: 'Card shown', tone: 'warning' },
-  card_viewed: { label: 'Card seen' },
-  card_response: { label: 'Card answered', tone: 'warning' },
-  human_intervention: { label: 'Human guidance' },
-  takeover_started: { label: 'Takeover', tone: 'warning' },
-  handback: { label: 'Handed back' },
-  signoff_recorded: { label: 'Sign-off', tone: 'success' },
-  commit_blocked: { label: 'Commit blocked', tone: 'danger' },
-  constraint_rejected: { label: 'Constraint rejected', tone: 'danger' },
-  authority_denied: { label: 'Authority denied', tone: 'danger' },
-  agent_frozen: { label: 'Agent frozen' },
-  agent_unfrozen: { label: 'Agent unfrozen' },
-  decision_made: { label: 'Decision made', tone: 'success' },
-  decision_failed: { label: 'Decision failed', tone: 'danger' },
-  meenoe_closed: { label: 'Meenoe closed', tone: 'success' },
+const TONES: Record<string, Tone> = {
+  meenoe_started: 'info', iteration_started: 'info', iteration_completed: 'info', iteration_halted: 'warning', iteration_failed: 'danger',
+  card_shown: 'warning', card_response: 'warning', takeover_started: 'warning', signoff_recorded: 'success',
+  commit_blocked: 'danger', constraint_rejected: 'danger', authority_denied: 'danger',
+  decision_made: 'success', decision_failed: 'danger', meenoe_closed: 'success',
 }
-const typeLabel = (t: string) => TYPES[t]?.label ?? t.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
-const time = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+/** The label of an event type; types this build does not know yet fall back to their name in sentence case. */
+const typeLabel = (t: string) => i18n.t(`ledger.event.${t}`, { defaultValue: t.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) })
+const time = (iso: string) => new Date(iso).toLocaleString(locale(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
+/** One line about the entry, in the active language. Payload values (titles, notes, reasons) are user and agent content. */
 export function describe(e: LedgerEvent): string {
   const p = e.payload
+  const d = (k: string, o: Record<string, unknown> = {}) => i18n.t(`ledger.desc.${k}`, o)
+  const quoted = (n?: string) => (n ? ` — “${n}”` : '')
   switch (e.event_type) {
-    case 'decision_made': return `${p.decision_title}: ${p.option?.label ?? p.option_id}${p.note ? ` — “${p.note}”` : ''} (${p.via})`
-    case 'decision_created': return `${p.title} · decider ${p.decider_id}`
-    case 'card_shown': return `${p.card?.card_type} card: ${p.card?.summary}`
-    case 'card_response': return `${p.response}${p.note ? ` — “${p.note}”` : ''}`
+    case 'decision_made': return `${p.decision_title}: ${p.option?.label ?? p.option_id}${quoted(p.note)} (${p.via})`
+    case 'decision_created': return d('decider', { title: p.title, decider: p.decider_id })
+    case 'card_shown': return d('card', { type: d(`cardType.${p.card?.card_type}`, { defaultValue: p.card?.card_type }), summary: p.card?.summary })
+    case 'card_response': return `${p.response}${quoted(p.note)}`
     case 'human_intervention': return `“${p.content}”`
-    case 'signoff_recorded': return `${p.role} sign-off${p.note ? ` — ${p.note}` : ''}`
+    case 'signoff_recorded': return `${d('signoff', { role: p.role })}${p.note ? ` — ${p.note}` : ''}`
     case 'commit_blocked': return (p.violations ?? []).map((v: { reason: string }) => v.reason).join('; ')
     case 'constraint_rejected': return (p.violations ?? []).map((v: { reason: string }) => v.reason).join('; ')
     case 'authority_denied': return `${p.action}: ${p.reason}`
     case 'option_amended': return p.option?.label ?? ''
-    case 'iteration_started': return `Pass ${p.iteration}`
-    case 'iteration_completed': return `Pass ${p.iteration} · ${p.converged ? 'converged' : 'split'} (${Number(p.score).toFixed(2)})`
-    case 'meenoe_created': return `${p.title} · ${p.participants?.length ?? 0} participants`
+    case 'iteration_started': return d('pass', { n: p.iteration })
+    case 'iteration_completed': return d('passResult', { n: p.iteration, result: d(p.converged ? 'converged' : 'split'), score: num(Number(p.score), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })
+    case 'meenoe_created': return d('participants', { title: p.title, count: p.participants?.length ?? 0 })
     case 'agent_frozen': case 'agent_unfrozen': return String(p.target ?? '')
     case 'decision_failed': return String(p.reason ?? '')
     default: return ''
@@ -81,51 +64,53 @@ function shownCard(e: LedgerEvent, answered?: LedgerEvent): CardView {
 }
 
 function Actor({ e }: { e: LedgerEvent }) {
+  const { t } = useTranslation()
   const agent = e.actor_id.startsWith('agent:')
   const uid = agent ? e.actor_id.slice('agent:'.length) : e.actor_id
   const system = e.actor_id === 'system' || !e.actor_name
-  if (system) return <span className="text-sm text-muted">System</span>
+  if (system) return <span className="text-sm text-muted">{t('ledger.system')}</span>
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Avatar name={e.actor_name} agent={agent} userId={uid} size="xs" />
-      <span className="truncate text-sm text-fg">{agent ? `${e.actor_name}'s agent` : e.actor_name}</span>
+      <span className="truncate text-sm text-fg">{agent ? t('ledger.agentOf', { name: e.actor_name }) : e.actor_name}</span>
     </span>
   )
 }
 
 /** The verdict on the record: does the hash chain verify, how long is it, where is its head. */
 function Verdict({ meenoeId, head, count }: { meenoeId: string; head?: LedgerEvent; count: number }) {
+  const { t } = useTranslation()
   const verify = useQuery({ queryKey: ['ledger-verify', meenoeId, head?.hash], queryFn: () => api.verifyLedger(meenoeId), enabled: !!head })
   const v = verify.data
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-panel px-4 py-3 shadow-panel">
-      <div role="status" aria-live="polite" data-testid="verify-result" className="flex min-w-0 flex-1 items-center gap-2.5">
+      <div role="status" aria-live="polite" data-testid="verify-result" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5 max-sm:basis-full">
         {verify.isFetching && !v ? (
-          <span className="text-base text-muted">Verifying the chain…</span>
+          <span className="text-base text-muted">{t('ledger.verifying')}</span>
         ) : v?.ok ? (
           <>
             <ShieldCheck aria-hidden className="h-5 w-5 shrink-0 text-success" strokeWidth={1.5} />
-            <span className="text-md font-semibold text-fg">Chain verified</span>
-            <span className="text-sm text-muted tabular-nums">· {num(v.events)} entries{head && <> · head <code className="font-mono text-xs text-fg">{head.hash.slice(0, 4)}…</code></>}</span>
+            <span className="text-md font-semibold whitespace-nowrap text-fg">{t('ledger.verified')}</span>
+            <span className="text-sm text-muted tabular-nums">· {t('ledger.entries', { count: v.events })}{head && <> · {t('ledger.head')} <code className="font-mono text-xs text-fg">{head.hash.slice(0, 4)}…</code></>}</span>
           </>
         ) : v ? (
           <>
             <ShieldAlert aria-hidden className="h-5 w-5 shrink-0 text-danger" strokeWidth={1.5} />
-            <span className="text-md font-semibold text-fg">Chain broken</span>
-            <span className="text-sm text-muted">at entry {v.broken_at} · it, or one before it, was altered after it was written</span>
+            <span className="text-md font-semibold text-fg">{t('ledger.broken')}</span>
+            <span className="text-sm text-muted">{t('ledger.brokenAt', { seq: v.broken_at })}</span>
           </>
         ) : verify.error ? (
           <span className="text-base text-danger">{(verify.error as Error).message}</span>
         ) : (
-          <span className="text-base text-muted tabular-nums">{num(count)} entries</span>
+          <span className="text-base text-muted tabular-nums">{t('ledger.entries', { count })}</span>
         )}
       </div>
       <div className="flex gap-2">
         <Button size="sm" onClick={() => verify.refetch()} loading={verify.isFetching} disabled={!head} data-testid="verify">
-          {!verify.isFetching && <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.5} />}Verify
+          {!verify.isFetching && <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.5} />}{t('ledger.verify')}
         </Button>
-        <ButtonAnchor size="sm" href={api.ledgerExportUrl(meenoeId)} download data-testid="export-ledger" title="Download the full chain as JSON">
-          <Download aria-hidden className="h-4 w-4" strokeWidth={1.5} />Export
+        <ButtonAnchor size="sm" href={api.ledgerExportUrl(meenoeId)} download data-testid="export-ledger" title={t('ledger.exportHint')}>
+          <Download aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('ledger.export')}
         </ButtonAnchor>
       </div>
     </div>
@@ -136,6 +121,7 @@ const TH = 'sticky top-0 z-[1] h-9 border-b border-border bg-panel px-3 text-lef
 const TD = 'cell h-row border-b border-border px-3 align-middle first:pl-4 last:pr-4'
 
 export default function Ledger() {
+  const { t } = useTranslation()
   const { id } = useParams()
   const me = useMyId()
   const poll = usePollWhenOffline()
@@ -145,7 +131,7 @@ export default function Ledger() {
   const [open, setOpen] = useState<string | null>(null)
   const type = params.get('type') ?? ''
   const dec = params.get('decision') ?? ''
-  useBreadcrumbs(id ? null : [{ label: 'Ledger' }])
+  useBreadcrumbs(id ? null : [{ label: t('nav.ledger') }])
   const rows = data ?? []
   const sorted = useMemo(() => [...rows].sort((a, b) => b.seq - a.seq), [rows])
   const events = useMemo(() => sorted.filter((e) => (!type || e.event_type === type) && (!dec || e.decision_id === dec)), [sorted, type, dec])
@@ -169,44 +155,44 @@ export default function Ledger() {
     <div>
       {!id && (
         <PageHeader
-          title="Ledger"
-          meta={<span>Append-only and hash-chained: every decision, commitment and the exact card people saw{data && <> · <span className="tabular-nums">{num(rows.length)}</span> entries</>}</span>}
+          title={t('ledger.title')}
+          meta={<span>{t('ledger.lead')}{data && <> · <span className="tabular-nums">{t('ledger.entries', { count: rows.length })}</span></>}</span>}
         />
       )}
       {id && <Verdict meenoeId={id} head={head} count={rows.length} />}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Select aria-label="Event type" value={type} onChange={(e) => setFilter('type', e.target.value)} className="w-52" data-testid="ledger-filter">
-          <option value="">All event types</option>
-          {types.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}
+        <Select aria-label={t('ledger.eventType')} value={type} onChange={(e) => setFilter('type', e.target.value)} className="w-52" data-testid="ledger-filter">
+          <option value="">{t('ledger.allTypes')}</option>
+          {types.map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
         </Select>
         {decisionTitles.size > 0 && (
-          <Select aria-label="Decision" value={dec} onChange={(e) => setFilter('decision', e.target.value)} className="w-52">
-            <option value="">All decisions</option>
+          <Select aria-label={t('ledger.decision')} value={dec} onChange={(e) => setFilter('decision', e.target.value)} className="w-52">
+            <option value="">{t('ledger.allDecisions')}</option>
             {[...decisionTitles].map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
         )}
-        {(type || dec) && <Button size="sm" variant="ghost" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>}
-        <span className="ml-auto text-sm text-muted tabular-nums">{num(events.length)} of {num(rows.length)}</span>
+        {(type || dec) && <Button size="sm" variant="ghost" onClick={() => setParams({}, { replace: true })}>{t('ledger.clearFilters')}</Button>}
+        <span className="ml-auto text-sm text-muted tabular-nums">{t('ledger.shownOf', { shown: num(events.length), total: num(rows.length) })}</span>
       </div>
 
       <Panel className="overflow-x-auto lg:overflow-x-visible">
         <table className="w-full border-separate border-spacing-0 text-base" data-testid="ledger-list">
-          <caption className="sr-only">Ledger entries, newest first</caption>
+          <caption className="sr-only">{t('ledger.caption')}</caption>
           <thead>
             <tr>
               <th scope="col" className={cn(TH, 'w-14 text-right')}>#</th>
-              <th scope="col" className={cn(TH, 'w-36 max-md:hidden')}>Time</th>
-              <th scope="col" className={cn(TH, 'w-40')}>Event</th>
-              <th scope="col" className={cn(TH, 'w-44 max-lg:hidden')}>Actor</th>
-              <th scope="col" className={TH}>Summary</th>
-              <th scope="col" className={cn(TH, 'w-24 max-sm:hidden')}>Hash</th>
-              <th scope="col" className={cn(TH, 'w-10')}><span className="sr-only">Details</span></th>
+              <th scope="col" className={cn(TH, 'w-36 max-md:hidden')}>{t('ledger.col.time')}</th>
+              <th scope="col" className={cn(TH, 'w-40')}>{t('ledger.col.event')}</th>
+              <th scope="col" className={cn(TH, 'w-44 max-lg:hidden')}>{t('ledger.col.actor')}</th>
+              <th scope="col" className={TH}>{t('ledger.col.summary')}</th>
+              <th scope="col" className={cn(TH, 'w-24 max-sm:hidden')}>{t('ledger.col.hash')}</th>
+              <th scope="col" className={cn(TH, 'w-10')}><span className="sr-only">{t('ledger.col.details')}</span></th>
             </tr>
           </thead>
           {isPending && (
             <tbody><tr><td colSpan={7}>
-              <SkeletonGroup label="Loading the ledger" className="divide-y divide-border">
+              <SkeletonGroup label={t('ledger.loading')} className="divide-y divide-border">
                 {[0, 1, 2, 3, 4, 5].map((i) => (
                   <div key={i} className="flex h-row items-center gap-6 px-4">
                     <Skeleton className="h-3 w-8" /><Skeleton className="h-3 w-28" /><Skeleton className="h-4 w-24 rounded-sm" />
@@ -220,13 +206,12 @@ export default function Ledger() {
           {data && events.length === 0 && (
             <tbody><tr><td colSpan={7}>
               {rows.length === 0
-                ? <EmptyState icon={ScrollText} title="No entries yet" action={!id && <Link to="/meenoes" className="text-sm text-fg underline underline-offset-4">Open a Meenoe</Link>}>Entries appear as soon as someone acts on a Meenoe.</EmptyState>
-                : <EmptyState compact icon={ScrollText} title="No entries match the filters" action={<Button size="sm" onClick={() => setParams({}, { replace: true })}>Clear filters</Button>} />}
+                ? <EmptyState icon={ScrollText} title={t('ledger.emptyTitle')} action={!id && <Link to="/meenoes" className="text-sm text-fg underline underline-offset-4">{t('ledger.openMeenoe')}</Link>}>{t('ledger.emptyBody')}</EmptyState>
+                : <EmptyState compact icon={ScrollText} title={t('ledger.noMatch')} action={<Button size="sm" onClick={() => setParams({}, { replace: true })}>{t('ledger.clearFilters')}</Button>} />}
             </td></tr></tbody>
           )}
           {events.map((e) => {
-            const t = TYPES[e.event_type]
-            const isOpen = open === e.id
+                        const isOpen = open === e.id
             const answered = e.event_type === 'card_shown' ? rows.find((x) => x.event_type === 'decision_made' && x.payload.card_shown?.card_id === e.payload.card_id) : undefined
             const showCard = (e.event_type === 'card_shown' && isOpen) || (e.event_type === 'decision_made' && isOpen && e.payload.card_shown)
             const text = describe(e)
@@ -236,7 +221,7 @@ export default function Ledger() {
                 <tr className={cn('cursor-pointer transition-colors hover:bg-hover', isOpen && 'bg-subtle/60')} onClick={(ev) => { if (!(ev.target as HTMLElement).closest('button,a')) toggle() }}>
                   <td className={cn(TD, 'text-right font-mono text-xs text-muted tabular-nums')}>{e.seq}</td>
                   <td className={cn(TD, 'text-sm whitespace-nowrap text-muted tabular-nums max-md:hidden')}><time dateTime={e.created_at} title={fullDate(e.created_at)}>{time(e.created_at)}</time></td>
-                  <td className={TD}><Badge tone={t?.tone ?? 'neutral'}>{typeLabel(e.event_type)}</Badge></td>
+                  <td className={TD}><Badge tone={TONES[e.event_type] ?? 'neutral'}>{typeLabel(e.event_type)}</Badge></td>
                   <td className={cn(TD, 'max-lg:hidden')}><Actor e={e} /></td>
                   <td className={cn(TD, 'max-w-0')}>
                     <span className="block truncate text-sm text-fg" title={text}>
@@ -248,7 +233,7 @@ export default function Ledger() {
                   <td className={cn(TD, 'font-mono text-xs text-muted max-sm:hidden')} title={e.hash}>{e.hash.slice(0, 8)}</td>
                   <td className={cn(TD, 'px-1 last:pr-2')}>
                     <button
-                      type="button" onClick={toggle} aria-expanded={isOpen} aria-label={`${isOpen ? 'Hide' : 'Show'} entry ${e.seq}`}
+                      type="button" onClick={toggle} aria-expanded={isOpen} aria-label={t(isOpen ? 'ledger.hideEntry' : 'ledger.showEntry', { seq: e.seq })}
                       className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg pointer-coarse:h-11 pointer-coarse:w-11"
                     >
                       <ChevronRight aria-hidden className={cn('h-4 w-4 transition-transform', isOpen && 'rotate-90')} strokeWidth={1.5} />
@@ -261,7 +246,7 @@ export default function Ledger() {
                       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
                         {showCard && (
                           <div className="min-w-0">
-                            <h3 className="mb-2 text-xs font-medium text-muted">The card as it was shown</h3>
+                            <h3 className="mb-2 text-xs font-medium text-muted">{t('ledger.asShown')}</h3>
                             <Card readOnly card={e.event_type === 'card_shown' ? shownCard(e, answered) : shownCard({ ...e, payload: { ...e.payload, card: e.payload.card_shown.card, card_id: e.payload.card_shown.card_id }, created_at: e.payload.card_shown.shown_at }, e)} />
                           </div>
                         )}

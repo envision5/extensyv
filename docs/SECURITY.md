@@ -35,8 +35,17 @@ What a security reviewer usually asks, and where the answer lives in the code.
 - Tests that prove the boundaries: `tests/test_enterprise.py::test_tenants_cannot_see_each_other`,
   `test_auditors_read_the_org_ledger_but_cannot_act`, `test_member_lifecycle_is_admin_only_and_audited`.
 - Second layer: PostgreSQL row-level security on every tenant table, enforced for the `meenoe_app` role the
-  API and workers use (`app/tenancy.py`, migration `0002`, `tests/test_rls.py`). That role is not a superuser,
-  cannot bypass RLS, cannot run DDL, cannot update ledger rows and cannot update or delete audit rows.
+  API and workers use (`app/tenancy.py`, migrations `0002` and `0003`, `tests/test_rls.py`). That role is not a
+  superuser, cannot bypass RLS, cannot run DDL, cannot update ledger rows and cannot update or delete audit rows.
+  Policy by `org_id`: meenoe, ledgerevent, audit_events, scim_groups, llm_usage, org_llm_configs, webhooks,
+  webhook_deliveries, action_items, action_item_reminders, format_entries, format_outcomes, documents,
+  document_chunks, checkins, guest_grants, magic_link_tokens, representation_ratings, decision_outcomes and the
+  integration_* tables. Policy through the row's Meenoe: mandate, decision, card, deliberationmessage, commitment,
+  signoff, votes. Without RLS (identity and platform tables, never tenant content): organizations, users,
+  memberships, identities, auth_sessions, login_states, scim_tokens, user_keys, jobs, leases, counters,
+  email_outbox, busidentity. Pre-authentication lookups (guest magic links, the integration OAuth callback, Slack
+  and Teams workspace to organization, SCIM token) run without a tenant and therefore bypass; each then scopes to
+  the organization it found.
 
 ## Provisioning
 

@@ -1,0 +1,95 @@
+{
+  "fallbackTitle": "Meenoe",
+  "loadFailed": "Este Meenoe no se ha cargado",
+  "tabsLabel": "Meenoe",
+  "tab": {
+    "overview": "Resumen",
+    "outcome": "Resultado",
+    "room": "Sala",
+    "actions": "Tareas",
+    "documents": "Documentos",
+    "ledger": "Registro"
+  },
+  "toast": {
+    "locked": "Todos los mandatos están bloqueados.",
+    "started": "Empezado. Los agentes están trabajando.",
+    "copied": "Enlace copiado."
+  },
+  "ownerIs": "Propietario: {{name}}",
+  "owner": "propietario",
+  "amendMandate": "Modificar el mandato",
+  "viewMandate": "Ver el mandato",
+  "editMandate": "Editar el mandato",
+  "writeMandate": "Escribir el mandato",
+  "lockAll": "Bloquear todos",
+  "startNow": "Empezar ahora",
+  "more": "Más acciones",
+  "minutes": "Acta",
+  "minutesPdf": "Acta (PDF)",
+  "minutesTitle": "Acta · {{title}}",
+  "openLedger": "Abrir el registro",
+  "exportLedger": "Exportar el registro (JSON)",
+  "copyLink": "Copiar el enlace",
+  "invitePerson": "Persona a invitar",
+  "inviteSomeone": "Invitar a alguien…",
+  "authority": "Autoridad",
+  "addDecision": "Añadir decisión",
+  "decisionAdded": "Decisión añadida.",
+  "checkins": {
+    "title": "Consultas",
+    "pending": "En espera",
+    "defaulted": "Por defecto",
+    "answered": "Respondidas",
+    "expired": "Caducadas",
+    "private": "Solo recuentos. Las preguntas y respuestas quedan entre cada persona y su agente."
+  },
+  "openOutcome": "Abrir el resultado",
+  "col": {
+    "decision": "Decisión",
+    "how": "Lo decide",
+    "status": "Estado",
+    "person": "Persona",
+    "authority": "Autoridad",
+    "mandate": "Mandato",
+    "agent": "Agente"
+  },
+  "mandate": {
+    "locked": "Bloqueado",
+    "ready": "Listo",
+    "notSet": "Sin definir"
+  },
+  "agent": {
+    "frozen": "Congelado",
+    "active": "Activo"
+  },
+  "openCard": "Abrir la tarjeta",
+  "openMandate": "Abrir el mandato",
+  "notice": {
+    "card": "Los agentes esperan tu respuesta en la tarjeta.",
+    "setup": "{{locked}} de {{total}} mandatos bloqueados; los demás se bloquean tal como estén a la hora de inicio.",
+    "locked": "Todos los mandatos están bloqueados. Empieza ahora o deja que empiece"
+  },
+  "objective": "Objetivo",
+  "decisionsClosed": "Decisiones · {{closed}} de {{total}} cerradas",
+  "noDecisions": "Aún no hay decisiones",
+  "noDecisionsBody": "Un Meenoe de decisión necesita al menos una decisión para empezar.",
+  "participants_one": "Participantes · {{count}} persona",
+  "participants_other": "Participantes · {{count}} personas",
+  "lockedOf": "{{locked}}/{{total}} bloqueados",
+  "participantsCaption": "Participantes",
+  "nobody": "Aún no hay invitados",
+  "details": "Detalles",
+  "detail": {
+    "format": "Formato",
+    "effort": "Esfuerzo",
+    "status": "Estado",
+    "owner": "Propietario",
+    "starts": "Empieza",
+    "duration": "Duración",
+    "created": "Creado"
+  },
+  "agenda": "Agenda",
+  "constraints": "Restricciones",
+  "enforced": "las aplica el sistema",
+  "noConstraints": "Ninguna. Los agentes argumentan libremente dentro de sus mandatos."
+}

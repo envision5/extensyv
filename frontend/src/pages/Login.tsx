@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, FileSignature, KeyRound, Lock, ScrollText } from 'lucide-react'
+import { ArrowRight, FileSignature, KeyRound, Lock, MailWarning, ScrollText } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { api, browser, safeReturnTo } from '../api/client'
 import Card from '../components/Card'
 import { Avatar, Button, ErrorNote, Field, Input, SkeletonList, Wordmark } from '../components/ui'
@@ -29,13 +30,35 @@ const PREVIEW: CardView = {
   },
 }
 
-const FACTS = [
-  { icon: Lock, text: 'Each participant writes a private mandate for their own advocate agent.' },
-  { icon: FileSignature, text: 'The agents deliberate in rounds; the decider gets one card with the strongest objection.' },
-  { icon: ScrollText, text: 'Every step lands in a hash-chained ledger you can verify and export.' },
-]
+const FACTS = [{ icon: Lock, key: 'mandate' }, { icon: FileSignature, key: 'rounds' }, { icon: ScrollText, key: 'ledger' }]
+
+/** A guest's sign-in link failed (/auth/magic redirects here with ?error=): say why and send a fresh one. */
+function LinkProblem({ message }: { message: string }) {
+  const { t } = useTranslation()
+  const [email, setEmail] = useState('')
+  const send = useMutation({ mutationFn: () => api.requestMagicLink(email.trim()) })
+  return (
+    <div className="rounded-lg border border-warning/40 bg-warning-subtle px-4 py-3" data-testid="link-problem">
+      <p role="alert" className="flex items-start gap-2 text-base text-fg">
+        <MailWarning aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warning" strokeWidth={1.5} />
+        <span><span className="font-medium">{t('login.linkProblem')}</span> {message}</span>
+      </p>
+      {send.isSuccess ? (
+        <p role="status" className="mt-3 text-sm text-fg" data-testid="magic-sent">{t('login.magicSent', { email: email.trim() })}</p>
+      ) : (
+        <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (email.trim()) send.mutate() }}>
+          <label htmlFor="magic-email" className="sr-only">{t('login.guestEmail')}</label>
+          <Input id="magic-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('login.guestEmail')} className="min-w-48 flex-1" data-testid="magic-email" />
+          <Button type="submit" variant="primary" disabled={!email.trim()} loading={send.isPending} data-testid="magic-request">{t('login.magicRequest')}</Button>
+          <div className="basis-full empty:hidden"><ErrorNote error={send.error} /></div>
+        </form>
+      )}
+    </div>
+  )
+}
 
 export default function Login() {
+  const { t } = useTranslation()
   const [params] = useSearchParams()
   const returnTo = safeReturnTo(params.get('return_to'))
   const error = params.get('error')
@@ -49,46 +72,46 @@ export default function Login() {
     // a full page load so nothing cached for a previous person survives
     onSuccess: () => browser.go(returnTo),
   })
-  useEffect(() => { document.title = 'Sign in · Meenoe' }, [])
+  useEffect(() => { document.title = `${t('login.title')} · Meenoe` }, [t])
   return (
     <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <main className="flex min-h-full flex-col px-5 py-8 sm:px-10 lg:px-14">
         <Wordmark size="md" />
         <div className="my-auto w-full max-w-[400px] py-10">
-          <h1 className="text-xl font-semibold text-fg">Sign in to Meenoe</h1>
+          <h1 className="text-xl font-semibold text-fg">{t('login.heading')}</h1>
           <ul className="mt-4 space-y-2.5">
-            {FACTS.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex gap-2.5 text-base text-muted">
-                <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-faint" strokeWidth={1.5} />{text}
+            {FACTS.map(({ icon: Icon, key }) => (
+              <li key={key} className="flex gap-2.5 text-base text-muted">
+                <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-faint" strokeWidth={1.5} />{t(`login.facts.${key}`)}
               </li>
             ))}
           </ul>
           <div className="mt-8 space-y-6">
-            {error && <ErrorNote error={{ message: error }} />}
+            {error && <LinkProblem message={error} />}
             {config.isPending && <SkeletonList rows={2} />}
             <ErrorNote error={config.error} onRetry={() => config.refetch()} />
             {config.data?.sso && (
               <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); browser.go(api.ssoLoginUrl(returnTo, email)) }}>
-                <Field label="Work email" hint="Optional. Helps your identity provider pick the right account.">
-                  <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />
+                <Field label={t('login.workEmail')} hint={t('login.workEmailHint')}>
+                  <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('login.emailPlaceholder')} />
                 </Field>
                 <Button type="submit" variant="primary" size="lg" className="w-full" data-testid="sso-login">
-                  <KeyRound aria-hidden className="h-4 w-4" strokeWidth={1.5} />Sign in with SSO
+                  <KeyRound aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('login.sso')}
                 </Button>
               </form>
             )}
             {config.data && !config.data.sso && !config.data.dev_login && (
-              <p className="rounded-md border border-border bg-subtle px-3 py-2.5 text-base text-muted">Sign-in is not configured on this server. Ask your administrator.</p>
+              <p className="rounded-md border border-border bg-subtle px-3 py-2.5 text-base text-muted">{t('login.notConfigured')}</p>
             )}
             {config.data?.dev_login && (
               <section aria-labelledby="dev-signin">
                 <div className="flex items-baseline justify-between gap-3">
-                  <h2 id="dev-signin" className="text-sm font-medium text-fg">Development sign-in</h2>
-                  <span className="text-xs text-muted">local servers only</span>
+                  <h2 id="dev-signin" className="text-sm font-medium text-fg">{t('login.dev')}</h2>
+                  <span className="text-xs text-muted">{t('login.devOnly')}</span>
                 </div>
                 {devUsers.isPending && <SkeletonList rows={3} />}
                 {devUsers.data?.length === 0 && (
-                  <p className="mt-2 text-sm text-muted">No people yet. Run <code className="rounded-sm bg-subtle px-1 font-mono text-xs">python -m app.cli seed-demo</code>.</p>
+                  <p className="mt-2 text-sm text-muted">{t('login.noPeople')} <code className="rounded-sm bg-subtle px-1 font-mono text-xs">python -m app.cli seed-demo</code>{t('login.noPeopleEnd')}</p>
                 )}
                 {devUsers.data && devUsers.data.length > 0 && (
                   <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-panel shadow-panel">
@@ -117,11 +140,11 @@ export default function Login() {
             )}
           </div>
         </div>
-        <p className="text-xs text-faint">Meenoe replaces the meeting with its record.</p>
+        <p className="text-xs text-faint">{t('login.tagline')}</p>
       </main>
-      <aside aria-label="What a decision card looks like" className="hidden border-l border-border bg-sidebar lg:flex lg:items-center lg:justify-center lg:p-12">
+      <aside aria-label={t('login.previewAria')} className="hidden border-l border-border bg-sidebar lg:flex lg:items-center lg:justify-center lg:p-12">
         <div className="w-full max-w-[640px]">
-          <p className="mb-3 text-sm text-muted">What a decider receives instead of a meeting</p>
+          <p className="mb-3 text-sm text-muted">{t('login.preview')}</p>
           <div inert aria-hidden className="select-none">
             <Card card={PREVIEW} onRespond={() => {}} shortcuts to="Alice Chen, VP Operations" />
           </div>

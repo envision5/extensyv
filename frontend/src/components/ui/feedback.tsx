@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
 import { CircleAlert, CircleCheck, Info, LoaderCircle, RotateCcw, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import type { Tone } from '../../lib/format'
 import { cn } from './cn'
 import { Button } from './Button'
@@ -31,10 +32,11 @@ export function Notice({ tone = 'neutral', icon = true, children, className, act
 }
 
 export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const { t } = useTranslation()
   if (!error) return null
   const e = error as { message?: string; violations?: { reason: string }[] }
   return (
-    <Notice tone="danger" role="alert" action={onRetry && <Button size="sm" onClick={onRetry}><RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />Retry</Button>}>
+    <Notice tone="danger" role="alert" action={onRetry && <Button size="sm" onClick={onRetry}><RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('common.retry')}</Button>}>
       {e.message ?? String(error)}
       {e.violations && e.violations.length > 0 && (
         <ul className="mt-1 list-disc pl-4 text-sm">
@@ -58,12 +60,13 @@ export function useDelayed(ms = 200): boolean {
   return shown
 }
 
-export function Loading({ children = 'Loading…', delay = 200 }: { children?: ReactNode; delay?: number }) {
+export function Loading({ children, delay = 200 }: { children?: ReactNode; delay?: number }) {
+  const { t } = useTranslation()
   const shown = useDelayed(delay)
   return (
     <p role="status" className={cn('flex items-center gap-2 py-3 text-sm text-muted', !shown && 'invisible')}>
       <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" strokeWidth={1.5} />
-      {children}
+      {children ?? t('common.loading')}
     </p>
   )
 }
@@ -73,10 +76,11 @@ export function Skeleton({ className, style }: { className?: string; style?: Rea
   return <span aria-hidden style={style} className={cn('block rounded-sm bg-subtle motion-safe:animate-shimmer', className)} />
 }
 
-export function SkeletonGroup({ children, label = 'Loading…', className, delay = 200 }: { children: ReactNode; label?: string; className?: string; delay?: number }) {
+export function SkeletonGroup({ children, label, className, delay = 200 }: { children: ReactNode; label?: string; className?: string; delay?: number }) {
+  const { t } = useTranslation()
   const shown = useDelayed(delay)
   return (
-    <div role="status" aria-label={label} className={cn(!shown && 'invisible', className)}>
+    <div role="status" aria-label={label ?? t('common.loading')} className={cn(!shown && 'invisible', className)}>
       {children}
     </div>
   )
@@ -121,18 +125,19 @@ export function EmptyState({ icon: Icon = Info, title, children, action, classNa
 }
 
 /** A failed load: what happened and the way out. */
-export function ErrorState({ error, onRetry, title = 'This did not load', className }: {
+export function ErrorState({ error, onRetry, title, className }: {
   error: unknown; onRetry?: () => void; title?: ReactNode; className?: string
 }) {
+  const { t } = useTranslation()
   const message = (error as { message?: string })?.message ?? String(error)
   return (
     <div role="alert" className={cn('flex flex-col items-center px-6 py-12 text-center', className)}>
       <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-danger-subtle text-danger">
         <CircleAlert aria-hidden className="h-4 w-4" strokeWidth={1.5} />
       </span>
-      <p className="text-base font-medium text-fg">{title}</p>
+      <p className="text-base font-medium text-fg">{title ?? t('common.didNotLoad')}</p>
       <p className="mt-1 max-w-[52ch] text-sm text-muted">{message}</p>
-      {onRetry && <Button className="mt-4" size="sm" onClick={onRetry}><RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />Try again</Button>}
+      {onRetry && <Button className="mt-4" size="sm" onClick={onRetry}><RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('common.tryAgain')}</Button>}
     </div>
   )
 }
@@ -146,6 +151,7 @@ export const useToast = () => useContext(ToastContext)
 
 /** Short confirmations after an action, announced politely; they dismiss themselves after six seconds. */
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
   const [items, setItems] = useState<ToastItem[]>([])
   const next = useRef(1)
   const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), [])
@@ -158,13 +164,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={push}>
       {children}
       <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-3 bottom-3 z-[60] flex flex-col items-end gap-2 sm:left-auto sm:w-96">
-        {items.map((t) => {
-          const Icon = t.tone === 'success' ? CircleCheck : t.tone === 'danger' ? CircleAlert : Info
+        {items.map((x) => {
+          const Icon = x.tone === 'success' ? CircleCheck : x.tone === 'danger' ? CircleAlert : Info
           return (
-            <div key={t.id} className="pointer-events-auto flex w-full items-start gap-2.5 rounded-lg border border-border bg-raised py-2 pr-1.5 pl-3 text-base text-fg shadow-pop animate-fade-in">
-              <Icon aria-hidden className={cn('mt-0.5 h-4 w-4 shrink-0', t.tone === 'success' ? 'text-success' : t.tone === 'danger' ? 'text-danger' : 'text-muted')} strokeWidth={1.5} />
-              <span className="min-w-0 flex-1">{t.message}</span>
-              <button type="button" aria-label="Dismiss" onClick={() => dismiss(t.id)}
+            <div key={x.id} className="pointer-events-auto flex w-full items-start gap-2.5 rounded-lg border border-border bg-raised py-2 pr-1.5 pl-3 text-base text-fg shadow-pop animate-fade-in">
+              <Icon aria-hidden className={cn('mt-0.5 h-4 w-4 shrink-0', x.tone === 'success' ? 'text-success' : x.tone === 'danger' ? 'text-danger' : 'text-muted')} strokeWidth={1.5} />
+              <span className="min-w-0 flex-1">{x.message}</span>
+              <button type="button" aria-label={t('common.dismiss')} onClick={() => dismiss(x.id)}
                 className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg">
                 <X aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} />
               </button>

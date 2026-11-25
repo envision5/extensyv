@@ -258,8 +258,10 @@ def meenoe_out(s: Session, meenoe: Meenoe, viewer_id: str) -> dict[str, Any]:
     mandates = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe.id).order_by(Mandate.created_at)).all()
     users = {u.id: u for u in s.exec(select(User).where(User.id.in_([m.user_id for m in mandates]))).all()}
     from ..models import Membership
-    roles = {ms.user_id: ms.functional_roles for ms in s.exec(select(Membership).where(
-        Membership.org_id == meenoe.org_id, Membership.user_id.in_([m.user_id for m in mandates]))).all()}
+    member_rows = s.exec(select(Membership).where(
+        Membership.org_id == meenoe.org_id, Membership.user_id.in_([m.user_id for m in mandates]))).all()
+    roles = {ms.user_id: ms.functional_roles for ms in member_rows}
+    guest_ids = {ms.user_id for ms in member_rows if ms.role == "guest"}
     decs = s.exec(select(Decision).where(Decision.meenoe_id == meenoe.id).order_by(Decision.created_at)).all()
     return {
         "id": meenoe.id, "title": meenoe.title, "objective": meenoe.objective, "agenda": meenoe.agenda,
@@ -271,7 +273,7 @@ def meenoe_out(s: Session, meenoe: Meenoe, viewer_id: str) -> dict[str, Any]:
         "participants": [{**mandate_out(m, full=(m.user_id == viewer_id)),
                           "name": users[m.user_id].name if m.user_id in users else m.user_id,
                           "title": users[m.user_id].title if m.user_id in users else "",
-                          "roles": roles.get(m.user_id, [])} for m in mandates],
+                          "roles": roles.get(m.user_id, []), "is_guest": m.user_id in guest_ids} for m in mandates],
         "decision_summaries": [{"id": d.id, "title": d.title, "status": d.status, "phase": d.phase,
                                 "decider_id": d.decider_id, "rule": d.rule or "single",
                                 "tally": governance.tally(s, d)} for d in decs],

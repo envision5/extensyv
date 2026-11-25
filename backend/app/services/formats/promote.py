@@ -74,6 +74,10 @@ async def promote(rt: "Runtime", meenoe_id: str, actor_id: str, *, target: str =
         await rt.orchestrator.start_decision(decision_id)
     else:
         with session_scope() as s:
+            # Guests are invited to one Meenoe on purpose; they are not carried into a new one.
+            from .. import guests
+            skipped = [u for u, *_ in copies if guests.is_guest_user(s, org_id, u)]
+            copies = [c for c in copies if c[0] not in skipped]
             new = meenoes.create_meenoe(
                 s, org_id, owner_id, title=spec["title"], objective=f"Decide, following \"{src_title}\"",
                 constraint_list=constraints_, start_time=utcnow(), duration_minutes=60,
@@ -93,6 +97,8 @@ async def promote(rt: "Runtime", meenoe_id: str, actor_id: str, *, target: str =
                 decisions.Decision.meenoe_id == new_meenoe_id)).first()
         await meenoes.start(rt, new_meenoe_id, actor_id)
     record = {"decision_id": decision_id, "meenoe_id": new_meenoe_id, "target": target, **source, "at": iso(utcnow())}
+    if target != "same" and skipped:
+        record["guests_not_carried"] = skipped
     promotions = outcomes.payload_of(meenoe_id).get("promotions", []) + [record]
     outcomes.update_payload(meenoe_id, actor_id, {"promotions": promotions}, "outcome_promoted")
     return record

@@ -1,0 +1,25 @@
+{
+  "title": "Iniciar sesión",
+  "heading": "Inicia sesión en Meenoe",
+  "facts": {
+    "mandate": "Cada participante escribe un mandato privado para su propio agente.",
+    "rounds": "Los agentes deliberan por rondas; quien decide recibe una tarjeta con la objeción más fuerte.",
+    "ledger": "Cada paso queda en un registro encadenado por hash que puedes verificar y exportar."
+  },
+  "workEmail": "Correo del trabajo",
+  "workEmailHint": "Opcional. Ayuda a tu proveedor de identidad a elegir la cuenta correcta.",
+  "sso": "Iniciar sesión con SSO",
+  "notConfigured": "El inicio de sesión no está configurado en este servidor. Pregunta a tu administrador.",
+  "dev": "Acceso de desarrollo",
+  "devOnly": "solo servidores locales",
+  "tagline": "Meenoe sustituye la reunión por su acta.",
+  "preview": "Lo que recibe quien decide en lugar de una reunión",
+  "previewAria": "Cómo es una tarjeta de decisión",
+  "linkProblem": "Ese enlace de acceso no ha funcionado.",
+  "guestEmail": "Tu correo electrónico",
+  "magicRequest": "Envíame un enlace nuevo",
+  "magicSent": "Si {{email}} tiene acceso de invitado, te hemos enviado un nuevo enlace. Funciona una sola vez.",
+  "noPeople": "Aún no hay personas. Ejecuta",
+  "noPeopleEnd": ".",
+  "emailPlaceholder": "tu@empresa.com"
+}

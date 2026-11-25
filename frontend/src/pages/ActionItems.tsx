@@ -1,91 +1,75 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
-import { CircleCheck, ListTodo } from 'lucide-react'
-import { api } from '../api/client'
-import { useMyActionItems } from '../api/queries'
-import {
-  Badge, Button, DataTable, EmptyState, PageHeader, Panel, RelTime, UrlTabs, cn, useToast, type Column,
-} from '../components/ui'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
+import { ListTodo, Plus } from 'lucide-react'
+import { api, isMissing, optional, useMe } from '../api/client'
+import { useMeenoes } from '../api/queries'
+import { ACTION_STATUSES, ActionItemDialog, ActionItemsTable, isOverdue } from '../components/actions/ActionItems'
+import { Button, EmptyState, PageHeader, Panel, Select, cn } from '../components/ui'
 import { useBreadcrumbs } from '../components/shell/crumbs'
-import { plural, type Tone } from '../lib/format'
-import type { ActionItem } from '../types'
 
-const STATUS: Record<ActionItem['status'], { label: string; tone: Tone }> = {
-  open: { label: 'Open', tone: 'neutral' }, in_progress: { label: 'In progress', tone: 'info' },
-  done: { label: 'Done', tone: 'success' }, cancelled: { label: 'Cancelled', tone: 'neutral' },
-}
-
-function DoneButton({ a }: { a: ActionItem }) {
-  const qc = useQueryClient()
-  const toast = useToast()
-  const done = useMutation({
-    mutationFn: () => api.updateActionItem(a.id, { status: 'done' }),
-    onSuccess: () => toast(`Done: ${a.title}`, 'success'),
-    onError: (e) => toast((e as Error).message, 'danger'),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['action-items'] }),
-  })
-  if (a.status === 'done' || a.status === 'cancelled') return null
-  return <Button size="sm" variant="ghost" loading={done.isPending} onClick={() => done.mutate()}><CircleCheck aria-hidden className="h-4 w-4" strokeWidth={1.5} />Done</Button>
-}
-
-/** What came out of the Meenoes and is mine to do. */
+/** Follow-ups from the Meenoes: mine or everything I take part in, by status, overdue first in line. */
 export default function ActionItems() {
-  const nav = useNavigate()
-  const items = useMyActionItems(undefined)
-  useBreadcrumbs([{ label: 'Action items' }])
-  const all = items.data ?? []
-  const open = all.filter((a) => a.status === 'open' || a.status === 'in_progress')
-  const overdue = open.filter((a) => a.due_date && new Date(a.due_date).getTime() < Date.now())
-  const closed = all.filter((a) => a.status === 'done' || a.status === 'cancelled')
-  const cols: Column<ActionItem>[] = [
-    {
-      id: 'title', header: 'Action', sort: (a) => a.title,
-      cell: (a) => (
-        <div className="min-w-0">
-          <span className="block truncate font-medium text-fg">{a.title}{a.proposed && <Badge className="ml-2" dot={false}>Proposed</Badge>}</span>
-          {a.meenoe_title && <Link to={`/meenoes/${a.meenoe_id}`} className="block truncate text-sm text-muted hover:text-fg">{a.meenoe_title}</Link>}
-        </div>
-      ),
+  const { t } = useTranslation()
+  const me = useMe().data!
+  const [params, setParams] = useSearchParams()
+  const scope = params.get('scope') === 'all' ? 'all' : 'mine'
+  const status = params.get('status') ?? 'open'
+  const [creating, setCreating] = useState(false)
+  useBreadcrumbs([{ label: t('nav.actionItems') }])
+  const meenoes = useMeenoes()
+  const items = useQuery({
+    queryKey: ['action-items', scope, status],
+    queryFn: async () => {
+      // "open" means open and in progress: ask for everything and filter here
+      const rows = await api.actionItems({ mine: scope === 'mine', status: status === 'open' || status === 'any' ? undefined : status })
+      return status === 'open' ? rows.filter((a) => a.status === 'open' || a.status === 'in_progress') : rows
     },
-    { id: 'status', header: 'Status', width: '8rem', sort: (a) => a.status, cell: (a) => <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge> },
-    {
-      id: 'due', header: 'Due', width: '8rem', align: 'right', sort: (a) => a.due_date ?? '9999',
-      cell: (a) => {
-        const late = a.due_date && new Date(a.due_date).getTime() < Date.now() && a.status !== 'done'
-        return a.due_date ? <span className={cn('text-sm', late ? 'font-medium text-fg' : 'text-muted')}>{late && 'Overdue · '}<RelTime iso={a.due_date} /></span> : <span className="text-sm text-faint">—</span>
-      },
-    },
-    { id: 'act', header: <span className="sr-only">Actions</span>, width: '6rem', align: 'right', cell: (a) => <DoneButton a={a} /> },
-  ]
-  if (items.missing) {
+    ...optional,
+  })
+  const set = (k: string, v: string, dflt: string) => { const n = new URLSearchParams(params); if (v === dflt) n.delete(k); else n.set(k, v); setParams(n, { replace: true }) }
+  const ownerOf = (mid: string) => meenoes.data?.find((m) => m.id === mid)?.owner_id
+  const writable = (meenoes.data ?? []).filter((m) => m.status !== 'closed' && m.participants.some((p) => p.user_id === me.user.id))
+  const canCreate = me.membership.role !== 'auditor' && writable.length > 0
+  const overdue = (items.data ?? []).filter((a) => isOverdue(a)).length
+  const proposed = (items.data ?? []).filter((a) => a.proposed && a.status !== 'cancelled').length
+  if (isMissing(items.error)) {
     return (
       <div>
-        <PageHeader title="Action items" />
-        <Panel><EmptyState icon={ListTodo} title="Action items are not available on this server yet">They appear here once the server reports follow-ups from closed decisions.</EmptyState></Panel>
+        <PageHeader title={t('actions.title')} />
+        <Panel><EmptyState icon={ListTodo} title={t('actions.missing')}>{t('actions.missingBody')}</EmptyState></Panel>
       </div>
     )
   }
+  const seg = (k: 'scope', v: string, label: string) => (
+    <button key={v} type="button" role="radio" aria-checked={scope === v} onClick={() => set(k, v, 'mine')} data-testid={`scope-${v}`}
+      className={cn('h-7 rounded-sm px-3 text-sm pointer-coarse:h-11', scope === v ? 'bg-selected font-medium text-fg' : 'text-muted hover:text-fg')}>{label}</button>
+  )
   return (
     <div>
       <PageHeader
-        title={items.data ? (overdue.length ? `${plural(overdue.length, 'action')} overdue` : `${plural(open.length, 'open action')}`) : 'Action items'}
-        meta={<span>Follow-ups assigned to you from decided Meenoes.</span>}
+        title={items.data ? (overdue ? t('actions.overdueCount', { count: overdue }) : t('actions.openCount', { count: items.data.length })) : t('actions.title')}
+        meta={<span>{scope === 'mine' ? t('actions.leadMine') : t('actions.leadAll')}{proposed > 0 && ` · ${t('actions.proposedCount', { count: proposed })}`}</span>}
+        actions={canCreate && <Button variant="primary" onClick={() => setCreating(true)} data-testid="new-action"><Plus aria-hidden className="h-4 w-4" strokeWidth={1.75} />{t('actions.new')}</Button>}
       />
-      <UrlTabs
-        label="Filter actions" defaultValue="open"
-        items={[{ value: 'open', label: 'Open', count: open.length }, { value: 'done', label: 'Done', count: closed.length }, { value: 'all', label: 'All', count: all.length }]}
-      >
-        {(tab) => (
-          <Panel className="mt-4">
-            <DataTable
-              caption="Action items" columns={cols} rows={items.data ? (tab === 'open' ? open : tab === 'done' ? closed : all) : undefined}
-              rowKey={(a) => a.id} onOpen={(a) => nav(`/meenoes/${a.meenoe_id}`)} loading={items.isPending} error={items.error} onRetry={() => items.refetch()}
-              initialSort={{ id: 'due', dir: 'asc' }}
-              empty={<EmptyState compact icon={ListTodo} title={tab === 'open' ? 'Nothing to do' : 'Nothing here yet'}>Action items are created when a decision closes with follow-ups for you.</EmptyState>}
-            />
-          </Panel>
-        )}
-      </UrlTabs>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label={t('actions.scope')} className="inline-flex rounded-md border border-border-strong bg-panel p-0.5 shadow-panel">
+          {seg('scope', 'mine', t('actions.mine'))}{seg('scope', 'all', t('actions.all'))}
+        </div>
+        <Select aria-label={t('actions.filterStatus')} value={status} onChange={(e) => set('status', e.target.value, 'open')} className="w-40" data-testid="status-filter">
+          <option value="open">{t('actions.openAndProgress')}</option>
+          {ACTION_STATUSES.filter((s) => s !== 'open').map((s) => <option key={s} value={s}>{t(`actions.status.${s}`)}</option>)}
+          <option value="any">{t('actions.allStatuses')}</option>
+        </Select>
+      </div>
+      <Panel>
+        <ActionItemsTable
+          rows={items.data} loading={items.isPending} error={items.error} onRetry={() => items.refetch()} me={me.user.id} ownerOf={ownerOf} showMeenoe
+          empty={<EmptyState compact icon={ListTodo} title={status === 'open' ? t('actions.nothingToDo') : t('actions.nothingHere')}>{t('actions.emptyBody')}</EmptyState>}
+        />
+      </Panel>
+      {creating && <ActionItemDialog open onClose={() => setCreating(false)} meenoeChoices={writable.map((m) => ({ id: m.id, title: m.title }))} />}
     </div>
   )
 }

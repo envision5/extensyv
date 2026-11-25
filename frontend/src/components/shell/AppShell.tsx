@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { ApiError, loginUrl, useMe } from '../../api/client'
 import { useLiveUpdates } from '../../api/live'
@@ -29,6 +30,7 @@ export const isTyping = (t: EventTarget | null) => {
 }
 
 function ShellSkeleton() {
+  const { t } = useTranslation()
   return (
     <div className="flex h-full">
       <div className="hidden w-[248px] shrink-0 border-r border-border bg-sidebar p-3 lg:block">
@@ -36,7 +38,7 @@ function ShellSkeleton() {
       </div>
       <div className="flex-1">
         <div className="h-12 border-b border-border" />
-        <SkeletonGroup className="mx-auto max-w-[1400px] space-y-3 px-8 py-8" label="Loading Meenoe">
+        <SkeletonGroup className="mx-auto max-w-[1400px] space-y-3 px-8 py-8" label={t('shell.loading')}>
           <Skeleton className="h-6 w-48" />
           <Skeleton className="h-4 w-80" />
           <Skeleton className="mt-6 h-40 w-full rounded-lg" />
@@ -48,6 +50,7 @@ function ShellSkeleton() {
 
 /** The signed-in application: sidebar, top bar, command palette and global shortcuts around the routed page. */
 export default function AppShell() {
+  const { t } = useTranslation()
   const me = useMe()
   const loc = useLocation()
   const nav = useNavigate()
@@ -87,7 +90,7 @@ export default function AppShell() {
     }
     return (
       <div className="flex h-full items-center justify-center">
-        <ErrorState error={me.error} title="Meenoe could not load your session" onRetry={() => me.refetch()} />
+        <ErrorState error={me.error} title={t('shell.sessionFailed')} onRetry={() => me.refetch()} />
       </div>
     )
   }
@@ -95,7 +98,7 @@ export default function AppShell() {
   return (
     <div className="flex h-full overflow-hidden">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-md focus:bg-panel focus:px-3 focus:py-2 focus:shadow-pop">
-        Skip to content
+        {t('shell.skip')}
       </a>
       <Sidebar me={me.data} rail={rail} mobileOpen={!desktop && drawer} onClose={closeDrawer} onShortcuts={() => setShortcuts(true)} />
       <div className="flex min-w-0 flex-1 flex-col">

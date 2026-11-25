@@ -34,7 +34,23 @@ export function keysFor(e: LiveEvent): unknown[][] {
       if (d) keys.push(['messages', d], ['decision', d])
       break
     case 'decision_updated':
-      keys.push(['decision', d], ['decisions'], ['meenoe', e.meenoe_id], ['meenoes'], ['cards'])
+      keys.push(['decision', d], ['decisions'], ['meenoe', e.meenoe_id], ['meenoes'], ['cards'], ['votes', d])
+      break
+    // meeting formats: entries, the state chip and the outcome
+    case 'format_updated':
+      keys.push(['format', e.meenoe_id], ['meenoe', e.meenoe_id])
+      break
+    case 'outcome_ready':
+    case 'outcome_updated':
+      keys.push(['format', e.meenoe_id], ['outcome', e.meenoe_id], ['meenoe', e.meenoe_id], ['meenoes'], ['action-items'])
+      break
+    case 'live_conversation_recommended':
+    case 'live_meeting_booked':
+      keys.push(['ledger'], ['format', e.meenoe_id])
+      break
+    case 'action_item_updated':
+    case 'action_item_due':
+      keys.push(['action-items'])
       break
     case 'card_created':
     case 'card_updated':

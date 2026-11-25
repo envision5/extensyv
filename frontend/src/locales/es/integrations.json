@@ -1,0 +1,99 @@
+{
+  "title": "Integraciones",
+  "connections": "Conexiones",
+  "connectionsHint": "Los gestores de tareas reflejan las tareas. Los calendarios reservan conversaciones y sugieren Meenoes. El chat entrega tarjetas. Los archivos se importan a la biblioteca.",
+  "missing": "Las integraciones no están disponibles en este servidor",
+  "connect": "Conectar",
+  "reconnect": "Volver a conectar",
+  "disconnect": "Desconectar",
+  "disconnectTitle": "¿Desconectar {{label}}?",
+  "disconnectBody": "Meenoe revoca los tokens y deja de sincronizar. Lo ya reflejado se queda donde está.",
+  "disconnectBodyPersonal": "Se detienen las sugerencias del calendario y las importaciones de esta cuenta.",
+  "since": "desde",
+  "notConfigured": "No está configurado en este servidor. El operador debe definir",
+  "notConfiguredPersonal": "No está configurado en este servidor. Pregunta a tu administrador; el operador debe definir",
+  "state": {
+    "connected": "Conectado",
+    "error": "Requiere atención",
+    "available": "Sin conectar",
+    "not_configured": "Sin configurar"
+  },
+  "kind": {
+    "tracker": "Gestor de tareas",
+    "calendar": "Calendario",
+    "files": "Archivos",
+    "chat": "Chat"
+  },
+  "label": {
+    "jira": "Jira",
+    "linear": "Linear",
+    "asana": "Asana",
+    "google": "Google Workspace",
+    "microsoft": "Microsoft 365"
+  },
+  "teams": {
+    "title": "Conectar Microsoft Teams",
+    "body": "El bot de Meenoe publica tarjetas en Teams. Indica el inquilino de Entra donde está instalada la aplicación.",
+    "tenant": "ID del inquilino",
+    "tenantHint": "El ID de directorio (inquilino) de Entra ID.",
+    "appId": "ID de la aplicación",
+    "appIdHint": "Solo si tenéis vuestro propio registro de bot. Si no, se usa la aplicación del servidor.",
+    "password": "Contraseña de la aplicación"
+  },
+  "callback": {
+    "connected": "{{provider}} conectado.",
+    "failed": "{{provider}} no se conectó. {{message}}"
+  },
+  "settings": {
+    "title": "Configuración",
+    "description": "A dónde van las tareas, qué calendario reserva las conversaciones y de dónde vienen los archivos.",
+    "tracker": "Gestor de tareas",
+    "trackerHint": "Allí se crean las tareas y se mantienen sincronizadas.",
+    "none": "Ninguno",
+    "target": {
+      "project_key": "Clave del proyecto de Jira",
+      "issue_type": "Tipo de incidencia",
+      "team_id": "ID del equipo de Linear",
+      "project_gid": "GID del proyecto de Asana"
+    },
+    "calendar": "Calendario para conversaciones en persona",
+    "calendarHint": "Meenoe reserva el primer hueco libre común cuando los agentes piden una conversación.",
+    "files": "Orígenes de archivos",
+    "filesHint": "De qué proveedores se pueden importar documentos.",
+    "timezone": "Zona horaria",
+    "timezoneHint": "Horario laboral para las reservas, p. ej. Europe/Madrid.",
+    "secret": "Secreto del webhook del gestor",
+    "secretHint": "Firma los webhooks que el gestor envía a Meenoe.",
+    "secretSet": "Hay un secreto definido. Escribe uno nuevo para sustituirlo.",
+    "saved": "Configuración de integraciones guardada."
+  },
+  "endpoints": {
+    "title": "Direcciones que registrar",
+    "description": "Pégalas en la configuración de la aplicación de cada proveedor.",
+    "oauth_redirect_uri": "URI de redirección OAuth",
+    "slack_interactivity_url": "URL de interactividad de Slack",
+    "teams_messaging_endpoint": "Punto de mensajería de Teams",
+    "tracker_webhook_url": "URL del webhook del gestor"
+  },
+  "jobs": {
+    "title": "Trabajos de sincronización",
+    "description": "Lo que Meenoe envió a los proveedores y lo que falló.",
+    "caption": "Trabajos de sincronización",
+    "kind": "Trabajo",
+    "status": "Estado",
+    "attempts": "Intentos",
+    "error": "Último error",
+    "created": "En cola",
+    "filter": "Filtrar por estado",
+    "all": "Todos",
+    "empty": "No hay trabajos de sincronización",
+    "emptyBody": "Aparecen cuando cambian las tareas o se reserva una conversación.",
+    "state": {
+      "queued": "En cola",
+      "running": "En curso",
+      "done": "Hecho",
+      "failed": "Fallido",
+      "skipped": "Omitido"
+    }
+  }
+}

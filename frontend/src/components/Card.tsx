@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Check, Flag, Hand, Hourglass, MessageSquareQuote, Users } from 'lucide-react'
 import type { CardView } from '../types'
 import { fullDate, money, pct, when } from '../lib/format'
@@ -14,9 +15,9 @@ interface Props {
   shortcuts?: boolean
   /** who the memo is addressed to */
   to?: string
+  /** replaces the response toolbar (vote cards answer with the vote panel) */
+  actions?: ReactNode
 }
-
-const STAKES = { low: 'Low', medium: 'Medium', high: 'High' } as const
 
 /** One line of the To / From / Re header, labels set like small caps. */
 function HeadLine({ k, children }: { k: string; children: ReactNode }) {
@@ -39,12 +40,13 @@ function Fact({ k, children, title }: { k: string; children: ReactNode; title?: 
 
 /** The decision card, set as a memo: who it is for, the recommendation as the lead, the options as a tight table,
  * and the strongest case against it in the margin, ruled in vermilion, where it cannot be missed. */
-export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }: Props) {
+export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, actions }: Props) {
+  const { t } = useTranslation()
   const p = card.payload
   const noteId = useId()
   const [mode, setMode] = useState<'idle' | 'object' | 'takeover'>('idle')
   const [note, setNote] = useState('')
-  const pending = card.status === 'pending' && !readOnly && !!onRespond
+  const pending = card.status === 'pending' && !readOnly && !!onRespond && !actions
   const isSplit = p.card_type === 'disagreement'
   const approveActions = p.options.filter((o) => o.id === 'approve')
   const blockersFor = (optionId?: string) => (optionId ? card.blockers[optionId] ?? [] : [])
@@ -55,7 +57,6 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
     setNote('')
   }
   const chosen = card.response_option_id ? p.options_shown.find((o) => o.id === card.response_option_id) : undefined
-  const RESPONSE = { approve: 'Approved', object: 'Objected', takeover: 'Taken over' } as const
 
   return (
     <article data-testid="card" className="@container rounded-lg border border-border bg-panel shadow-panel">
@@ -63,20 +64,20 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
       <header className="px-5 pt-4 @xl:px-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-medium text-muted">
-            Decision card · {isSplit ? 'The agents disagree' : 'Recommendation'}
-            {p.iteration > 1 && <> · Revision {p.iteration}</>}
+            {t('card.kind')} · {isSplit ? t('card.disagree') : t('card.recommendation')}
+            {p.iteration > 1 && <> · {t('card.revision', { n: p.iteration })}</>}
           </p>
           {card.status !== 'pending'
-            ? <Badge tone={card.response === 'approve' ? 'success' : 'neutral'}>{card.response ? RESPONSE[card.response] : card.status}</Badge>
-            : !readOnly && <Badge tone="warning" icon={Hourglass}>Awaiting you</Badge>}
+            ? <Badge tone={card.response === 'approve' ? 'success' : 'neutral'}>{card.response ? t(`card.response.${card.response}`) : t(`card.status.${card.status}`)}</Badge>
+            : !readOnly && <Badge tone="warning" icon={Hourglass}>{t('card.awaiting')}</Badge>}
         </div>
         <dl className="mt-3 border-y border-border py-1.5">
-          <HeadLine k="To">{to ?? (readOnly ? 'The decider' : 'You, as decider')}</HeadLine>
-          <HeadLine k="From">
-            The advocate agents{card.meenoe_title ? <span className="text-muted"> · {card.meenoe_title}</span> : null}
+          <HeadLine k={t('card.to')}>{to ?? (readOnly ? t('card.toDecider') : p.vote ? t('card.toVoter') : t('card.toYou'))}</HeadLine>
+          <HeadLine k={t('card.from')}>
+            {t('card.fromAgents')}{card.meenoe_title ? <span className="text-muted"> · {card.meenoe_title}</span> : null}
           </HeadLine>
-          <HeadLine k="Re"><span className="font-medium">{p.title}</span></HeadLine>
-          <HeadLine k="Due"><time dateTime={p.deadline} title={fullDate(p.deadline)} className="tabular-nums">{when(p.deadline)}</time></HeadLine>
+          <HeadLine k={t('card.re')}><span className="font-medium">{p.title}</span></HeadLine>
+          <HeadLine k={t('card.due')}><time dateTime={p.deadline} title={fullDate(p.deadline)} className="tabular-nums">{when(p.deadline)}</time></HeadLine>
         </dl>
       </header>
 
@@ -85,27 +86,27 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
         <div className="min-w-0">
           <h3 className="font-serif text-[22px] leading-[1.25] font-medium tracking-[-0.005em] text-fg" data-testid="card-summary">{p.summary}</h3>
           <p className="mt-3 text-md text-fg">
-            <span className="text-muted">{isSplit ? 'Status: ' : 'We recommend '}</span>
+            <span className="text-muted">{isSplit ? t('card.statusLead') : t('card.recommendLead')}</span>
             <strong className="font-semibold" data-testid="card-recommendation">{p.recommendation}</strong>
           </p>
           <dl className="mt-4 grid grid-cols-3 gap-4 rounded-md border border-border px-3 py-2.5">
-            <Fact k="Confidence" title={p.convergence.reason}>{pct(p.confidence)}</Fact>
-            <Fact k="Stakes">{STAKES[p.stakes]}</Fact>
-            <Fact k="Reversibility">{p.reversible ? 'Reversible' : 'Hard to reverse'}</Fact>
+            <Fact k={t('card.confidence')} title={p.convergence.reason}>{pct(p.confidence)}</Fact>
+            <Fact k={t('card.stakes')}>{t(`card.stakesLevel.${p.stakes}`)}</Fact>
+            <Fact k={t('card.reversibility')}>{p.reversible ? t('card.reversible') : t('card.hardToReverse')}</Fact>
           </dl>
         </div>
 
         {/* the strongest objection: in the right margin on wide cards, directly under the lead on narrow ones */}
         <aside
           className="mt-5 border-t-2 border-accent pt-3 @2xl:row-span-3 @2xl:mt-0 @2xl:self-start @2xl:border-t-0 @2xl:border-l-2 @2xl:pt-0.5 @2xl:pl-4"
-          data-testid="card-objection" aria-label="Strongest objection"
+          data-testid="card-objection" aria-label={t('card.objection')}
         >
           <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.09em] text-accent uppercase">
-            <MessageSquareQuote aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />Strongest objection
+            <MessageSquareQuote aria-hidden className="h-3.5 w-3.5" strokeWidth={1.75} />{t('card.objection')}
           </p>
           <blockquote className="mt-2 text-base leading-6 text-fg">{p.strongest_objection}</blockquote>
           {p.objection_severity != null && (
-            <p className="mt-2 text-xs text-muted tabular-nums">Severity {pct(p.objection_severity)}</p>
+            <p className="mt-2 text-xs text-muted tabular-nums">{t('card.severity', { pct: pct(p.objection_severity) })}</p>
           )}
         </aside>
 
@@ -114,12 +115,12 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
           {p.options_shown.length > 0 && (
             <div className="mt-5 overflow-x-auto">
               <table className="w-full border-collapse text-sm">
-                <caption className="sr-only">Options on the table</caption>
+                <caption className="sr-only">{t('card.optionsCaption')}</caption>
                 <thead>
                   <tr className="border-b border-border-strong text-left">
-                    <th scope="col" className="pb-1.5 pr-3 text-xs font-medium text-muted">Option</th>
-                    <th scope="col" className="pb-1.5 pr-3 text-right text-xs font-medium whitespace-nowrap text-muted">Per year</th>
-                    <th scope="col" className="pb-1.5 text-right text-xs font-medium whitespace-nowrap text-muted">Term</th>
+                    <th scope="col" className="pb-1.5 pr-3 text-xs font-medium text-muted">{t('card.option')}</th>
+                    <th scope="col" className="pb-1.5 pr-3 text-right text-xs font-medium whitespace-nowrap text-muted">{t('card.perYear')}</th>
+                    <th scope="col" className="pb-1.5 text-right text-xs font-medium whitespace-nowrap text-muted">{t('card.term')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -135,14 +136,14 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
                               : <span aria-hidden className="w-3.5 shrink-0" />}
                             <span className="min-w-0">
                               <span className={cn('text-fg', rec && 'font-medium')}>{o.label}</span>
-                              {rec && <span className="ml-1.5 text-xs font-medium text-muted">Recommended</span>}
-                              {o.amended && <span className="ml-1.5 text-xs text-muted">Amended</span>}
+                              {rec && <span className="ml-1.5 text-xs font-medium text-muted">{t('card.recommended')}</span>}
+                              {o.amended && <span className="ml-1.5 text-xs text-muted">{t('card.amended')}</span>}
                               {faction && <span className="flex items-center gap-1 text-xs text-muted"><Users aria-hidden className="h-3 w-3" strokeWidth={1.5} />{faction.agents.join(', ')}</span>}
                             </span>
                           </span>
                         </td>
                         <td className="py-1.5 pr-3 text-right whitespace-nowrap text-fg tabular-nums">{money(o.amount)}</td>
-                        <td className="py-1.5 pr-1 text-right whitespace-nowrap text-fg tabular-nums">{o.term_months != null ? (o.term_months === 0 ? 'Monthly' : `${o.term_months} mo`) : '—'}</td>
+                        <td className="py-1.5 pr-1 text-right whitespace-nowrap text-fg tabular-nums">{o.term_months != null ? (o.term_months === 0 ? t('card.monthly') : t('card.months', { count: o.term_months })) : '—'}</td>
                       </tr>
                     )
                   })}
@@ -152,8 +153,8 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
           )}
 
           {isSplit && (
-            <section className="mt-5" data-testid="card-factions" aria-label="Where the agents split">
-              <h4 className="text-xs font-medium text-muted">Where the agents split</h4>
+            <section className="mt-5" data-testid="card-factions" aria-label={t('card.split')}>
+              <h4 className="text-xs font-medium text-muted">{t('card.split')}</h4>
               <ol className="mt-1.5 divide-y divide-border border-y border-border">
                 {p.factions.map((f) => (
                   <li key={f.option_id} className="py-2">
@@ -181,16 +182,17 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
 
           {card.status === 'answered' && card.user_note && (
             <p className="mt-4 rounded-md bg-subtle px-3 py-2 text-sm text-fg">
-              <span className="font-medium">Your note:</span> {card.user_note}
+              <span className="font-medium">{t('card.yourNote')}</span> {card.user_note}
             </p>
           )}
         </div>
       </div>
 
+      {actions}
       {pending && (
         <footer className="rounded-b-lg border-t border-border bg-subtle/50 px-5 py-3 @xl:px-6">
           {mode === 'idle' && (
-            <div className="flex flex-wrap items-start gap-2" role="toolbar" aria-label="Respond to the card">
+            <div className="flex flex-wrap items-start gap-2" role="toolbar" aria-label={t('card.respond')}>
               {approveActions.map((a, i) => {
                 const blockers = blockersFor(a.option_id)
                 return (
@@ -203,7 +205,7 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
                       onClick={() => onRespond!('approve', a.option_id)}
                     >
                       <Check aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-                      {isSplit ? a.label : `Approve — ${a.label.replace(/^Approve /, '')}`}
+                      {isSplit ? a.label : t('card.approve', { label: a.label.replace(/^Approve /, '') })}
                       {shortcuts && approveActions.length === 1 && <Kbd className="ml-1 border-on-accent/30 bg-transparent text-on-accent/80">A</Kbd>}
                     </Button>
                     {blockers.length > 0 && (
@@ -220,10 +222,10 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
                 )
               })}
               <Button disabled={busy} data-testid="card-object" onClick={() => setMode('object')} aria-keyshortcuts={shortcuts ? 'o' : undefined}>
-                Object{shortcuts && <Kbd className="ml-1">O</Kbd>}
+                {t('card.object')}{shortcuts && <Kbd className="ml-1">O</Kbd>}
               </Button>
               <Button variant="ghost" disabled={busy} data-testid="card-takeover" onClick={() => setMode('takeover')} aria-keyshortcuts={shortcuts ? 't' : undefined}>
-                <Hand aria-hidden className="h-4 w-4" strokeWidth={1.5} />Take over{shortcuts && <Kbd className="ml-1">T</Kbd>}
+                <Hand aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('card.takeover')}{shortcuts && <Kbd className="ml-1">T</Kbd>}
               </Button>
             </div>
           )}
@@ -231,11 +233,11 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
             <div className="max-w-[60ch] space-y-3">
               <div>
                 <label htmlFor={noteId} className="mb-1.5 block text-sm font-medium text-fg">
-                  {mode === 'object' ? 'Tell your agents why. They will deliberate again.' : 'Pause the agents. Optionally leave a first message.'}
+                  {mode === 'object' ? t('card.objectPrompt') : t('card.takeoverPrompt')}
                 </label>
                 <Textarea
                   id={noteId} autoFocus value={note} onChange={(e) => setNote(e.target.value)} data-testid="card-note"
-                  placeholder={mode === 'object' ? 'e.g. 12 months or walk.' : 'e.g. I will talk to Acme directly.'}
+                  placeholder={mode === 'object' ? t('card.objectPlaceholder') : t('card.takeoverPlaceholder')}
                   onKeyDown={(e) => {
                     if (e.key === 'Escape') { e.preventDefault(); setMode('idle'); setNote('') }
                     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && (mode !== 'object' || note.trim())) { e.preventDefault(); submit(mode) }
@@ -247,23 +249,23 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to }:
                   variant="primary" disabled={busy || (mode === 'object' && !note.trim())}
                   data-testid="card-submit" onClick={() => submit(mode)}
                 >
-                  {mode === 'object' ? 'Send objection' : 'Take over'}
+                  {mode === 'object' ? t('card.sendObjection') : t('card.takeover')}
                 </Button>
-                <Button variant="ghost" onClick={() => { setMode('idle'); setNote('') }}>Cancel</Button>
-                <span className="ml-auto hidden text-xs text-muted sm:inline"><Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> sends · <Kbd>Esc</Kbd> cancels</span>
+                <Button variant="ghost" onClick={() => { setMode('idle'); setNote('') }}>{t('common.cancel')}</Button>
+                <span className="ml-auto hidden text-xs text-muted sm:inline"><Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> {t('card.sends')} · <Kbd>Esc</Kbd> {t('card.cancels')}</span>
               </div>
             </div>
           )}
         </footer>
       )}
-      {!pending && card.status === 'pending' && (
-        <footer className="border-t border-border px-5 py-2.5 text-xs text-muted @xl:px-6">Shown {when(card.shown_at)}</footer>
+      {!pending && !actions && card.status === 'pending' && (
+        <footer className="border-t border-border px-5 py-2.5 text-xs text-muted @xl:px-6">{t('card.shown', { when: when(card.shown_at) })}</footer>
       )}
       {card.status === 'answered' && (
         <footer className="border-t border-border px-5 py-2.5 text-xs text-muted tabular-nums @xl:px-6">
-          Shown {when(card.shown_at)}{card.viewed_at ? ` · seen ${when(card.viewed_at)}` : ''} · answered {when(card.response_at)}
+          {t('card.shown', { when: when(card.shown_at) })}{card.viewed_at ? ` · ${t('card.seen', { when: when(card.viewed_at) })}` : ''} · {t('card.answeredAt', { when: when(card.response_at) })}
           {card.response === 'approve' && chosen && (
-            <> · chose <span className="font-medium text-fg">{chosen.label}</span> ({money(chosen.amount)})</>
+            <> · {t('card.chose')} <span className="font-medium text-fg">{chosen.label}</span> ({money(chosen.amount)})</>
           )}
         </footer>
       )}

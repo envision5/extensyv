@@ -1,0 +1,93 @@
+{
+  "visibility": {
+    "meenoe": "This Meenoe",
+    "private": "Only me",
+    "org": "Organization"
+  },
+  "status": {
+    "ready": "Ready",
+    "processing": "Processing",
+    "pending": "Pending",
+    "failed": "Failed"
+  },
+  "source": {
+    "upload": "Upload",
+    "google": "Google Drive",
+    "microsoft": "OneDrive / SharePoint"
+  },
+  "upload": {
+    "drop": "Drop files here to upload",
+    "limit": "PDF, Word, Excel, text, Markdown or HTML, up to {{mb}} MB each.",
+    "choose": "Choose files",
+    "visibility": "Who can read the uploads",
+    "tooLarge": "Larger than {{mb}} MB, the server limit.",
+    "done": "Uploaded. Agents can cite it now.",
+    "cancel": "Cancel the upload of {{name}}",
+    "failed": "Upload failed",
+    "unreachable": "The upload did not reach the server",
+    "cancelled": "Upload cancelled"
+  },
+  "preview": {
+    "title": "Document",
+    "none": "No text could be extracted from this file."
+  },
+  "passages_one": "{{count}} passage",
+  "passages_other": "{{count}} passages",
+  "download": "Download",
+  "downloadNamed": "Download {{name}}",
+  "previewNamed": "Preview {{name}}",
+  "delete": "Delete",
+  "deleteNamed": "Delete {{name}}",
+  "deleteTitle": "Delete {{name}}?",
+  "deleteBody": "Agents stop citing it. The ledger keeps its hash.",
+  "deleted": "Document deleted.",
+  "caption": "Documents",
+  "col": {
+    "file": "File",
+    "owner": "Added by",
+    "visibility": "Visible to",
+    "status": "Passages",
+    "size": "Size",
+    "added": "Added"
+  },
+  "emptyTitle": "No documents yet",
+  "emptyBody": "Upload price sheets, contracts or notes so the agents can cite them.",
+  "search": {
+    "title": "Search documents",
+    "label": "Search the documents",
+    "placeholder": "e.g. termination clause",
+    "button": "Search",
+    "none": "Nothing matches “{{q}}”.",
+    "passage": "passage {{n}}",
+    "meenoeHint": "This Meenoe's documents and the organization library, with the matching passage.",
+    "libraryHint": "Every document you can read, with the matching passage."
+  },
+  "import": {
+    "button": "Import from Drive or SharePoint",
+    "title": "Import files",
+    "source": "Source",
+    "search": "Search your files",
+    "none": "No files found.",
+    "importN_one": "Import {{count}} file",
+    "importN_other": "Import {{count}} files",
+    "google": "Google Drive",
+    "microsoft": "OneDrive / SharePoint"
+  },
+  "meenoe": {
+    "uploadTitle": "Add documents",
+    "uploadBody": "Shared with this Meenoe's agents, or kept to your own agent.",
+    "listTitle_one": "{{count}} document",
+    "listTitle_other": "{{count}} documents"
+  },
+  "library": {
+    "verdict_one": "{{count}} file in the library",
+    "verdict_other": "{{count}} files in the library",
+    "lead": "Every agent in the organization may cite these passages as evidence.",
+    "uploadTitle": "Add to the library",
+    "uploadBody": "Visible to everyone in the organization and their agents.",
+    "listTitle": "Library",
+    "emptyBody": "Upload policies, price lists or contracts every agent should know.",
+    "missing": "The document library is not available on this server yet",
+    "missingBody": "Once it is, files added here can be cited by every agent."
+  }
+}

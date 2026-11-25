@@ -1,13 +1,12 @@
 import { Minus, Plus } from 'lucide-react'
+import i18n from '../i18n'
 import type { AgentRun, Message } from '../types'
 import { KIND_TONE, clock, fullDate } from '../lib/format'
 import AgentTrace from './AgentTrace'
 import { Avatar, Badge, cn } from './ui'
 
-const KIND_LABEL: Record<string, string> = {
-  position: 'Position', proposal: 'Proposal', evidence: 'Evidence', objection: 'Objection', revision: 'Revision',
-  directive: 'Guidance', convergence: 'Convergence', system: 'System',
-}
+/** The label of a message (or format entry) kind; unknown kinds read as themselves. */
+export const kindLabel = (k: string) => i18n.t(`room.kind.${k}`, { defaultValue: k.replace(/_/g, ' ') })
 
 /** "agent:alice" and "alice" both name Alice's agent. */
 export const agentUserId = (actorId: string) => actorId.replace(/^agent:/, '')
@@ -21,8 +20,8 @@ function Body({ m }: { m: Message }) {
           const con = l.startsWith('-')
           return (
             <li key={i} className="flex gap-2">
-              {pro && <Plus aria-label="For" className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={1.75} />}
-              {con && <Minus aria-label="Against" className="mt-0.5 h-4 w-4 shrink-0 text-danger" strokeWidth={1.75} />}
+              {pro && <Plus aria-label={i18n.t('room.for')} className="mt-0.5 h-4 w-4 shrink-0 text-success" strokeWidth={1.75} />}
+              {con && <Minus aria-label={i18n.t('room.against')} className="mt-0.5 h-4 w-4 shrink-0 text-danger" strokeWidth={1.75} />}
               <span className="min-w-0">{pro || con ? l.slice(1).trim() : l}</span>
             </li>
           )
@@ -55,9 +54,9 @@ export default function ChannelMessage({ m }: { m: Message }) {
       <Avatar name={m.actor_name} agent={agent} userId={agentUserId(m.actor_id)} size="md" />
       <div className="min-w-0 flex-1">
         <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-base font-medium text-fg">{agent ? `${m.actor_name}'s agent` : m.actor_name}</span>
-          {human && <Badge dot={false}>Human</Badge>}
-          <Badge tone={KIND_TONE[m.kind] ?? 'neutral'}>{KIND_LABEL[m.kind] ?? m.kind}</Badge>
+          <span className="text-base font-medium text-fg">{agent ? i18n.t('room.agentOf', { name: m.actor_name }) : m.actor_name}</span>
+          {human && <Badge dot={false}>{i18n.t('room.human')}</Badge>}
+          <Badge tone={KIND_TONE[m.kind] ?? 'neutral'}>{kindLabel(m.kind)}</Badge>
           <time className="ml-auto text-xs text-faint tabular-nums" dateTime={m.created_at} title={fullDate(m.created_at)}>{clock(m.created_at)}</time>
         </header>
         <Body m={m} />

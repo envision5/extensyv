@@ -1,0 +1,24 @@
+{
+  "title": "People",
+  "count_one": "{{count}} person in {{org}} · each has one advocate agent",
+  "count_other": "{{count}} people in {{org}} · each has one advocate agent",
+  "manage": "Manage members",
+  "filter": "Filter people",
+  "filterPlaceholder": "Filter by name, title or role…",
+  "col": {
+    "name": "Name",
+    "title": "Title",
+    "roles": "Roles",
+    "status": "Status",
+    "agent": "Agent"
+  },
+  "status": {
+    "active": "Active",
+    "invited": "Invited",
+    "deactivated": "Deactivated"
+  },
+  "noMatch": "Nobody matches",
+  "noMatchBody": "Try a shorter search.",
+  "empty": "Nobody here yet",
+  "emptyBody": "People join on their first sign-in."
+}

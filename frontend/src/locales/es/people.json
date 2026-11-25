@@ -1,0 +1,24 @@
+{
+  "title": "Personas",
+  "count_one": "{{count}} persona en {{org}} · cada una tiene un agente que la representa",
+  "count_other": "{{count}} personas en {{org}} · cada una tiene un agente que la representa",
+  "manage": "Gestionar miembros",
+  "filter": "Filtrar personas",
+  "filterPlaceholder": "Filtra por nombre, cargo o rol…",
+  "col": {
+    "name": "Nombre",
+    "title": "Cargo",
+    "roles": "Roles",
+    "status": "Estado",
+    "agent": "Agente"
+  },
+  "status": {
+    "active": "Activo",
+    "invited": "Invitado",
+    "deactivated": "Desactivado"
+  },
+  "noMatch": "Nadie coincide",
+  "noMatchBody": "Prueba con una búsqueda más corta.",
+  "empty": "Aún no hay nadie",
+  "emptyBody": "Las personas se unen al iniciar sesión por primera vez."
+}

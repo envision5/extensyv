@@ -1,0 +1,7 @@
+{
+  "owner": "Propietario",
+  "admin": "Administrador",
+  "member": "Miembro",
+  "auditor": "Auditor",
+  "guest": "Invitado"
+}

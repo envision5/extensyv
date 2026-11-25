@@ -341,7 +341,8 @@ async def handle_slack(rt: "Runtime", payload: dict[str, Any]) -> dict[str, Any]
             ok, msg, view = await respond_card(rt, conn.org_id, user.id, card_id, "approve", option_id)
             await _slack_after(token, payload, channel, ts, ok, msg, view)
         elif aid == "object":
-            with session_scope() as s:
+            # the card id comes from the Slack payload: read it as the workspace's organization, never as platform
+            with tenancy.as_tenant(conn.org_id), session_scope() as s:
                 card = s.get(Card, value)
                 title = (card.payload.get("title") if card else "") or "Decision"
             await slack.api("views.open", token, json={"trigger_id": payload.get("trigger_id"),
@@ -351,7 +352,7 @@ async def handle_slack(rt: "Runtime", payload: dict[str, Any]) -> dict[str, Any]
             answer = ((state.get("answer") or {}).get("value") or {}).get("value") or ""
             ok, msg = answer_checkin(conn.org_id, value, user.id, answer)
             if ok and channel and ts:
-                with session_scope() as s:
+                with tenancy.as_tenant(conn.org_id), session_scope() as s:
                     link = get_link(s, conn.org_id, "slack", "message", f"checkin:{value}")
                 question = (link.meta.get("question") if link else "") or ""
                 await slack.api("chat.update", token, json={
@@ -446,7 +447,7 @@ async def handle_teams(rt: "Runtime", activity: dict[str, Any], claims: dict[str
         ok, msg = answer_checkin(conn.org_id, checkin_id, user.id, answer)
         if not ok:
             return teams.invoke_message(msg)
-        with session_scope() as s:
+        with tenancy.as_tenant(conn.org_id), session_scope() as s:
             link = get_link(s, conn.org_id, "teams", "message", f"checkin:{checkin_id}")
         question = (link.meta.get("question") if link else "") or ""
         return teams.invoke_card(teams.checkin_adaptive(checkin_id, question, checkin_link(), answered=answer))

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import Integrations from './Integrations'
+import Webhooks from './Webhooks'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -15,10 +15,10 @@ const hook = (over: object) => ({
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={qc}><Integrations /></QueryClientProvider>)
+  return render(<QueryClientProvider client={qc}><Webhooks /></QueryClientProvider>)
 }
 
-describe('Integrations', () => {
+describe('Webhooks', () => {
   let fetchMock: ReturnType<typeof vi.fn>
   let hooks: object[]
   beforeEach(() => {

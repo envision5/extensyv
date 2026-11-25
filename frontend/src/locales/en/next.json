@@ -1,0 +1,17 @@
+{
+  "decideCards_one": "Decide on a card",
+  "decideCards_other": "Decide on {{count}} cards",
+  "lockMandate": "Lock your mandate",
+  "writeMandate": "Write your mandate",
+  "ready": "Ready to start",
+  "waitingMandates": "Waiting on mandates · {{locked}}/{{total}}",
+  "starts": "Starts {{when}}",
+  "startingNow": "Starting now",
+  "startedEarly": "Started early",
+  "started": "Started {{when}}",
+  "reviewOutcome": "Review the outcome",
+  "outcomeReady": "Outcome ready for review",
+  "agentsWorking": "Agents working",
+  "deliberating": "Agents deliberating",
+  "closed": "Nothing — closed"
+}

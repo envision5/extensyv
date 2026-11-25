@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   Brain, Calculator, ChevronRight, CircleAlert, CornerDownRight, FileText, GitBranch, Globe, History, ListChecks,
   MessageSquare, RotateCcw, Scale, Search, Wrench, type LucideIcon,
@@ -62,11 +63,12 @@ export function StepLine({ step, showTime = true }: { step: AgentStep; showTime?
 /** How an agent message was produced: a summary line for full-agent runs that expands into an indented activity log
  * with its sources, or a note when the full agent fell back to a single model call. */
 export default function AgentTrace({ run }: { run: AgentRun }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   if (run.engine === 'llm') {
     return (
       <p className="mt-2 text-xs text-muted" data-testid="agent-fallback">
-        Single model call (agent fallback: {run.fallback_reason || 'unknown'})
+        {t('agent.fallback', { reason: run.fallback_reason || t('common.unknown').toLowerCase() })}
       </p>
     )
   }
@@ -82,7 +84,7 @@ export default function AgentTrace({ run }: { run: AgentRun }) {
             className="-ml-1 inline-flex h-6 items-center gap-0.5 rounded-sm px-1 font-medium text-fg hover:bg-hover pointer-coarse:h-11"
           >
             <ChevronRight aria-hidden className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-90')} strokeWidth={1.75} />
-            {open ? 'Hide work' : 'Show work'}
+            {open ? t('agent.hideWork') : t('agent.showWork')}
           </button>
         )}
         <span className="tabular-nums" data-testid="agent-summary">{runSummary(run)}</span>
@@ -92,7 +94,7 @@ export default function AgentTrace({ run }: { run: AgentRun }) {
           {steps.length > 0 && <ol className="space-y-0.5" data-testid="agent-steps">{steps.map((s, i) => <StepLine key={i} step={s} />)}</ol>}
           {sources.length > 0 && (
             <div className="text-sm">
-              <div className="text-xs font-medium text-muted">Sources</div>
+              <div className="text-xs font-medium text-muted">{t('agent.sources')}</div>
               <ul className="mt-1 space-y-0.5" data-testid="agent-sources">
                 {sources.map((u) => (
                   <li key={u} className="flex items-center gap-2 truncate">

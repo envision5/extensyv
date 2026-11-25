@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Command } from 'cmdk'
+import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Building, CornerDownLeft, Inbox, LayoutList, Plus, Rows3, SunMoon } from 'lucide-react'
@@ -16,6 +17,8 @@ const ITEM = 'flex h-9 cursor-default items-center gap-2.5 rounded-md px-2 text-
 
 /** ⌘K / Ctrl+K: jump to any Meenoe, any page, or run an action. */
 export default function CommandPalette({ me, open, onOpenChange }: { me: Me; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { t } = useTranslation()
+  const k = (key: string) => t(`shell.palette.${key}`)
   const nav = useNavigate()
   const qc = useQueryClient()
   const toast = useToast()
@@ -34,7 +37,7 @@ export default function CommandPalette({ me, open, onOpenChange }: { me: Me; ope
     <Command.Dialog
       open={open}
       onOpenChange={(o) => { if (!o) close(); else onOpenChange(true) }}
-      label="Command palette"
+      label={k('label')}
       overlayClassName="fixed inset-0 z-50 bg-[var(--scrim)]"
       contentClassName="fixed top-[14vh] left-1/2 z-50 w-[calc(100vw-24px)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-raised text-fg shadow-pop animate-fade-in"
       onKeyDown={(e) => {
@@ -42,20 +45,20 @@ export default function CommandPalette({ me, open, onOpenChange }: { me: Me; ope
       }}
     >
       <div className="flex items-center gap-2 border-b border-border px-3">
-        {page === 'orgs' && <span className="rounded-sm bg-subtle px-1.5 py-0.5 text-xs text-muted">Switch organization</span>}
+        {page === 'orgs' && <span className="rounded-sm bg-subtle px-1.5 py-0.5 text-xs text-muted">{k('switchOrg')}</span>}
         <Command.Input
           value={search} onValueChange={setSearch} autoFocus
-          placeholder={page === 'orgs' ? 'Organization…' : 'Search Meenoes, pages and actions…'}
+          placeholder={page === 'orgs' ? k('org') : k('search')}
           className="h-12 flex-1 bg-transparent text-md text-fg outline-none placeholder:text-faint sm:text-base"
         />
         <Kbd>Esc</Kbd>
       </div>
       <Command.List className="max-h-[min(60vh,420px)] overflow-y-auto py-1">
-        <Command.Empty className="px-4 py-8 text-center text-sm text-muted">No match. Try a Meenoe title or a page name.</Command.Empty>
+        <Command.Empty className="px-4 py-8 text-center text-sm text-muted">{k('empty')}</Command.Empty>
         {page === 'root' && (
           <>
             {meenoes.data && meenoes.data.length > 0 && (
-              <Command.Group heading="Meenoes" className={GROUP}>
+              <Command.Group heading={k('meenoes')} className={GROUP}>
                 {meenoes.data.map((m) => (
                   <Command.Item key={m.id} value={`meenoe ${m.title} ${m.objective}`} onSelect={() => go(`/meenoes/${m.id}`)} className={ITEM}>
                     <LayoutList aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} />
@@ -65,8 +68,8 @@ export default function CommandPalette({ me, open, onOpenChange }: { me: Me; ope
                 ))}
               </Command.Group>
             )}
-            <Command.Group heading="Pages" className={GROUP}>
-              {[...primary, ...org, { to: '/account', label: 'Account', icon: ArrowRight }].map((p) => {
+            <Command.Group heading={k('pages')} className={GROUP}>
+              {[...primary, ...org, { to: '/account', label: k('account'), icon: ArrowRight }].map((p) => {
                 const Icon = p.icon
                 return (
                   <Command.Item key={p.to} value={`page ${p.label}`} onSelect={() => go(p.to)} className={ITEM}>
@@ -77,45 +80,45 @@ export default function CommandPalette({ me, open, onOpenChange }: { me: Me; ope
                 )
               })}
             </Command.Group>
-            <Command.Group heading="Actions" className={GROUP}>
+            <Command.Group heading={k('actions')} className={GROUP}>
               {canCreateRole(me.membership.role) && (
-                <Command.Item value="action new meenoe create" onSelect={() => go('/meenoes/new')} className={ITEM}>
-                  <Plus aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">New Meenoe</span>
+                <Command.Item value={`action new meenoe create ${t('shell.newMeenoe')}`} onSelect={() => go('/meenoes/new')} className={ITEM}>
+                  <Plus aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">{t('shell.newMeenoe')}</span>
                 </Command.Item>
               )}
-              <Command.Item value="action open inbox" onSelect={() => go('/inbox')} className={ITEM}>
-                <Inbox aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">Open inbox</span>
+              <Command.Item value={`action open inbox ${k('openInbox')}`} onSelect={() => go('/inbox')} className={ITEM}>
+                <Inbox aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">{k('openInbox')}</span>
               </Command.Item>
-              <Command.Item value="action toggle theme dark light" onSelect={() => { setTheme(resolvedTheme() === 'dark' ? 'light' : 'dark'); close() }} className={ITEM}>
-                <SunMoon aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">Toggle theme</span>
+              <Command.Item value={`action toggle theme dark light ${k('toggleTheme')}`} onSelect={() => { setTheme(resolvedTheme() === 'dark' ? 'light' : 'dark'); close() }} className={ITEM}>
+                <SunMoon aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">{k('toggleTheme')}</span>
               </Command.Item>
-              <Command.Item value="action toggle density compact comfortable" onSelect={() => { setDensity(getDensity() === 'compact' ? 'comfortable' : 'compact'); close() }} className={ITEM}>
-                <Rows3 aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">Toggle compact density</span>
+              <Command.Item value={`action toggle density compact comfortable ${k('toggleDensity')}`} onSelect={() => { setDensity(getDensity() === 'compact' ? 'comfortable' : 'compact'); close() }} className={ITEM}>
+                <Rows3 aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">{k('toggleDensity')}</span>
               </Command.Item>
               {me.orgs.length > 1 && (
-                <Command.Item value="action switch organization" onSelect={() => { setPage('orgs'); setSearch('') }} className={ITEM}>
-                  <Building aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">Switch organization…</span>
+                <Command.Item value={`action switch organization ${k('switchOrg')}`} onSelect={() => { setPage('orgs'); setSearch('') }} className={ITEM}>
+                  <Building aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">{k('switchOrgDots')}</span>
                 </Command.Item>
               )}
             </Command.Group>
           </>
         )}
         {page === 'orgs' && (
-          <Command.Group heading="Organizations" className={GROUP}>
+          <Command.Group heading={t('shell.organizations')} className={GROUP}>
             {me.orgs.map((o) => (
               <Command.Item key={o.id} value={`org ${o.name}`} disabled={o.id === me.org.id} onSelect={() => { close(); switchOrg.mutate(o.id) }} className={ITEM}>
                 <Building aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} />
                 <span className="flex-1">{o.name}</span>
-                <span className="text-xs text-muted">{o.id === me.org.id ? 'Current' : o.role}</span>
+                <span className="text-xs text-muted">{o.id === me.org.id ? t('shell.current') : t(`role.${o.role}`, { defaultValue: o.role })}</span>
               </Command.Item>
             ))}
           </Command.Group>
         )}
       </Command.List>
       <div className="flex items-center gap-3 border-t border-border px-3 py-2 text-xs text-muted">
-        <span className="inline-flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
-        <span className="inline-flex items-center gap-1"><Kbd><CornerDownLeft aria-hidden className="h-3 w-3" strokeWidth={1.5} /></Kbd> open</span>
-        <span className="ml-auto inline-flex items-center gap-1"><Kbd>?</Kbd> all shortcuts</span>
+        <span className="inline-flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> {k('move')}</span>
+        <span className="inline-flex items-center gap-1"><Kbd><CornerDownLeft aria-hidden className="h-3 w-3" strokeWidth={1.5} /></Kbd> {k('open')}</span>
+        <span className="ml-auto inline-flex items-center gap-1"><Kbd>?</Kbd> {k('allShortcuts')}</span>
       </div>
     </Command.Dialog>
   )

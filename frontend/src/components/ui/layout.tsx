@@ -1,4 +1,6 @@
 import { Fragment, useId, type HTMLAttributes, type ReactNode } from 'react'
+import { locale } from '../../i18n'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus } from 'lucide-react'
 import { cn } from './cn'
@@ -8,9 +10,10 @@ import { cn } from './cn'
 export interface Crumb { label: ReactNode; to?: string }
 
 export function Breadcrumbs({ items, className }: { items: Crumb[]; className?: string }) {
+  const { t } = useTranslation()
   if (!items.length) return null
   return (
-    <nav aria-label="Breadcrumb" className={cn('min-w-0 overflow-hidden', className)}>
+    <nav aria-label={t('common.breadcrumb')} className={cn('min-w-0 overflow-hidden', className)}>
       <ol className="flex min-w-0 items-center gap-1 text-sm text-muted">
         {items.map((c, i) => {
           const last = i === items.length - 1
@@ -115,9 +118,10 @@ export function DL({ items, className, labelWidth = '9rem' }: { items: [ReactNod
 /* ---------------------------------------------------------------- stat */
 
 /** A figure with its label and the change against the previous period (arrow + words, never color alone). */
-export function Stat({ label, value, unit, delta, deltaLabel = 'vs last month', hint, invert, testid }: {
+export function Stat({ label, value, unit, delta, deltaLabel, hint, invert, testid }: {
   label: ReactNode; value: ReactNode; unit?: ReactNode; delta?: number | null; deltaLabel?: string; hint?: ReactNode; invert?: boolean; testid?: string
 }) {
+  const { t } = useTranslation()
   const good = delta == null || delta === 0 ? null : invert ? delta < 0 : delta > 0
   const Arrow = delta == null || delta === 0 ? Minus : delta > 0 ? ArrowUpRight : ArrowDownRight
   return (
@@ -130,7 +134,7 @@ export function Stat({ label, value, unit, delta, deltaLabel = 'vs last month', 
       {delta !== undefined && (
         <div className="mt-0.5 flex items-center gap-1 text-xs text-muted tabular-nums">
           <Arrow aria-hidden className={cn('h-3.5 w-3.5', good === true && 'text-success', good === false && 'text-danger')} strokeWidth={1.75} />
-          {delta == null ? 'No earlier data' : <>{delta > 0 ? '+' : ''}{new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(delta)} {deltaLabel}</>}
+          {delta == null ? t('common.noEarlier') : <>{delta > 0 ? '+' : ''}{new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(delta)} {deltaLabel ?? t('common.vsLastMonth')}</>}
         </div>
       )}
       {hint && delta === undefined && <div className="mt-0.5 truncate text-xs text-muted">{hint}</div>}
@@ -152,7 +156,7 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
 export function Wordmark({ size = 'md', className }: { size?: 'sm' | 'md' | 'lg'; className?: string }) {
   return (
     <span className={cn('relative inline-flex items-baseline font-serif font-medium leading-none tracking-[-0.01em] text-fg',
-      size === 'lg' ? 'text-[28px]' : size === 'sm' ? 'text-[17px]' : 'text-[20px]', className)}>
+      size === 'lg' ? 'text-[28px]' : size === 'sm' ? 'text-[17px]' : 'text-[20px]', className)} translate="no">
       Meenoe
       <span aria-hidden className={cn('ml-[3px] inline-block rounded-full bg-accent', size === 'lg' ? 'h-[6px] w-[6px]' : 'h-[4px] w-[4px]')} />
     </span>

@@ -1,5 +1,10 @@
+import i18n from '../i18n'
 import type { CardView, Meenoe } from '../types'
 import { relTime, type Tone } from './format'
+
+const t = (k: string, o: Record<string, unknown> = {}) => i18n.t(k, o)
+const DECISION_FORMATS = ['decision', 'governance', 'incident']
+export const isDecisionFormat = (m: Pick<Meenoe, 'format'>) => DECISION_FORMATS.includes(m.format ?? 'decision')
 
 export interface NextStep { text: string; tone: Tone; needsMe: boolean; to?: string }
 
@@ -7,37 +12,38 @@ export interface NextStep { text: string; tone: Tone; needsMe: boolean; to?: str
 export function nextStep(m: Meenoe, me: string, cards: CardView[]): NextStep {
   const waiting = cards.filter((c) => c.meenoe_id === m.id)
   if (waiting.length) {
-    return {
-      text: waiting.length === 1 ? 'Decide on a card' : `Decide on ${waiting.length} cards`, tone: 'warning', needsMe: true,
-      to: `/inbox?item=card-${waiting[0].id}`,
-    }
+    return { text: t('next.decideCards', { count: waiting.length }), tone: 'warning', needsMe: true, to: `/inbox?item=card-${waiting[0].id}` }
   }
   const mine = m.participants.find((p) => p.user_id === me)
   const locked = m.participants.filter((p) => p.locked).length
   switch (m.status) {
     case 'setup':
       if (mine && !mine.locked && mine.authority_level !== 'informed') {
-        return { text: mine.configured ? 'Lock your mandate' : 'Write your mandate', tone: 'warning', needsMe: true, to: `/meenoes/${m.id}/mandate` }
+        return { text: mine.configured ? t('next.lockMandate') : t('next.writeMandate'), tone: 'warning', needsMe: true, to: `/meenoes/${m.id}/mandate` }
       }
-      if (m.owner_id === me && locked === m.participants.length) return { text: 'Ready to start', tone: 'neutral', needsMe: true, to: `/meenoes/${m.id}` }
-      return { text: `Waiting on mandates · ${locked}/${m.participants.length}`, tone: 'neutral', needsMe: false }
+      if (m.owner_id === me && locked === m.participants.length) return { text: t('next.ready'), tone: 'neutral', needsMe: true, to: `/meenoes/${m.id}` }
+      return { text: t('next.waitingMandates', { locked, total: m.participants.length }), tone: 'neutral', needsMe: false }
     case 'locked':
       return m.owner_id === me
-        ? { text: 'Ready to start', tone: 'neutral', needsMe: true, to: `/meenoes/${m.id}` }
-        : { text: `Starts ${relTime(m.start_time)}`, tone: 'neutral', needsMe: false }
+        ? { text: t('next.ready'), tone: 'neutral', needsMe: true, to: `/meenoes/${m.id}` }
+        : { text: t('next.starts', { when: relTime(m.start_time) }), tone: 'neutral', needsMe: false }
     case 'running':
-      return { text: 'Agents deliberating', tone: 'info', needsMe: false, to: `/meenoes/${m.id}/room` }
+      if (!isDecisionFormat(m)) {
+        if (m.outcome_status === 'draft' && m.owner_id === me) return { text: t('next.reviewOutcome'), tone: 'warning', needsMe: true, to: `/meenoes/${m.id}/outcome` }
+        return { text: m.outcome_status === 'draft' ? t('next.outcomeReady') : t('next.agentsWorking'), tone: 'info', needsMe: false, to: `/meenoes/${m.id}/outcome` }
+      }
+      return { text: t('next.deliberating'), tone: 'info', needsMe: false, to: `/meenoes/${m.id}/room` }
     case 'closed':
-      return { text: 'Nothing — closed', tone: 'neutral', needsMe: false }
+      return { text: t('next.closed'), tone: 'neutral', needsMe: false }
   }
 }
 
 /** When a Meenoe happens, worded for its state: a running Meenoe started early is not "in 29 min". */
 export function whenLabel(m: Meenoe, now: number = Date.now()): { text: string; iso: string } {
   const future = new Date(m.start_time).getTime() > now
-  if (m.status === 'setup' || m.status === 'locked') return { text: future ? `Starts ${relTime(m.start_time)}` : 'Starting now', iso: m.start_time }
-  if (m.status === 'running') return { text: future ? 'Started early' : `Started ${relTime(m.start_time)}`, iso: m.start_time }
-  return { text: 'Closed', iso: m.start_time }
+  if (m.status === 'setup' || m.status === 'locked') return { text: future ? t('next.starts', { when: relTime(m.start_time) }) : t('next.startingNow'), iso: m.start_time }
+  if (m.status === 'running') return { text: future ? t('next.startedEarly') : t('next.started', { when: relTime(m.start_time) }), iso: m.start_time }
+  return { text: t('status.meenoe.closed'), iso: m.start_time }
 }
 
 export const decidedCount = (m: Meenoe) => m.decision_summaries.filter((d) => d.status === 'decided' || d.status === 'failed').length

@@ -10,7 +10,7 @@ from sqlmodel import select
 
 from app import tenancy
 from app.db import session_scope
-from app.models import AuditEvent, LedgerEvent, Mandate, Meenoe
+from app.models import ActionItem, AuditEvent, Document, LedgerEvent, Mandate, Meenoe, Vote
 from app.services import orgs
 from tests.conftest import PG_URL, h
 
@@ -43,6 +43,48 @@ def test_a_query_without_an_org_filter_still_sees_one_tenant(two_tenants):
 def test_rows_cannot_be_written_into_another_tenant(two_tenants):
     with tenancy.as_tenant("acme-org"), session_scope() as s:
         s.add(Meenoe(org_id="globex-org", owner_id="zed", title="planted", start_time=SOON))
+        with pytest.raises(DBAPIError, match="row-level security"):
+            s.commit()
+
+
+def _plant_new_feature_rows(org_id: str, meenoe_id: str, owner: str) -> None:
+    with tenancy.as_tenant(org_id), session_scope() as s:
+        s.add(Document(org_id=org_id, meenoe_id=meenoe_id, owner_id=owner, filename=f"{org_id}.txt", mime="text/plain",
+                       kind="txt", size=1, sha256="0" * 64))
+        s.add(ActionItem(org_id=org_id, meenoe_id=meenoe_id, title=f"{org_id} task", created_by=owner))
+        s.add(Vote(meenoe_id=meenoe_id, decision_id=f"{meenoe_id}-d", user_id=owner, choice="approve"))
+        s.commit()
+
+
+def test_new_feature_tables_are_isolated_per_tenant(two_tenants):
+    """Migration 0003: documents and action items (org_id policy), votes (policy through their Meenoe)."""
+    acme, globex = two_tenants
+    _plant_new_feature_rows("acme-org", acme, "alice")
+    _plant_new_feature_rows("globex-org", globex, "zed")
+    for org, mine, other in (("acme-org", acme, globex), ("globex-org", globex, acme)):
+        with tenancy.as_tenant(org), session_scope() as s:  # no WHERE clause on purpose
+            assert {d.org_id for d in s.exec(select(Document)).all()} == {org}
+            assert {a.meenoe_id for a in s.exec(select(ActionItem)).all()} == {mine}
+            assert {v.meenoe_id for v in s.exec(select(Vote)).all()} == {mine}
+            # another tenant's rows are invisible to UPDATE and DELETE too
+            assert s.execute(text("UPDATE votes SET choice = 'reject' WHERE meenoe_id = :m"), {"m": other}).rowcount == 0
+            assert s.execute(text("DELETE FROM action_items WHERE meenoe_id = :m"), {"m": other}).rowcount == 0
+            s.commit()
+    with session_scope() as s:  # platform code (no tenant) sees both
+        assert {v.meenoe_id for v in s.exec(select(Vote)).all()} == {acme, globex}
+        assert {v.choice for v in s.exec(select(Vote)).all()} == {"approve"}
+
+
+@pytest.mark.parametrize("make", [
+    lambda globex: Document(org_id="globex-org", owner_id="zed", filename="x.txt", mime="text/plain", kind="txt",
+                            size=1, sha256="0" * 64),
+    lambda globex: ActionItem(org_id="globex-org", meenoe_id=globex, title="planted", created_by="alice"),
+    lambda globex: Vote(meenoe_id=globex, decision_id="d", user_id="alice", choice="approve"),
+], ids=["documents", "action_items", "votes"])
+def test_new_feature_rows_cannot_be_written_into_another_tenant(two_tenants, make):
+    _, globex = two_tenants
+    with tenancy.as_tenant("acme-org"), session_scope() as s:
+        s.add(make(globex))
         with pytest.raises(DBAPIError, match="row-level security"):
             s.commit()
 

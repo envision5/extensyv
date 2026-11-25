@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Check, CircleCheck, Hand, MessagesSquare, RotateCcw, Send, Snowflake } from 'lucide-react'
+import { ArrowRight, Check, CircleCheck, FileText, Hand, Layers, MessagesSquare, RotateCcw, Send, Snowflake } from 'lucide-react'
 import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
 import { useWorkingAgents } from '../api/agentWork'
@@ -9,88 +10,97 @@ import { usePendingCards } from '../api/queries'
 import AgentsWorking, { useNow } from '../components/AgentsWorking'
 import ChannelMessage from '../components/ChannelMessage'
 import RoundHeader from '../components/RoundHeader'
-import RoundRail from '../components/RoundRail'
+import RoundRail, { Rail, type RailStep } from '../components/RoundRail'
+import { LiveConversation } from '../components/formats/Outcome'
+import FormatStateChip from '../components/formats/FormatStateChip'
+import VotesPanel from '../components/governance/VotesList'
+import ExportPreview from '../components/governance/ExportPreview'
 import {
-  Avatar, Badge, Button, EmptyState, ErrorNote, Field, Kbd, Panel, PanelHeader, Select, Skeleton, SkeletonGroup,
-  Textarea, cn,
+  Avatar, Badge, Button, EmptyState, ErrorNote, Field, Kbd, Panel, PanelHeader, Select, Skeleton, SkeletonGroup, Textarea, cn,
 } from '../components/ui'
 import { STATION_LABEL, duration } from '../lib/agentSteps'
-import { decisionState, groupByRound, money } from '../lib/format'
-import type { Decision, Meenoe } from '../types'
-import { useMeenoe } from './MeenoePage'
+import { decisionState, formatLabel, groupByRound, money } from '../lib/format'
+import { isDecisionFormat } from '../lib/meenoe'
+import type { Decision, FormatEntry, FormatView, Meenoe, Message } from '../types'
+import { useFormatView, useMeenoe } from './MeenoePage'
 
 /** Takeover, hand-back, run-again, decide-directly and sign-off: what this person may do on this decision now. */
 function Controls({ decision, meenoe, me }: { decision: Decision; meenoe: Meenoe; me: string }) {
+  const { t } = useTranslation()
   const qc = useQueryClient()
   const [pick, setPick] = useState(decision.options[0]?.id ?? '')
   const [note, setNote] = useState('')
   const [deciding, setDeciding] = useState(false)
+  const [resolution, setResolution] = useState(false)
   const refresh = () => { qc.invalidateQueries({ queryKey: ['decision', decision.id] }); qc.invalidateQueries({ queryKey: ['messages', decision.id] }); qc.invalidateQueries({ queryKey: ['cards'] }) }
   const takeover = useMutation({ mutationFn: () => api.takeover(decision.id), onSuccess: refresh })
   const resume = useMutation({ mutationFn: () => api.resume(decision.id), onSuccess: refresh })
   const decide = useMutation({ mutationFn: () => api.decide(decision.id, pick, note || undefined), onSuccess: () => { setDeciding(false); refresh() } })
   const sign = useMutation({ mutationFn: (role: string) => api.signoff(decision.id, role), onSuccess: refresh })
   const final = decision.status === 'decided' || decision.status === 'failed'
-  const isDecider = decision.decider_id === me
+  const voting = !!decision.rule && decision.rule !== 'single'
+  const isDecider = decision.decider_id === me && !voting
   const isOwner = meenoe.owner_id === me
   const mineRoles = meenoe.participants.find((p) => p.user_id === me)?.roles ?? []
   const needed = meenoe.constraints.filter((c) => c.kind === 'required_signoff').map((c) => String(c.params.role))
   const canSign = needed.filter((r) => mineRoles.includes(r) && !decision.signoffs.includes(r))
-  const buttons = (!final && isDecider) || (!final && isOwner && decision.phase === 'idle') || canSign.length > 0 || decision.signoffs.length > 0
+  const showResolution = decision.status === 'decided' && !voting
+  const buttons = (!final && isDecider) || (!final && isOwner && decision.phase === 'idle') || canSign.length > 0 || decision.signoffs.length > 0 || showResolution
   if (!buttons) return null
   return (
-    <section className="space-y-2 border-b border-border px-3 py-3" data-testid="controls" aria-label="Your controls">
+    <section className="space-y-2 border-b border-border px-3 py-3" data-testid="controls" aria-label={t('room.controls')}>
       <div className="flex flex-wrap items-center gap-2">
         {!final && isDecider && decision.phase !== 'takeover' && (
           <Button size="sm" onClick={() => takeover.mutate()} loading={takeover.isPending} data-testid="takeover">
-            <Hand aria-hidden className="h-4 w-4" strokeWidth={1.5} />Take over
+            <Hand aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('room.takeOver')}
           </Button>
         )}
         {!final && isDecider && decision.phase === 'takeover' && (
           <>
-            <Button size="sm" variant="primary" onClick={() => resume.mutate()} loading={resume.isPending} data-testid="handback">Hand back to agents</Button>
-            <Button size="sm" onClick={() => setDeciding(!deciding)} aria-expanded={deciding} data-testid="decide-directly">Decide directly</Button>
+            <Button size="sm" variant="primary" onClick={() => resume.mutate()} loading={resume.isPending} data-testid="handback">{t('room.handBack')}</Button>
+            <Button size="sm" onClick={() => setDeciding(!deciding)} aria-expanded={deciding} data-testid="decide-directly">{t('room.decideDirectly')}</Button>
           </>
         )}
-        {!final && !isDecider && isOwner && decision.phase === 'idle' && (
-          <Button size="sm" onClick={() => resume.mutate()} loading={resume.isPending}>
-            <RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />Run again
-          </Button>
-        )}
-        {!final && isDecider && decision.phase === 'idle' && (
-          <Button size="sm" onClick={() => resume.mutate()} loading={resume.isPending} data-testid="run-again">
-            <RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />Run again
+        {!final && (isDecider || (isOwner && !isDecider)) && decision.phase === 'idle' && (
+          <Button size="sm" onClick={() => resume.mutate()} loading={resume.isPending} data-testid={isDecider ? 'run-again' : undefined}>
+            <RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('room.runAgain')}
           </Button>
         )}
         {canSign.map((role) => (
           <Button key={role} size="sm" variant="primary" onClick={() => sign.mutate(role)} loading={sign.isPending} data-testid={`signoff-${role}`}>
-            Sign off as {role}
+            {t('room.signOffAs', { role })}
           </Button>
         ))}
         {decision.signoffs.map((r) => (
-          <Badge key={r} tone="success" icon={Check} data-testid={`signed-${r}`}>{r} sign-off</Badge>
+          <Badge key={r} tone="success" icon={Check} data-testid={`signed-${r}`}>{t('room.signedOff', { role: r })}</Badge>
         ))}
+        {showResolution && (
+          <Button size="sm" variant="ghost" onClick={() => setResolution(true)} data-testid="resolution"><FileText aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('governance.resolution')}</Button>
+        )}
       </div>
       {deciding && (
         <div className="space-y-3 rounded-md border border-border bg-subtle/50 p-3">
-          <Field label="Option">
+          <Field label={t('room.option')}>
             <Select value={pick} onChange={(e) => setPick(e.target.value)} data-testid="decide-option">
               {decision.options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </Select>
           </Field>
-          <Field label="Note" hint="Recorded in the ledger with the decision." optional>
+          <Field label={t('room.note')} hint={t('room.noteHint')} optional>
             <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <Button size="sm" variant="primary" onClick={() => decide.mutate()} loading={decide.isPending} data-testid="decide-confirm">Record decision</Button>
+          <Button size="sm" variant="primary" onClick={() => decide.mutate()} loading={decide.isPending} data-testid="decide-confirm">{t('room.recordDecision')}</Button>
         </div>
       )}
       <ErrorNote error={takeover.error ?? resume.error ?? decide.error ?? sign.error} />
+      {showResolution && <ExportPreview open={resolution} onClose={() => setResolution(false)} title={t('governance.resolutionTitle', { title: decision.title })}
+        htmlUrl={api.resolutionUrl(decision.id, 'html')} pdfUrl={api.resolutionUrl(decision.id, 'pdf')} />}
     </section>
   )
 }
 
 /** Each participant's agent with what it is doing right now, and freeze / unfreeze where allowed. */
 function AgentsPanel({ m, d, me }: { m: Meenoe; d?: Decision; me: string }) {
+  const { t } = useTranslation()
   const qc = useQueryClient()
   const working = useWorkingAgents()
   const now = useNow(working.length > 0)
@@ -100,7 +110,7 @@ function AgentsPanel({ m, d, me }: { m: Meenoe; d?: Decision; me: string }) {
   })
   return (
     <section aria-labelledby="agents-heading">
-      <PanelHeader id="agents-heading" title="Agents" action={<span className="text-xs text-muted tabular-nums">{working.filter((w) => w.decision_id === d?.id).length} working</span>} />
+      <PanelHeader id="agents-heading" title={t('room.agents')} action={<span className="text-xs text-muted tabular-nums">{t('room.working', { count: working.filter((w) => !d || w.decision_id === d.id).length })}</span>} />
       <ul className="divide-y divide-border">
         {m.participants.map((p) => {
           const canFreeze = p.user_id === me || m.owner_id === me
@@ -110,10 +120,10 @@ function AgentsPanel({ m, d, me }: { m: Meenoe; d?: Decision; me: string }) {
             <li key={p.user_id} className="flex items-center gap-2.5 px-3 py-2">
               <Avatar name={p.name} agent userId={p.user_id} />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium text-fg" title={`${p.name}'s agent`}>{p.name}</div>
+                <div className="truncate text-sm font-medium text-fg" title={t('room.agentOf', { name: p.name })}>{p.name}</div>
                 <div className="flex items-center gap-1.5 truncate text-xs text-muted">
                   {frozen ? (
-                    <><Snowflake aria-hidden className="h-3 w-3 text-info" strokeWidth={1.75} />Frozen</>
+                    <><Snowflake aria-hidden className="h-3 w-3 text-info" strokeWidth={1.75} />{t('meenoe.agent.frozen')}</>
                   ) : w ? (
                     <>
                       <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-info motion-safe:animate-pulse-dot" />
@@ -121,14 +131,14 @@ function AgentsPanel({ m, d, me }: { m: Meenoe; d?: Decision; me: string }) {
                       <span className="font-mono tabular-nums">{duration((now - w.started_at) / 1000)}</span>
                     </>
                   ) : (
-                    <><span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-faint" />Agent idle · {d && p.user_id === d.decider_id ? 'decider' : p.authority_level}</>
+                    <><span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-faint" />{t('room.idle', { role: d && p.user_id === d.decider_id ? t('authority.decider').toLowerCase() : t(`authority.${p.authority_level}`).toLowerCase() })}</>
                   )}
                 </div>
               </div>
               {canFreeze && p.authority_level !== 'informed' && (
                 <Button size="sm" variant="ghost" data-testid={`freeze-${p.user_id}`} aria-pressed={frozen}
-                  onClick={() => freeze.mutate({ uid: p.user_id, frozen })} aria-label={`${frozen ? 'Unfreeze' : 'Freeze'} ${p.name}'s agent`}>
-                  <Snowflake aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} />{frozen ? 'Unfreeze' : 'Freeze'}
+                  onClick={() => freeze.mutate({ uid: p.user_id, frozen })} aria-label={t(frozen ? 'room.unfreezeNamed' : 'room.freezeNamed', { name: p.name })}>
+                  <Snowflake aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} />{frozen ? t('room.unfreeze') : t('room.freeze')}
                 </Button>
               )}
             </li>
@@ -142,7 +152,7 @@ function AgentsPanel({ m, d, me }: { m: Meenoe; d?: Decision; me: string }) {
 
 function ThreadSkeleton() {
   return (
-    <SkeletonGroup className="space-y-5 p-4" label="Loading the deliberation">
+    <SkeletonGroup className="space-y-5 p-4">
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex gap-3">
           <Skeleton className="h-7 w-7 rounded-full" />
@@ -157,17 +167,76 @@ function ThreadSkeleton() {
   )
 }
 
+/** A format entry as a Room message, so formats read with the same components as deliberations. */
+const entryMessage = (e: FormatEntry): Message => ({
+  id: e.id, seq: 0, meenoe_id: e.meenoe_id, decision_id: '', actor_id: e.actor_kind === 'agent' ? `agent:${e.user_id}` : e.user_id,
+  actor_kind: e.actor_kind, actor_name: e.name, iteration: 1, round: e.round, kind: e.kind as Message['kind'], content: e.content,
+  metadata: {}, created_at: e.created_at,
+})
+const roundName = (spec: string | undefined, n: number) => (spec ? spec.replace(/^R\d+\s*/, '') : `R${n}`)
+
+/** The format's own thread: entries round by round, labelled from the format's spec. */
+function FormatThread({ m, v }: { m: Meenoe; v: FormatView }) {
+  const { t } = useTranslation()
+  const working = useWorkingAgents()
+  const nameOf = (uid: string) => m.participants.find((p) => p.user_id === uid)?.name ?? uid
+  const ledger = useQuery({ queryKey: ['ledger', m.id, 'room'], queryFn: () => api.ledger(m.id) })
+  const byRound = useMemo(() => {
+    const out = new Map<number, FormatEntry[]>()
+    for (const e of v.entries) out.set(e.round, [...(out.get(e.round) ?? []), e])
+    return [...out.entries()].sort((a, b) => a[0] - b[0])
+  }, [v.entries])
+  const last = byRound.length ? byRound[byRound.length - 1][0] : -1
+  const done = v.state === 'outcome_ready' || v.state === 'approved'
+  const steps: RailStep[] = v.spec.rounds.map((r, i) => ({
+    key: `r${i}`, name: roundName(r, i), hint: r,
+    state: done || i < last ? 'done' : i === last || (last < 0 && i === 0 && v.state === 'running') ? 'current' : 'todo',
+    agents: v.state === 'running' && i === Math.max(last, 0) ? working.filter((w) => w.decision_id == null || w.decision_id === '').map((w) => ({ key: w.key, user_id: w.user_id })) : [],
+  }))
+  steps.push({ key: 'outcome', name: t(`formats.kind.${v.spec.artifact ?? 'shortlist'}`, { defaultValue: v.spec.artifact ?? '' }), hint: t('room.outcomeStep'), state: v.state === 'approved' ? 'done' : v.state === 'outcome_ready' ? 'current' : 'todo', agents: [] })
+  return (
+    <>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2">
+        <h2 className="min-w-0 truncate text-base font-semibold text-fg" data-testid="decision-title">{formatLabel(m.format)}</h2>
+        <FormatStateChip state={v.state} />
+        <span className="min-w-0 flex-1 truncate text-sm text-muted">{t(`formats.produces.${m.format}`)}</span>
+        {done && <Link to={`/meenoes/${m.id}/outcome`} className="inline-flex items-center gap-1 text-sm font-medium text-fg hover:underline">{t('room.openOutcome')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></Link>}
+      </header>
+      <Rail steps={steps} title={t('room.format')} nameOf={nameOf} />
+      <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-1 py-2 max-lg:max-h-[70vh]" data-testid="thread" aria-label={t('room.thread')} tabIndex={0} role="log">
+        {byRound.map(([round, entries]) => (
+          <div key={round} className="space-y-1">
+            <RoundHeader iteration={1} round={round} showIteration={false} label={roundName(v.spec.rounds[round], round)} />
+            {entries.map((e) => <ChannelMessage key={e.id} m={entryMessage(e)} />)}
+          </div>
+        ))}
+        <div className="px-3 pt-2"><LiveConversation ledger={ledger.data} nameOf={nameOf} decisionId={null} /></div>
+        {v.entries.length === 0 && (
+          <EmptyState compact icon={MessagesSquare} title={t('room.nothingYet')}>{t('room.formatNothingYet')}</EmptyState>
+        )}
+      </div>
+    </>
+  )
+}
+
 export default function Room() {
+  const { t } = useTranslation()
   const { id = '' } = useParams()
   const me = useMyId()
   const qc = useQueryClient()
   const poll = usePollWhenOffline()
   const [params, setParams] = useSearchParams()
   const meenoe = useMeenoe(id)
+  const formatMeenoe = !!meenoe.data && !isDecisionFormat(meenoe.data)
+  const fmt = useFormatView(id, formatMeenoe)
   const decisions = useQuery({ queryKey: ['decisions', id], queryFn: () => api.decisions(id), refetchInterval: poll })
-  const selectedId = params.get('d') ?? decisions.data?.[0]?.id ?? ''
-  const decision = useQuery({ queryKey: ['decision', selectedId], queryFn: () => api.decision(selectedId), enabled: !!selectedId, refetchInterval: poll })
-  const messages = useQuery({ queryKey: ['messages', selectedId], queryFn: () => api.messages(selectedId), enabled: !!selectedId, refetchInterval: poll })
+  const wanted = params.get('d')
+  const selectedId = wanted ?? (formatMeenoe ? 'format' : decisions.data?.[0]?.id ?? '')
+  const isFormatThread = selectedId === 'format'
+  const decisionId = isFormatThread ? '' : selectedId
+  const decision = useQuery({ queryKey: ['decision', decisionId], queryFn: () => api.decision(decisionId), enabled: !!decisionId, refetchInterval: poll })
+  const messages = useQuery({ queryKey: ['messages', decisionId], queryFn: () => api.messages(decisionId), enabled: !!decisionId, refetchInterval: poll })
+  const ledger = useQuery({ queryKey: ['ledger', id, 'room'], queryFn: () => api.ledger(id), enabled: !!decisionId })
   const pendingCards = usePendingCards()
   const working = useWorkingAgents()
   const [text, setText] = useState('')
@@ -176,8 +245,8 @@ export default function Room() {
   const nearBottom = useRef(true)
   const seen = useRef(0)
   const say = useMutation({
-    mutationFn: () => api.say(selectedId, text.trim()),
-    onSuccess: () => { setText(''); qc.invalidateQueries({ queryKey: ['messages', selectedId] }) },
+    mutationFn: () => api.say(decisionId, text.trim()),
+    onSuccess: () => { setText(''); qc.invalidateQueries({ queryKey: ['messages', decisionId] }) },
   })
   const groups = useMemo(() => groupByRound(messages.data ?? []), [messages.data])
   const iterations = new Set(groups.map((g) => g.iteration)).size
@@ -185,14 +254,14 @@ export default function Room() {
   useEffect(() => {
     if (count > seen.current && seen.current > 0) {
       const last = messages.data?.[count - 1]
-      if (last) setAnnounce(`New ${last.kind} from ${last.actor_kind === 'agent' ? `${last.actor_name}'s agent` : last.actor_name}`)
+      if (last) setAnnounce(t('room.newMessage', { kind: last.kind, who: last.actor_kind === 'agent' ? t('room.agentOf', { name: last.actor_name }) : last.actor_name }))
     }
     seen.current = count
     if (!nearBottom.current) return
     const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const el = scroller.current
     el?.scrollTo?.({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
-  }, [count, messages.data])
+  }, [count, messages.data, t])
   useEffect(() => { seen.current = 0 }, [selectedId])
 
   const m = meenoe.data
@@ -200,37 +269,49 @@ export default function Room() {
   if (m.status === 'setup' || m.status === 'locked') {
     return (
       <Panel>
-        <EmptyState icon={MessagesSquare} title="The Room opens when the Meenoe starts">
-          Agents deliberate here in rounds: sealed positions, reveal, evidence, objections, revision, then one card to the decider.
-        </EmptyState>
+        <EmptyState icon={MessagesSquare} title={t('room.opensWhenStarted')}>{t(formatMeenoe ? 'room.opensFormatBody' : 'room.opensBody')}</EmptyState>
       </Panel>
     )
   }
   const mine = m.participants.find((p) => p.user_id === me)
-  const d = decision.data
+  const d = isFormatThread ? undefined : decision.data
   const final = d && (d.status === 'decided' || d.status === 'failed')
-  const myCard = pendingCards.data?.find((c) => c.decision_id === selectedId)
+  const myCard = pendingCards.data?.find((c) => c.decision_id === decisionId)
   const canSpeak = !!mine && mine.authority_level !== 'informed' && !final
   const nameOf = (uid: string) => m.participants.find((p) => p.user_id === uid)?.name ?? uid
   const state = d ? decisionState(d.status, d.phase) : null
+  const voting = !!d?.rule && d.rule !== 'single'
   const send = () => { if (text.trim() && !say.isPending) say.mutate() }
+  const pick = (x: string) => setParams({ d: x }, { replace: true })
 
   return (
-    <div className="grid gap-4 lg:h-[calc(100dvh-244px)] lg:min-h-[560px] lg:grid-cols-[13.5rem_minmax(0,1fr)_17rem]">
-      {/* decisions */}
-      <nav aria-label="Decisions" className="min-w-0 lg:overflow-y-auto">
-        <h2 className="mb-1.5 hidden px-1 text-xs font-medium text-muted lg:block">Decisions</h2>
+    <div className="grid gap-3 lg:h-full lg:min-h-[420px] lg:grid-cols-[12.5rem_minmax(0,1fr)_16.5rem] xl:grid-cols-[13.5rem_minmax(0,1fr)_17.5rem]">
+      {/* threads: the format (if any) and the decisions */}
+      <nav aria-label={t('room.threads')} className="min-w-0 lg:min-h-0 lg:overflow-y-auto">
+        <h2 className="mb-1 hidden px-1 text-xs font-medium text-muted lg:block">{formatMeenoe ? t('room.threads') : t('room.decisions')}</h2>
         <ul className="scrollbar-none flex gap-2 overflow-x-auto lg:flex-col lg:gap-0.5 lg:overflow-visible">
-          {decisions.isPending && [0, 1].map((i) => <li key={i}><Skeleton className="h-12 w-48 rounded-md lg:w-full" /></li>)}
+          {formatMeenoe && (
+            <li className="shrink-0 lg:shrink">
+              <button
+                onClick={() => pick('format')} data-testid="thread-format" aria-current={isFormatThread ? 'true' : undefined}
+                className={cn('relative w-full min-w-44 rounded-md border px-2.5 py-1.5 text-left transition-colors lg:min-w-0',
+                  isFormatThread ? 'border-border-strong bg-panel shadow-panel' : 'border-transparent hover:bg-hover', 'max-lg:border-border')}
+              >
+                <span className={cn('flex items-center gap-1.5 truncate text-sm text-fg', isFormatThread && 'font-medium')}><Layers aria-hidden className="h-3.5 w-3.5 text-muted" strokeWidth={1.5} />{formatLabel(m.format)}</span>
+                {fmt.data && <span className="mt-1 block"><FormatStateChip state={fmt.data.state} /></span>}
+              </button>
+            </li>
+          )}
+          {decisions.isPending && [0, 1].map((i) => <li key={i}><Skeleton className="h-11 w-48 rounded-md lg:w-full" /></li>)}
           {decisions.data?.map((x) => {
             const s = decisionState(x.status, x.phase)
             const active = x.id === selectedId
             return (
               <li key={x.id} className="shrink-0 lg:shrink">
                 <button
-                  onClick={() => setParams({ d: x.id }, { replace: true })} data-testid={`thread-${x.title}`} aria-current={active ? 'true' : undefined}
+                  onClick={() => pick(x.id)} data-testid={`thread-${x.title}`} aria-current={active ? 'true' : undefined}
                   className={cn(
-                    'relative w-full min-w-44 rounded-md border px-2.5 py-2 text-left transition-colors lg:min-w-0',
+                    'relative w-full min-w-44 rounded-md border px-2.5 py-1.5 text-left transition-colors lg:min-w-0',
                     active ? 'border-border-strong bg-panel shadow-panel' : 'border-transparent text-muted hover:bg-hover',
                     'max-lg:border-border',
                   )}
@@ -246,41 +327,39 @@ export default function Room() {
 
       {/* the thread */}
       <Panel className="flex min-h-[60vh] min-w-0 flex-col overflow-hidden lg:min-h-0">
-        {d ? (
+        {isFormatThread && fmt.data ? <FormatThread m={m} v={fmt.data} /> : isFormatThread ? <ThreadSkeleton /> : d ? (
           <>
-            <header className="border-b border-border px-4 pt-3 pb-3">
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <h2 className="text-lg font-semibold text-fg" data-testid="decision-title">{d.title}</h2>
-                {state && <Badge tone={state.tone} data-testid="decision-state">{state.label}</Badge>}
-              </div>
-              <p className="mt-0.5 text-sm text-muted">
-                Decider <span className="text-fg">{nameOf(d.decider_id)}</span> · pass <span className="tabular-nums">{Math.max(d.iteration, 1)}</span>
+            <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2">
+              <h2 className="min-w-0 truncate text-base font-semibold text-fg" data-testid="decision-title" title={d.description || d.title}>{d.title}</h2>
+              {state && <Badge tone={state.tone} data-testid="decision-state">{state.label}</Badge>}
+              <span className="min-w-0 flex-1 truncate text-sm text-muted">
+                {voting ? t(`governance.rule.${d.rule}`) : <>{t('room.decider')} <span className="text-fg">{nameOf(d.decider_id)}</span></>} · {t('room.pass')} <span className="tabular-nums">{Math.max(d.iteration, 1)}</span>
                 {d.description && <> · {d.description}</>}
-              </p>
+              </span>
             </header>
             <RoundRail decision={d} messages={messages.data ?? []} working={working} nameOf={nameOf} />
             {(myCard || (final && d.commitment)) && (
-              <div className="space-y-2 border-b border-border px-3 py-2">
+              <div className="space-y-2 border-b border-border px-3 py-1.5">
                 {final && d.commitment && (
                   <p data-testid="commitment" title={d.commitment.summary} className="flex items-center gap-2 text-sm text-fg">
                     <CircleCheck aria-hidden className="h-4 w-4 shrink-0 text-success" strokeWidth={1.5} />
-                    <span className="truncate"><span className="font-medium">Committed</span> by {nameOf(d.commitment.committed_by)}: {d.commitment.summary}</span>
+                    <span className="truncate"><span className="font-medium">{t('room.committed')}</span> {t('room.committedBy', { name: nameOf(d.commitment.committed_by) })}: {d.commitment.summary}</span>
                   </p>
                 )}
                 {myCard && (
                   <Link
                     to={`/inbox?item=card-${myCard.id}`} data-testid="card-banner"
-                    className="flex min-h-9 items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning-subtle px-3 py-1.5 text-sm text-fg hover:border-warning"
+                    className="flex min-h-8 items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning-subtle px-3 py-1 text-sm text-fg hover:border-warning"
                   >
-                    <span className="flex items-center gap-2"><CircleCheck aria-hidden className="h-4 w-4 text-warning" strokeWidth={1.5} />A card is waiting for your decision.</span>
-                    <span className="inline-flex items-center gap-1 font-medium">Open card<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></span>
+                    <span className="flex items-center gap-2"><CircleCheck aria-hidden className="h-4 w-4 text-warning" strokeWidth={1.5} />{voting ? t('room.voteWaiting') : t('room.cardWaiting')}</span>
+                    <span className="inline-flex items-center gap-1 font-medium">{voting ? t('room.openVote') : t('room.openCard')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></span>
                   </Link>
                 )}
               </div>
             )}
             <div
               ref={scroller} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-1 py-2 max-lg:max-h-[70vh]"
-              data-testid="thread" aria-label="Deliberation" tabIndex={0} role="log"
+              data-testid="thread" aria-label={t('room.thread')} tabIndex={0} role="log"
               onScroll={(e) => { const el = e.currentTarget; nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120 }}
             >
               {messages.isPending && <ThreadSkeleton />}
@@ -290,60 +369,62 @@ export default function Room() {
                   {g.messages.map((x) => <ChannelMessage key={x.id} m={x} />)}
                 </div>
               ))}
+              <div className="px-3 empty:hidden"><LiveConversation ledger={ledger.data} nameOf={nameOf} decisionId={d.id} /></div>
               <div className="px-2"><AgentsWorking decisionId={d.id} nameOf={nameOf} /></div>
               {!messages.isPending && count === 0 && (
-                <EmptyState compact icon={MessagesSquare} title="Nothing said yet">The agents speak as soon as the deliberation runs.</EmptyState>
+                <EmptyState compact icon={MessagesSquare} title={t('room.nothingYet')}>{t('room.nothingYetBody')}</EmptyState>
               )}
             </div>
             <span className="sr-only" aria-live="polite">{announce}</span>
-            <footer className="border-t border-border p-3">
+            <footer className="border-t border-border p-2.5">
               {canSpeak ? (
                 <form onSubmit={(e) => { e.preventDefault(); send() }}>
-                  <label htmlFor="composer" className="sr-only">Guide the agents as {mine!.name}</label>
+                  <label htmlFor="composer" className="sr-only">{t('room.guideAs', { name: mine!.name })}</label>
                   <div className="flex items-end gap-2 rounded-md border border-border-strong bg-panel p-1.5 focus-within:border-accent">
                     <Textarea
-                      id="composer" rows={2} value={text} onChange={(e) => setText(e.target.value)} data-testid="composer"
-                      aria-describedby="composer-hint" placeholder={`Guide the agents as ${mine!.name}…`}
-                      className="resize-none border-0 bg-transparent px-1.5 py-1 shadow-none focus-visible:ring-0"
+                      id="composer" rows={1} value={text} onChange={(e) => setText(e.target.value)} data-testid="composer"
+                      aria-describedby="composer-hint" placeholder={t('room.guidePlaceholder', { name: mine!.name })}
+                      className="max-h-40 min-h-8 resize-y border-0 bg-transparent px-1.5 py-1 shadow-none focus-visible:ring-0"
                       onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send() } }}
                     />
                     <Button variant="primary" type="submit" disabled={!text.trim()} loading={say.isPending} data-testid="send">
-                      {!say.isPending && <Send aria-hidden className="h-4 w-4" strokeWidth={1.5} />}Send
+                      {!say.isPending && <Send aria-hidden className="h-4 w-4" strokeWidth={1.5} />}{t('room.send')}
                     </Button>
                   </div>
-                  <p id="composer-hint" className="mt-1.5 text-xs text-muted"><Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> sends. Everyone in the Room sees it; the agents reflect it in their next revision.</p>
+                  <p id="composer-hint" className="mt-1 text-xs text-muted"><Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> {t('room.composerHint')}</p>
                 </form>
               ) : (
-                <p className="text-sm text-muted">{final ? 'This decision is closed.' : 'You are observing. Informed participants cannot intervene.'}</p>
+                <p className="text-sm text-muted">{final ? t('room.closed') : t('room.observing')}</p>
               )}
               <ErrorNote error={say.error} />
             </footer>
           </>
-        ) : decision.isPending && selectedId ? <ThreadSkeleton /> : (
-          <EmptyState icon={MessagesSquare} title="Pick a decision">Each decision has its own deliberation.</EmptyState>
+        ) : decision.isPending && decisionId ? <ThreadSkeleton /> : (
+          <EmptyState icon={MessagesSquare} title={t('room.pick')}>{t('room.pickBody')}</EmptyState>
         )}
       </Panel>
 
-      {/* agents, controls, options */}
-      <Panel className="min-w-0 lg:overflow-y-auto">
+      {/* controls, votes, agents, options */}
+      <Panel className="min-w-0 lg:min-h-0 lg:overflow-y-auto">
         {d && <Controls key={d.id} decision={d} meenoe={m} me={me} />}
+        {d && voting && <VotesPanel d={d} nameOf={nameOf} />}
         <AgentsPanel m={m} d={d} me={me} />
         {d && (
           <section aria-labelledby="options-heading" className="border-t border-border">
-            <PanelHeader id="options-heading" title="Options" />
+            <PanelHeader id="options-heading" title={t('room.options')} />
             <ul className="divide-y divide-border" data-testid="options">
               {d.options.map((o) => {
                 const chosen = d.chosen_option_id === o.id
                 return (
                   <li key={o.id} className="px-3 py-2">
                     <div className={cn('flex items-start gap-1.5 text-sm text-fg', chosen && 'font-medium')}>
-                      {chosen && <Check aria-label="Chosen" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" strokeWidth={2} />}{o.label}
+                      {chosen && <Check aria-label={t('room.chosen')} className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" strokeWidth={2} />}{o.label}
                     </div>
                     <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
-                      {o.amount != null && <span>{money(o.amount)}/yr</span>}
-                      {o.term_months != null && <span>{o.term_months === 0 ? 'monthly' : `${o.term_months} mo`}</span>}
-                      {o.amended && <span>amended</span>}
-                      {chosen && <span className="text-success">chosen</span>}
+                      {o.amount != null && <span>{money(o.amount)}/{t('room.yr')}</span>}
+                      {o.term_months != null && <span>{o.term_months === 0 ? t('room.monthly') : t('room.months', { count: o.term_months })}</span>}
+                      {o.amended && <span>{t('room.amended')}</span>}
+                      {chosen && <span className="text-success">{t('room.chosen').toLowerCase()}</span>}
                     </div>
                   </li>
                 )
@@ -351,13 +432,15 @@ export default function Room() {
             </ul>
           </section>
         )}
-        <section aria-labelledby="constraints-heading" className="border-t border-border">
-          <PanelHeader id="constraints-heading" title="Constraints" />
-          <ul className="divide-y divide-border text-sm text-fg">
-            {m.constraints.map((c, i) => <li key={i} className="px-3 py-2">{c.label}</li>)}
-            {m.constraints.length === 0 && <li className="px-3 py-2 text-muted">None.</li>}
-          </ul>
-        </section>
+        {!isFormatThread && (
+          <section aria-labelledby="constraints-heading" className="border-t border-border">
+            <PanelHeader id="constraints-heading" title={t('meenoe.constraints')} />
+            <ul className="divide-y divide-border text-sm text-fg">
+              {m.constraints.map((c, i) => <li key={i} className="px-3 py-2">{c.label}</li>)}
+              {m.constraints.length === 0 && <li className="px-3 py-2 text-muted">{t('room.none')}</li>}
+            </ul>
+          </section>
+        )}
       </Panel>
     </div>
   )

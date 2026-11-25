@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { Trans, useTranslation } from 'react-i18next'
 import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { api } from '../../api/client'
 import { Button, EmptyState, ErrorNote, Section, Select, TABLE, TBODY, TD, TH, THEAD, cn } from '../../components/ui'
 import { when } from '../../lib/format'
 
 export default function AuditLog() {
+  const { t } = useTranslation()
   const [type, setType] = useState('')
   const all = useQuery({ queryKey: ['audit', ''], queryFn: () => api.audit(undefined, 500) })
   const filtered = useQuery({ queryKey: ['audit', type], queryFn: () => api.audit(type, 500), enabled: !!type })
@@ -15,16 +17,16 @@ export default function AuditLog() {
   const [open, setOpen] = useState<string | null>(null)
   return (
     <Section
-      title="Audit log"
-      description="Sign-ins, membership and settings changes, exports. Hash-chained, so any edit is detectable."
+      title={t('admin.audit.title')}
+      description={t('admin.audit.lead')}
       action={
         <div className="flex flex-wrap items-center gap-2">
-          <Select aria-label="Event type" data-testid="audit-filter" className="!w-56" value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="">All events</option>
-            {types.map((t) => <option key={t} value={t}>{t}</option>)}
+          <Select aria-label={t('admin.audit.eventType')} data-testid="audit-filter" className="!w-56" value={type} onChange={(e) => setType(e.target.value)}>
+            <option value="">{t('admin.audit.allEvents')}</option>
+            {types.map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
           <Button onClick={() => verify.mutate()} disabled={verify.isPending} data-testid="audit-verify">
-            <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.75} />Verify chain
+            <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.75} />{t('admin.audit.verify')}
           </Button>
         </div>
       }
@@ -38,19 +40,19 @@ export default function AuditLog() {
               : <ShieldAlert aria-hidden className="h-6 w-6 shrink-0 text-danger" strokeWidth={1.75} />}
             <p className="text-md text-fg">
               {verify.data.ok
-                ? <>Chain verified · <span className="tabular-nums">{verify.data.events}</span> entries, none altered</>
-                : <>Chain broken at entry {verify.data.broken_at}</>}
+                ? <Trans i18nKey="admin.audit.verified" count={verify.data.events} components={{ n: <span className="tabular-nums" /> }} />
+                : t('admin.audit.broken', { seq: verify.data.broken_at })}
             </p>
           </div>
         )}
       </div>
       <ErrorNote error={all.error ?? filtered.error ?? verify.error} />
-      {events && events.length === 0 && <EmptyState title="No events" />}
+      {events && events.length === 0 && <EmptyState title={t('admin.audit.empty')} />}
       {events && events.length > 0 && (
         <div className="overflow-x-auto">
           <table className={TABLE} data-testid="audit-table">
             <thead className={THEAD}>
-              <tr><th className={TH}>#</th><th className={TH}>When</th><th className={TH}>Event</th><th className={TH}>Actor</th><th className={TH}>Target</th><th className={TH}>IP</th></tr>
+              <tr><th className={TH}>#</th><th className={TH}>{t('admin.audit.col.when')}</th><th className={TH}>{t('admin.audit.col.event')}</th><th className={TH}>{t('admin.audit.col.actor')}</th><th className={TH}>{t('admin.audit.col.target')}</th><th className={TH}>{t('admin.audit.col.ip')}</th></tr>
             </thead>
             <tbody className={TBODY}>
               {events.map((e) => (

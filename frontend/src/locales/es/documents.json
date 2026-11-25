@@ -1,0 +1,93 @@
+{
+  "visibility": {
+    "meenoe": "Este Meenoe",
+    "private": "Solo yo",
+    "org": "Organización"
+  },
+  "status": {
+    "ready": "Listo",
+    "processing": "Procesando",
+    "pending": "Pendiente",
+    "failed": "Fallido"
+  },
+  "source": {
+    "upload": "Subida",
+    "google": "Google Drive",
+    "microsoft": "OneDrive / SharePoint"
+  },
+  "upload": {
+    "drop": "Suelta aquí los archivos para subirlos",
+    "limit": "PDF, Word, Excel, texto, Markdown o HTML, hasta {{mb}} MB cada uno.",
+    "choose": "Elegir archivos",
+    "visibility": "Quién puede leer los archivos",
+    "tooLarge": "Supera {{mb}} MB, el límite del servidor.",
+    "done": "Subido. Los agentes ya pueden citarlo.",
+    "cancel": "Cancelar la subida de {{name}}",
+    "failed": "La carga falló",
+    "unreachable": "La carga no llegó al servidor",
+    "cancelled": "Carga cancelada"
+  },
+  "preview": {
+    "title": "Documento",
+    "none": "No se pudo extraer texto de este archivo."
+  },
+  "passages_one": "{{count}} fragmento",
+  "passages_other": "{{count}} fragmentos",
+  "download": "Descargar",
+  "downloadNamed": "Descargar {{name}}",
+  "previewNamed": "Vista previa de {{name}}",
+  "delete": "Eliminar",
+  "deleteNamed": "Eliminar {{name}}",
+  "deleteTitle": "¿Eliminar {{name}}?",
+  "deleteBody": "Los agentes dejan de citarlo. El registro conserva su hash.",
+  "deleted": "Documento eliminado.",
+  "caption": "Documentos",
+  "col": {
+    "file": "Archivo",
+    "owner": "Añadido por",
+    "visibility": "Visible para",
+    "status": "Fragmentos",
+    "size": "Tamaño",
+    "added": "Añadido"
+  },
+  "emptyTitle": "Aún no hay documentos",
+  "emptyBody": "Sube tarifas, contratos o notas para que los agentes puedan citarlos.",
+  "search": {
+    "title": "Buscar en los documentos",
+    "label": "Buscar en los documentos",
+    "placeholder": "p. ej. cláusula de rescisión",
+    "button": "Buscar",
+    "none": "Nada coincide con «{{q}}».",
+    "passage": "fragmento {{n}}",
+    "meenoeHint": "Los documentos de este Meenoe y la biblioteca de la organización, con el fragmento que coincide.",
+    "libraryHint": "Todos los documentos que puedes leer, con el fragmento que coincide."
+  },
+  "import": {
+    "button": "Importar de Drive o SharePoint",
+    "title": "Importar archivos",
+    "source": "Origen",
+    "search": "Buscar en tus archivos",
+    "none": "No se encontraron archivos.",
+    "importN_one": "Importar {{count}} archivo",
+    "importN_other": "Importar {{count}} archivos",
+    "google": "Google Drive",
+    "microsoft": "OneDrive / SharePoint"
+  },
+  "meenoe": {
+    "uploadTitle": "Añadir documentos",
+    "uploadBody": "Compartidos con los agentes de este Meenoe o solo con tu agente.",
+    "listTitle_one": "{{count}} documento",
+    "listTitle_other": "{{count}} documentos"
+  },
+  "library": {
+    "verdict_one": "{{count}} archivo en la biblioteca",
+    "verdict_other": "{{count}} archivos en la biblioteca",
+    "lead": "Todos los agentes de la organización pueden citar estos fragmentos como prueba.",
+    "uploadTitle": "Añadir a la biblioteca",
+    "uploadBody": "Visible para todos en la organización y sus agentes.",
+    "listTitle": "Biblioteca",
+    "emptyBody": "Sube políticas, listas de precios o contratos que todos los agentes deban conocer.",
+    "missing": "La biblioteca de documentos aún no está disponible en este servidor",
+    "missingBody": "Cuando lo esté, todos los agentes podrán citar los archivos que se añadan aquí."
+  }
+}

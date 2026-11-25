@@ -1,0 +1,33 @@
+{
+  "chip": "Guest",
+  "title_one": "Guests · {{count}}",
+  "title_other": "Guests · {{count}}",
+  "invite": "Invite a guest",
+  "inviteTitle": "Invite a guest",
+  "inviteBody": "Someone outside the organization. They sign in with a one-time link by email and only see this Meenoe.",
+  "email": "Email",
+  "name": "Name",
+  "authority": "Authority",
+  "authorityHint": "A guest is never a decider.",
+  "expires": "Access for (days)",
+  "expiresHint": "The server default applies when empty.",
+  "send": "Send invitation",
+  "invited": "Invitation sent to {{email}}.",
+  "emptyTitle": "No guests",
+  "emptyBody": "Invite people from outside the organization while the Meenoe is in setup.",
+  "emptyNoRights": "The owner or an admin can invite guests during setup.",
+  "closed": "Invitations close when mandates are locked.",
+  "status": {
+    "active": "Active",
+    "revoked": "Revoked",
+    "expired": "Expired"
+  },
+  "until": "until {{date}}",
+  "revokedOn": "revoked {{date}}",
+  "resend": "Resend link",
+  "resent": "A new sign-in link is on its way.",
+  "revoke": "Revoke",
+  "revokeTitle": "Revoke {{name}}'s access?",
+  "revokeBody": "Their sessions end now and their sign-in links stop working.",
+  "revoked": "Access revoked."
+}

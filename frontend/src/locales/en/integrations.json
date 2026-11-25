@@ -1,0 +1,99 @@
+{
+  "title": "Integrations",
+  "connections": "Connections",
+  "connectionsHint": "Trackers mirror action items. Calendars book live conversations and suggest Meenoes. Chat delivers cards. Files import into the library.",
+  "missing": "Integrations are not available on this server",
+  "connect": "Connect",
+  "reconnect": "Reconnect",
+  "disconnect": "Disconnect",
+  "disconnectTitle": "Disconnect {{label}}?",
+  "disconnectBody": "Meenoe revokes the tokens and stops syncing. Items already mirrored stay where they are.",
+  "disconnectBodyPersonal": "Calendar suggestions and file imports from this account stop.",
+  "since": "since",
+  "notConfigured": "Not configured on this server. The operator sets",
+  "notConfiguredPersonal": "Not configured on this server. Ask your administrator; the operator sets",
+  "state": {
+    "connected": "Connected",
+    "error": "Needs attention",
+    "available": "Not connected",
+    "not_configured": "Not configured"
+  },
+  "kind": {
+    "tracker": "Action item tracker",
+    "calendar": "Calendar",
+    "files": "Files",
+    "chat": "Chat"
+  },
+  "label": {
+    "jira": "Jira",
+    "linear": "Linear",
+    "asana": "Asana",
+    "google": "Google Workspace",
+    "microsoft": "Microsoft 365"
+  },
+  "teams": {
+    "title": "Connect Microsoft Teams",
+    "body": "Meenoe's bot posts cards to Teams. Name the Entra tenant where the app is installed.",
+    "tenant": "Tenant ID",
+    "tenantHint": "The directory (tenant) ID from Entra ID.",
+    "appId": "App ID",
+    "appIdHint": "Only for your own bot registration. Otherwise the server's app is used.",
+    "password": "App password"
+  },
+  "callback": {
+    "connected": "Connected {{provider}}.",
+    "failed": "{{provider}} did not connect. {{message}}"
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Where action items go, which calendar books live conversations, and where files come from.",
+    "tracker": "Action item tracker",
+    "trackerHint": "Action items are created and kept in sync there.",
+    "none": "None",
+    "target": {
+      "project_key": "Jira project key",
+      "issue_type": "Issue type",
+      "team_id": "Linear team ID",
+      "project_gid": "Asana project GID"
+    },
+    "calendar": "Calendar for live conversations",
+    "calendarHint": "Meenoe books the first common free slot when agents ask for a live conversation.",
+    "files": "File sources",
+    "filesHint": "Which providers people may import documents from.",
+    "timezone": "Time zone",
+    "timezoneHint": "Working hours for booking, e.g. Europe/Madrid.",
+    "secret": "Tracker webhook secret",
+    "secretHint": "Signs the tracker's webhooks back to Meenoe.",
+    "secretSet": "A secret is set. Enter a new one to replace it.",
+    "saved": "Integration settings saved."
+  },
+  "endpoints": {
+    "title": "Endpoints to register",
+    "description": "Paste these into each provider's app settings.",
+    "oauth_redirect_uri": "OAuth redirect URI",
+    "slack_interactivity_url": "Slack interactivity URL",
+    "teams_messaging_endpoint": "Teams messaging endpoint",
+    "tracker_webhook_url": "Tracker webhook URL"
+  },
+  "jobs": {
+    "title": "Sync jobs",
+    "description": "What Meenoe sent to the providers, and what failed.",
+    "caption": "Sync jobs",
+    "kind": "Job",
+    "status": "Status",
+    "attempts": "Attempts",
+    "error": "Last error",
+    "created": "Queued",
+    "filter": "Filter by status",
+    "all": "All jobs",
+    "empty": "No sync jobs",
+    "emptyBody": "Jobs appear when action items change or a live conversation is booked.",
+    "state": {
+      "queued": "Queued",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed",
+      "skipped": "Skipped"
+    }
+  }
+}

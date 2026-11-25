@@ -1,0 +1,17 @@
+{
+  "meenoe": {
+    "setup": "Setup",
+    "locked": "Locked",
+    "running": "Running",
+    "closed": "Closed"
+  },
+  "decision": {
+    "decided": "Decided",
+    "failed": "Failed",
+    "takeover": "Human has the floor",
+    "split": "Split: needs you",
+    "cardReady": "Card ready",
+    "deliberating": "Deliberating",
+    "idle": "Not running"
+  }
+}

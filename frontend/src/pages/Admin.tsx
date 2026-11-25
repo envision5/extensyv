@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ShieldOff } from 'lucide-react'
 import { canAuditRole, isAdminRole, useMe } from '../api/client'
@@ -12,32 +13,34 @@ import ModelProvider from './admin/ModelProvider'
 import Integrations from './admin/Integrations'
 
 const TABS = [
-  { path: 'members', label: 'Members', admin: true },
-  { path: 'sso', label: 'Sign-in & SCIM', admin: true },
-  { path: 'audit', label: 'Audit log', admin: false },
-  { path: 'settings', label: 'Limits', admin: true },
-  { path: 'usage', label: 'Usage', admin: true },
-  { path: 'llm', label: 'Model provider', admin: true },
-  { path: 'integrations', label: 'Integrations', admin: true },
+  { path: 'members', admin: true },
+  { path: 'sso', admin: true },
+  { path: 'audit', admin: false },
+  { path: 'settings', admin: true },
+  { path: 'usage', admin: true },
+  { path: 'llm', admin: true },
+  { path: 'integrations', admin: true },
 ]
 
 /** Organization settings. Owners and admins see every tab; auditors see the audit log only. */
 export default function Admin() {
+  const { t } = useTranslation()
   const me = useMe().data!
   const loc = useLocation()
   const role = me.membership.role
   const admin = isAdminRole(role)
-  const tabs = TABS.filter((t) => admin || !t.admin)
-  const current = TABS.find((t) => loc.pathname.startsWith(`/admin/${t.path}`))
+  const tabs = TABS.filter((x) => admin || !x.admin)
+  const current = TABS.find((x) => loc.pathname.startsWith(`/admin/${x.path}`))
+  const label = (path: string) => t(`admin.tab.${path}`)
   const integrations = current?.path === 'integrations'
   useBreadcrumbs(integrations
-    ? [{ label: 'Integrations' }]
-    : [{ label: 'Settings', to: '/admin' }, ...(current ? [{ label: current.label }] : [])])
+    ? [{ label: t('nav.integrations') }]
+    : [{ label: t('nav.settings'), to: '/admin' }, ...(current ? [{ label: label(current.path) }] : [])])
   if (!canAuditRole(role)) {
     return (
       <Panel>
-        <EmptyState icon={ShieldOff} title="Organization settings are not available to you">
-          They need the owner, admin or auditor role. Ask an owner of {me.org.name} if you need access.
+        <EmptyState icon={ShieldOff} title={t('admin.denied')}>
+          {t('admin.deniedBody', { org: me.org.name })}
         </EmptyState>
       </Panel>
     )
@@ -45,8 +48,8 @@ export default function Admin() {
   const home = admin ? 'members' : 'audit'
   return (
     <div>
-      <PageHeader title="Organization settings" meta={<span>{me.org.name} · people, sign-in, limits, integrations and the audit trail.</span>} />
-      <LinkTabs label="Settings" className="mb-5" items={tabs.map((t) => ({ to: `/admin/${t.path}`, label: t.label, testid: `admin-tab-${t.path}` }))} />
+      <PageHeader title={t('admin.title')} meta={<span>{t('admin.lead', { org: me.org.name })}</span>} />
+      <LinkTabs label={t('admin.tabsLabel')} className="mb-5" items={tabs.map((x) => ({ to: `/admin/${x.path}`, label: label(x.path), testid: `admin-tab-${x.path}` }))} />
       <Panel className="p-6">
         <Routes>
           <Route index element={<Navigate to={home} replace />} />

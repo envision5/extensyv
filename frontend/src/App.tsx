@@ -16,6 +16,8 @@ import ActionItems from './pages/ActionItems'
 import People from './pages/People'
 import Documents from './pages/Documents'
 import Insights from './pages/Insights'
+import MeenoeOutcome from './pages/MeenoeOutcome'
+import { MeenoeActions, MeenoeDocuments } from './pages/MeenoeTabs'
 
 /** Guests only see the Meenoes they were invited to and their Inbox. */
 function HomeOrGuest() {
@@ -34,7 +36,10 @@ export default function App() {
         <Route path="/meenoes/:id/mandate" element={<Mandate />} />
         <Route path="/meenoes/:id" element={<MeenoeLayout />}>
           <Route index element={<MeenoeOverview />} />
+          <Route path="outcome" element={<MeenoeOutcome />} />
           <Route path="room" element={<Room />} />
+          <Route path="actions" element={<MeenoeActions />} />
+          <Route path="documents" element={<MeenoeDocuments />} />
           <Route path="ledger" element={<Ledger />} />
         </Route>
         <Route path="/inbox" element={<Inbox />} />

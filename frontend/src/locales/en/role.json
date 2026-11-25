@@ -1,0 +1,7 @@
+{
+  "owner": "Owner",
+  "admin": "Admin",
+  "member": "Member",
+  "auditor": "Auditor",
+  "guest": "Guest"
+}

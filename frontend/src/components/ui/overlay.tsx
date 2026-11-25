@@ -4,6 +4,7 @@ import * as MenuPrimitive from '@radix-ui/react-dropdown-menu'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import { Check, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from './cn'
 import { Button, type Size, type Variant } from './Button'
 
@@ -90,6 +91,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
   open: boolean; onClose: () => void; title: ReactNode; description?: ReactNode; children?: ReactNode; footer?: ReactNode
   size?: 'sm' | 'md' | 'lg'; initialFocus?: () => HTMLElement | null
 }) {
+  const { t } = useTranslation()
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogPrimitive.Portal>
@@ -108,7 +110,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
                 ? <DialogPrimitive.Description className="mt-1 text-base text-muted">{description}</DialogPrimitive.Description>
                 : <DialogPrimitive.Description className="sr-only">{typeof title === 'string' ? title : 'Dialog'}</DialogPrimitive.Description>}
             </div>
-            <DialogPrimitive.Close className="-mr-2 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg" aria-label="Close">
+            <DialogPrimitive.Close className="-mr-2 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg" aria-label={t('common.close')}>
               <X aria-hidden className="h-4 w-4" strokeWidth={1.5} />
             </DialogPrimitive.Close>
           </div>
@@ -125,6 +127,7 @@ export function ConfirmButton({ title, body, confirmLabel, onConfirm, children, 
   title: ReactNode; body?: ReactNode; confirmLabel: string; onConfirm: () => void; children: ReactNode
   variant?: Variant; size?: Size; disabled?: boolean; 'data-testid'?: string
 }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -133,7 +136,7 @@ export function ConfirmButton({ title, body, confirmLabel, onConfirm, children, 
         open={open} onClose={() => setOpen(false)} title={title} size="sm"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setOpen(false)} autoFocus>Cancel</Button>
+            <Button variant="ghost" onClick={() => setOpen(false)} autoFocus>{t('common.cancel')}</Button>
             <Button variant={variant === 'danger' ? 'danger' : 'primary'} onClick={() => { setOpen(false); onConfirm() }}>{confirmLabel}</Button>
           </>
         }
@@ -149,6 +152,7 @@ export function ConfirmButton({ title, body, confirmLabel, onConfirm, children, 
 export function Sheet({ open, onClose, title, side = 'right', children, className }: {
   open: boolean; onClose: () => void; title: ReactNode; side?: 'left' | 'right'; children: ReactNode; className?: string
 }) {
+  const { t } = useTranslation()
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogPrimitive.Portal>
@@ -162,7 +166,7 @@ export function Sheet({ open, onClose, title, side = 'right', children, classNam
           <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
             <DialogPrimitive.Title className="text-base font-semibold">{title}</DialogPrimitive.Title>
             <DialogPrimitive.Description className="sr-only">{typeof title === 'string' ? title : 'Panel'}</DialogPrimitive.Description>
-            <DialogPrimitive.Close className="-mr-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg" aria-label="Close">
+            <DialogPrimitive.Close className="-mr-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-fg" aria-label={t('common.close')}>
               <X aria-hidden className="h-4 w-4" strokeWidth={1.5} />
             </DialogPrimitive.Close>
           </div>

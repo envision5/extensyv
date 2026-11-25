@@ -12,7 +12,6 @@ dist/
 frontend/test-results/
 frontend/playwright-report/
 *.egg-info/
-.kiro/sessions/
 
 deploy/.env
 deploy/.env.local

@@ -1,0 +1,3 @@
+[submodule "swarmchat"]
+	path = swarmchat
+	url = https://github.com/Pranjal2041/swarmchat

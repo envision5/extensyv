@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Hash chain tests on save",
+      "trigger": "PostFileSave",
+      "description": "When a ledger, audit, chain or crypto file is saved, run the chain-head tests (tail truncation, forged head, mid-chain edits, property test) so a change to the tamper-evidence code cannot land unchecked.",
+      "matcher": "backend[/\\\\](app[/\\\\](services[/\\\\](ledger|audit|chain|privacy)|models[/\\\\]ledger|crypto)|tests[/\\\\]test_chain_heads)\\.py$",
+      "action": {
+        "type": "command",
+        "command": "Set-Location backend; .\\.venv\\Scripts\\python.exe -m pytest tests/test_chain_heads.py tests/test_protection.py -q -x",
+        "timeout": 180
+      }
+    }
+  ]
+}

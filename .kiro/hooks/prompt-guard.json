@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "LLM prompt integrity on save",
+      "trigger": "PostFileSave",
+      "description": "When a prompt file or a station schema is saved, check that no prompt has control characters and that each prompt still names the fields its schema requires. A bad escape once renamed six fields in two prompts without any test failing.",
+      "matcher": "backend[/\\\\]app[/\\\\](llm[/\\\\]prompts[/\\\\].*\\.md|agents[/\\\\](schemas|card)\\.py)$",
+      "action": {
+        "type": "command",
+        "command": "Set-Location backend; .\\.venv\\Scripts\\python.exe -m pytest tests/test_prompts_and_cards.py tests/test_units.py -q -x",
+        "timeout": 120
+      }
+    }
+  ]
+}

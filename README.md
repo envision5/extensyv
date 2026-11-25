@@ -4,9 +4,19 @@ An async meeting replacement. A **Meenoe** is created like a meeting (objective,
 
 ![Card](docs/screenshots/6-card-recommendation.png)
 
+## Built with Kiro
+
+Built in Kiro IDE for Kiroween 2026. The `.kiro/` directory holds a spec (`ledger-head-anchoring`), four steering files and three hooks. [docs/KIRO.md](docs/KIRO.md) says what was done with Kiro, session by session, and what was not. Third-party code: SwarmChat (MIT, submodule), a fork of DeepSeek Harness (MIT, patches in `harness/`), SearXNG. License: [MIT](LICENSE).
+
 ## Run it
 
-Prerequisites: Python 3.11+, Node 20+. SwarmChat is expected at `./swarmchat` (already cloned).
+Prerequisites: Python 3.11+, Node 20+, Git. SwarmChat is a git submodule at `./swarmchat`, so clone with it:
+
+```sh
+git clone --recurse-submodules <this repo>      # or, after a plain clone: git submodule update --init
+```
+
+Without the submodule the app still runs on SQLite only (`dev.ps1 -NoSwarmChat`).
 
 **Windows**
 
@@ -45,11 +55,11 @@ LLM_MODEL_CARD=your-best-model            # optional per-station override; the c
 # or: LLM_PROVIDER=ollama, OLLAMA_MODEL=llama3.1:8b
 ```
 
-Each station asks the model for JSON matching a pydantic schema, validates it, and retries once with the error. If the model still cannot produce valid output, that agent **abstains and the room is told**; nothing falls back to the mock silently. The adapters are tested against stubbed HTTP only. They have not been run against a live model, so the first real run is where prompt tuning starts (`backend/app/llm/prompts/`).
+Each station asks the model for JSON matching a pydantic schema, validates it, and retries once with the error. If the model still cannot produce valid output, that agent **abstains and the room is told**; nothing falls back to the mock silently. The unit tests use stubbed HTTP. Full deliberations, including the full-agent engine, have also been run against an OpenAI-compatible gateway (see "Measured" in [docs/AGENTS.md](docs/AGENTS.md)). Prompts live in `backend/app/llm/prompts/`, and a test fails if one contains a stray control character or stops naming a field its schema requires.
 
 ## The demo (5 minutes, one browser)
 
-`.\scripts\dev.ps1 -Demo` creates **Q4 Vendor Consolidation**: Alice (owner, decider), Bob (procurement), Carol (legal). Owner constraints: no commitment above $50k without Alice, contracts need legal sign-off, no term over 24 months. Alice's and Carol's mandates are locked; Bob's is filled in but not locked.
+`.\scripts\dev.ps1 -Demo` creates **Q4 Vendor Consolidation**: Alice (owner, decider), Bob (procurement), Carol (legal). Owner constraints: no commitment above $50k without Alice, contracts need legal sign-off, no term over 24 months. Alice's and Carol's mandates are locked; Bob's is filled in but not locked. The scheduled start is 10 hours away, so the scheduler does not lock Bob's mandate or start the run while you set up or film: the run begins when Alice presses **Start now**. (`python -m app.cli seed-demo --start-in-minutes N` changes this.)
 
 1. **Home / Meenoe**: show the constraints. They are enforced by the runtime, not by prompt.
 2. **Bob** (sign out from the user menu and sign in as Bob): *Set my mandate*, see "never approve >12 month terms", **Lock mandate**.
@@ -81,7 +91,8 @@ frontend/         Vite + React + TS + Tailwind, TanStack Query, WebSocket
 - **Authority is per decision.** Only the decider's own card response (or direct decision after a takeover) closes it. A consulted agent cannot amend options; an informed participant's agent stays silent.
 - **The card's objection cannot be dropped.** `CardInput` requires an `ObjectionOutput` from a separate `ObjectionStation` call, and `CardStation` overwrites `strongest_objection` with the objector's text whatever the synthesizer wrote.
 - **Swapping a station** means replacing a field on `agents.Stations`. Nothing in `orchestrator/` or `api/` changes. `tests/test_units.py::test_stations_are_swappable` shows it.
-- **Ledger** rows are hash-chained per Meenoe. The ORM refuses updates and deletes; a raw SQL edit is caught by `/ledger/verify`.
+- **Ledger** rows are hash-chained per Meenoe. The ORM refuses updates and deletes; a raw SQL edit or a deleted row is caught by `/ledger/verify`. Each chain's length and head hash are also recorded with a keyed MAC in the same transaction as every append, so deleting the *newest* events (which leaves a self-consistent chain) is caught too. That gap was found by an adversarial review of this project and closed under [`.kiro/specs/ledger-head-anchoring`](.kiro/specs/ledger-head-anchoring).
+- **A split card says so.** When the agents do not converge, the card reads "No consensus" and shows each faction. The runtime sets that, whatever the model wrote.
 
 ### Where this differs from the guide
 
@@ -147,4 +158,5 @@ The Playwright run needs `npx playwright install chromium` once, uses its own da
 - Guests are limited to the Meenoes they hold a live grant for and are never deciders, approvers or veto holders.
 - Trust: people rate how well their agent represented them and agents read their own track record; there is no
   automatic calibration of agents from these ratings.
-- Integrations (calendar, chat, trackers, files) are still in progress and not complete.
+- Integrations (calendar, chat, trackers, files) are implemented and tested against fake providers. They have not been exercised against live Google, Microsoft, Slack or tracker accounts.
+- The recorded chain head stops tampering by someone who can write to the database but does not hold the encryption keys. Someone with both can rewrite it; pin the `head` and `length` that `verify` returns outside the database to cover that.

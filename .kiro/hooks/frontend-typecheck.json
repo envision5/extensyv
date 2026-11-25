@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Typecheck frontend on save",
+      "trigger": "PostFileSave",
+      "description": "Run the TypeScript compiler after a frontend source file is saved, so API type drift (for example a new field on a backend response) shows up immediately.",
+      "matcher": "frontend[/\\\\]src[/\\\\].*\\.(ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "Set-Location frontend; npm run typecheck --silent",
+        "timeout": 120
+      }
+    }
+  ]
+}

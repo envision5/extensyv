@@ -12,6 +12,7 @@ import {
 } from '../components/ui'
 import { useBreadcrumbs } from '../components/shell/crumbs'
 import { monthLabel, num, pct } from '../lib/format'
+import { timeReturned } from '../lib/timeReturned'
 import { queueSuggestion, useQueuedSuggestions } from '../lib/suggestions'
 import type { PendingRating, TrustHistoryRow, TrustOrg, TrustSuggestion } from '../types'
 
@@ -137,8 +138,7 @@ function Org() {
   const org = useTrustOrg()
   const d = org.data
   const months = d?.trend ?? []
-  const cur = months[months.length - 1]
-  const prev = months[months.length - 2]
+  const returned = timeReturned(months, d?.hours_returned)
   const cols: Column<Row>[] = [
     { id: 'name', header: t('trust.col.person'), sort: (r) => r.name, cell: (r) => <span className="font-medium text-fg">{r.name}</span> },
     { id: 'n', header: t('trust.col.ratings'), align: 'right', width: '7rem', sort: (r) => r.ratings_count, cell: (r) => num(r.ratings_count) },
@@ -157,8 +157,8 @@ function Org() {
       {d && (
         <>
           <Panel className="grid grid-cols-2 gap-px overflow-hidden bg-border lg:grid-cols-4 [&>*]:bg-panel" data-testid="trust-org">
-            <Stat label={t('trust.hoursThisMonth')} value={num(cur?.hours_returned ?? 0, { maximumFractionDigits: 1 })} unit="h"
-              delta={prev ? Math.round(((cur?.hours_returned ?? 0) - (prev.hours_returned ?? 0)) * 10) / 10 : null} deltaLabel={t('trust.hVsLast')} />
+            <Stat label={t('trust.hoursThisMonth')} value={num(returned?.thisMonth ?? 0, { maximumFractionDigits: 1 })} unit="h"
+              delta={returned?.lastMonth != null ? Math.round((returned.thisMonth - returned.lastMonth) * 10) / 10 : null} deltaLabel={t('trust.hVsLast')} />
             <Stat label={t('trust.decided')} value={num(d.decided)} hint={t('trust.decidedHint', { total: num(d.decisions), passes: num(d.average_iterations ?? 0, { maximumFractionDigits: 1 }) })} />
             <Stat label={t('trust.representation')} value={d.average_score == null ? '—' : num(d.average_score, { maximumFractionDigits: 1 })} unit={d.average_score == null ? undefined : '/ 5'} hint={t('trust.ratings', { count: d.ratings_count })} />
             <Stat label={t('trust.deciderAlignment')} value={pctOrDash(d.decider_alignment_rate)} hint={t('trust.interventions', { count: d.human_interventions })} />

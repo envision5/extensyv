@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, canAuditRole, isMissing, optional, useMe } from './client'
+import { timeReturned, type TimeReturned } from '../lib/timeReturned'
 import { usePollWhenOffline } from './live'
 
 /** Shared queries, so the sidebar, the top bar, Home and the Inbox read one cache. */
@@ -64,22 +65,10 @@ export function useInboxCount(): number {
   return cards + checkins
 }
 
-const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-
-/** Hours returned this month and last, plus the monthly series, from whichever trust summary this person can read. */
-export function useTimeReturned(): { thisMonth: number; lastMonth: number | null; series: number[] } | null {
+/** Hours returned this month and last, plus the monthly series, from whichever trust summary this person can read.
+ * The sidebar and the Insights page both use `timeReturned`, so they show the same number. */
+export function useTimeReturned(): TimeReturned | null {
   const org = useTrustOrg()
   const me = useTrustMe()
-  const trend = org.data?.trend ?? me.data?.trend
-  const total = org.data?.hours_returned ?? me.data?.hours_returned
-  if (total == null && !trend?.length) return null
-  const now = new Date()
-  const cur = ym(now)
-  const prev = ym(new Date(now.getFullYear(), now.getMonth() - 1, 1))
-  const points = trend ?? []
-  const at = (k: string) => points.find((p) => p.month === k)?.hours_returned
-  const thisMonth = at(cur) ?? (points.length ? 0 : total ?? 0)
-  const lastMonth = points.length ? at(prev) ?? 0 : null
-  const series = points.slice(-6).map((p) => p.hours_returned ?? 0)
-  return { thisMonth, lastMonth, series }
+  return timeReturned(org.data?.trend ?? me.data?.trend, org.data?.hours_returned ?? me.data?.hours_returned)
 }

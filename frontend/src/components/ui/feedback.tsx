@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react'
-import { CircleAlert, CircleCheck, Info, LoaderCircle, RotateCcw, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { CircleAlert, CircleCheck, Ghost as GhostIcon, Info, LoaderCircle, RotateCcw, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Tone } from '../../lib/format'
 import { cn } from './cn'
@@ -124,6 +124,17 @@ export function EmptyState({ icon: Icon = Info, title, children, action, classNa
   )
 }
 
+/** One quiet line in Meenoe's own voice: where you are, and what happens next. It says nothing the
+ *  interface cannot back up; it only says it in a way a person reads once and remembers. */
+export function Ghost({ children, className }: { children?: ReactNode; className?: string }) {
+  return (
+    <p className={cn('flex items-center gap-2 text-sm text-faint', className)}>
+      <GhostIcon aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+      <span className="min-w-0">{children}</span>
+    </p>
+  )
+}
+
 /** A failed load: what happened and the way out. */
 export function ErrorState({ error, onRetry, title, className }: {
   error: unknown; onRetry?: () => void; title?: ReactNode; className?: string
@@ -137,6 +148,7 @@ export function ErrorState({ error, onRetry, title, className }: {
       </span>
       <p className="text-base font-medium text-fg">{title ?? t('common.didNotLoad')}</p>
       <p className="mt-1 max-w-[52ch] text-sm text-muted">{message}</p>
+      <p className="mt-1 max-w-[52ch] text-sm text-faint">{t('common.didNotLoadHint')}</p>
       {onRetry && <Button className="mt-4" size="sm" onClick={onRetry}><RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('common.tryAgain')}</Button>}
     </div>
   )

@@ -18,6 +18,7 @@ from app.models import ChainHead, LedgerEvent, Meenoe
 from app.services import audit, chain, ledger
 from app.util import utcnow
 from tests.conftest import h
+from tests.helpers_followups import tamper
 
 
 def _verify(mid: str) -> dict:
@@ -82,11 +83,10 @@ def test_rows_added_outside_the_application_are_detected(client, demo):
 def test_editing_an_event_is_still_reported_as_edited(client, demo):
     mid = demo["id"]
     with session_scope() as s:
-        first = s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == mid).order_by(LedgerEvent.seq)).first()
-        s.execute(update(LedgerEvent).where(LedgerEvent.id == first.id).values(actor_id="mallory"))
-        s.commit()
+        first_id = s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == mid).order_by(LedgerEvent.seq)).first().id
+    tamper("UPDATE ledgerevent SET actor_id = 'mallory' WHERE id = :i", {"i": first_id})
     v = _verify(mid)
-    assert not v["ok"] and v["reason"] == "edited" and v["broken_at"] == first.id
+    assert not v["ok"] and v["reason"] == "edited" and v["broken_at"] == first_id
 
 
 def _drop_head(mid: str) -> None:
@@ -151,10 +151,9 @@ def test_the_audit_log_detects_truncation_too(client, people):
     with session_scope() as s:
         assert audit.verify(s, org)["ok"]
     with session_scope() as s:
-        newest = s.exec(select(audit.AuditEvent).where(audit.AuditEvent.org_id == org)
-                        .order_by(audit.AuditEvent.seq.desc())).first()
-        s.execute(delete(audit.AuditEvent).where(audit.AuditEvent.id == newest.id))
-        s.commit()
+        newest_id = s.exec(select(audit.AuditEvent).where(audit.AuditEvent.org_id == org)
+                           .order_by(audit.AuditEvent.seq.desc())).first().id
+    tamper("DELETE FROM audit_events WHERE id = :i", {"i": newest_id})
     with session_scope() as s:
         v = audit.verify(s, org)
     assert not v["ok"] and v["reason"] == "truncated"
@@ -261,10 +260,8 @@ def test_a_legitimate_purge_still_verifies(client, demo, people):
 def test_wiping_the_audit_chain_is_caught_by_the_meenoes_that_remain(client, demo, people):
     org, mid = people["org_id"], demo["id"]
     _age_meenoe(mid)
-    with session_scope() as s:
-        s.execute(delete(audit.AuditEvent).where(audit.AuditEvent.org_id == org))
-        s.execute(delete(ChainHead).where(ChainHead.chain_key == f"audit:{org}"))
-        s.commit()
+    tamper("DELETE FROM audit_events WHERE org_id = :o", {"o": org})
+    tamper("DELETE FROM chain_heads WHERE chain_key = :k", {"k": f"audit:{org}"})
     v = _audit_verify(org)
     assert not v["ok"] and v["reason"] == "unregistered" and v["unregistered_meenoes"] == [mid]
 
@@ -272,10 +269,8 @@ def test_wiping_the_audit_chain_is_caught_by_the_meenoes_that_remain(client, dem
 def test_registering_meenoes_that_predate_the_registry_is_explicit_and_idempotent(client, demo, people):
     org, mid = people["org_id"], demo["id"]
     _age_meenoe(mid)
-    with session_scope() as s:  # stands in for a database from before the registry existed
-        s.execute(delete(audit.AuditEvent).where(audit.AuditEvent.event_type == "meenoe_created"))
-        s.execute(delete(ChainHead).where(ChainHead.chain_key == f"audit:{org}"))
-        s.commit()
+    tamper("DELETE FROM audit_events WHERE event_type = 'meenoe_created'")
+    tamper("DELETE FROM chain_heads WHERE chain_key = :k", {"k": f"audit:{org}"})
     assert not _audit_verify(org)["ok"]
     with session_scope() as s:
         chain.anchor_missing_heads(s)

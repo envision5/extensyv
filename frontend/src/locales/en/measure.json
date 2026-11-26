@@ -1,0 +1,20 @@
+{
+  "title": "Insights by meeting type",
+  "lead": "Each type of meeting is measured on its own. Rates appear once it has {{count}} closed decisions, so a few cases are not read as a pattern.",
+  "none": "None yet",
+  "notYet": "Not yet measured: {{have}} of {{needed}} closed {{what}} so far.",
+  "evidence": { "decisions": "decisions", "meenoes": "Meenoes" },
+  "agreement": "Decider followed the recommendation",
+  "split": "{{percent}}% ended in a split card",
+  "returned": "Time returned",
+  "flows": "Follow-through finished",
+  "pings": "Median time to answer, by channel",
+  "fewAnswers": "{{count}} answers, too few to report",
+  "units": { "min": "{{count}} min", "h": "{{count}} h", "d": "{{count}} days" },
+  "channels": { "app": "In the app", "push": "Push", "whatsapp": "WhatsApp", "sms": "SMS", "voice": "Voice", "email": "E-mail", "slack": "Slack", "teams": "Teams" },
+  "shadow": {
+    "agreement": "Shadow runs, compared with what the real meeting decided ({{compared}} compared): the card matched",
+    "beforeCard": "{{percent}}% of real outcomes were written down before the card existed",
+    "notYet": "Shadow runs: {{have}} of {{needed}} comparisons so far, not yet measured."
+  }
+}

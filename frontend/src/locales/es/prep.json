@@ -1,0 +1,70 @@
+{
+  "title": "Prepárate con el asistente",
+  "lead": "Responde unas preguntas y tu mandato se rellena con lo que dices. Lo lees de vuelta, lo compruebas con casos reales y lo bloqueas tú.",
+  "private": "Solo tú puedes ver esta conversación. Los demás ven que te preparaste, nada más.",
+  "start": "Empezar",
+  "skip": "Rellenaré el formulario yo",
+  "discard": "Empezar de nuevo",
+  "mode": { "label": "¿Cómo prefieres responder?", "form": "Formulario", "chat": "Chat", "voice": "Voz" },
+  "modeHint": { "form": "Una pregunta cada vez.", "chat": "Escribe, como en un mensaje.", "voice": "Habla y escucha las preguntas." },
+  "standardPlan": "Estas son las preguntas estándar.",
+  "sources": {
+    "title": "Qué ha leído el asistente",
+    "hint": "Solo cosas que ya puedes ver. Desmarca lo que no quieras que use.",
+    "kind": { "meenoe": "Este Meenoe", "role": "Tu rol", "document": "Documento", "past_decision": "Una decisión anterior", "own_mandate": "Tu mandato anterior", "note": "Tus notas", "mail": "Correo", "calendar": "Calendario" },
+    "always": "siempre"
+  },
+  "question": { "of": "Pregunta {{n}} de {{total}}", "optional": "Puedes saltarte esta.", "skip": "Saltar", "nothingElse": "Nada más", "next": "Siguiente", "back": "Cambiar una respuesta anterior", "answered": "Respondida" },
+  "rank": { "hint": "Lo más importante primero. Usa las flechas para reordenar." },
+  "numberPlaceholder": "Por ejemplo 250k, o 12",
+  "textPlaceholder": "Con tus palabras",
+  "chat": { "placeholder": "Escribe tu respuesta", "send": "Enviar", "you": "Tú", "assistant": "Asistente" },
+  "draft": {
+    "button": "Redactar mi mandato",
+    "title": "Tu borrador",
+    "hint": "Todo lo que dijiste ya está marcado. Las ideas que encontró el asistente no, hasta que digas que sí.",
+    "origin": { "stated": "Lo dijiste tú", "inferred": "De algo que podías ver", "suggested": "Idea del asistente" },
+    "field": { "priorities": "Lo que importa, en orden", "stakes_above": "Decides tú por encima de", "term_limit": "Plazo máximo que aceptas", "red_line": "Líneas que tu agente no cruzará", "rule": "Reglas que sigue tu agente", "notes": "Notas para tu agente" },
+    "months": "{{n}} meses",
+    "readback": "Léemelo de vuelta"
+  },
+  "readback": {
+    "title": "Lo que defenderá tu agente",
+    "cases": "Compruébalo con estos casos",
+    "casesHint": "¿Es eso lo que querrías que hiciera tu agente? Si no, dilo y volvemos a esa respuesta.",
+    "right": "Es correcto",
+    "wrong": "No es correcto",
+    "rightDone": "Correcto",
+    "wrongBack": "Volviendo a la pregunta que hay detrás.",
+    "confirm": "Escribir esto en mi mandato",
+    "confirmHint": "Esto rellena tu mandato. No lo bloquea. Lo bloqueas tú.",
+    "left": "Quedan {{count}} casos por comprobar"
+  },
+  "done": {
+    "title": "Tu mandato está rellenado",
+    "body": "Revísalo abajo y bloquéalo cuando estés listo. Nada se bloquea hasta que lo hagas tú."
+  },
+  "voice": {
+    "notConfigured": "La voz no está configurada en este servidor. Usa el formulario o el chat.",
+    "noMic": "Este navegador no puede grabar. Usa el formulario o el chat.",
+    "noticeTitle": "Cómo funciona la voz.",
+    "notice": "Meenoe usa tu micrófono mientras mantienes pulsado el botón, envía esa grabación a un servicio de voz para convertirla en texto y no guarda la grabación. Solo se guarda el texto, cifrado para que únicamente tú puedas leerlo. Las preguntas se leen en voz alta de la misma forma.",
+    "understand": "Entendido, continuar",
+    "hear": "Escuchar la pregunta",
+    "hold": "Mantén para hablar",
+    "release": "Suelta para enviar",
+    "working": "Escuchando…",
+    "kept": "Mantén pulsado el botón mientras hablas. Si lo pulsas mientras el asistente habla, se calla.",
+    "speechError": "El asistente no pudo hablar esta vez: {{error}}. El texto está arriba.",
+    "problem": { "empty": "No recibí ningún sonido. Revisa el micrófono e inténtalo de nuevo.", "too_big": "Fue demasiado largo. Mantén cada respuesta por debajo de un minuto.", "too_short": "Fue demasiado corto. Mantén pulsado el botón mientras hablas." }
+  },
+  "mail": {
+    "title": "Correo",
+    "toggle": "Dejar que el asistente lea correos sobre este Meenoe",
+    "hint": "Solo lectura. Mira el remitente, el asunto y una vista previa corta de unos pocos mensajes sobre este tema. No abre los mensajes y nada se guarda fuera de tu sesión privada.",
+    "connect": "Conectar el correo de {{provider}}",
+    "connectHint": "El correo necesita un permiso más, de solo lectura. Tú eliges en cada Meenoe si lo usas.",
+    "found": "{{count}} mensajes encontrados"
+  },
+  "error": { "unavailable": "El asistente no está disponible ahora. Puedes rellenar el formulario tú mismo." }
+}

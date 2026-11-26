@@ -37,6 +37,7 @@ export interface Participant {
   preferences?: MandatePreferences
   rules?: string[]
   escalation_thresholds?: { stakes_above?: number }
+  agent_model_id?: string | null
 }
 
 export interface MandatePreferences {
@@ -50,6 +51,8 @@ export interface MandateInput {
   preferences: MandatePreferences
   rules: string[]
   escalation_thresholds: { stakes_above?: number }
+  /** the model for this person's agent, from what the organization offers; leave it out to keep the choice, null for the default */
+  agent_model_id?: string | null
 }
 
 export interface DecisionSummary {
@@ -79,6 +82,8 @@ export interface Meenoe {
   effort_auto?: boolean
   format_config?: Record<string, unknown>
   outcome_status?: 'draft' | 'approved' | null
+  /** runs next to a real meeting or a past decision; compared with what really happened, never acted on */
+  shadow?: boolean
   channel_id: string | null
   created_at: string
   participants: Participant[]
@@ -282,6 +287,9 @@ export interface MeenoeCreateInput {
   format?: FormatName
   effort?: Effort | null
   format_config?: Record<string, unknown>
+  shadow?: boolean
+  /** the model for the owner's own agent, from what the organization offers */
+  agent_model_id?: string | null
 }
 
 export interface DecisionInput {
@@ -438,6 +446,13 @@ export interface OrgSettings {
   llm_monthly_call_budget?: number | null
   jit_provisioning?: boolean
   jit_default_role?: 'member' | 'auditor'
+  /** numbers an organization can tune (null puts the platform's value back); see AppSettingRow */
+  insights_min_evidence?: number | null
+  insights_min_pings?: number | null
+  trust_minutes_per_action?: number | null
+  ping_escalation_minutes_max?: number | null
+  setup_default_duration_minutes?: number | null
+  setup_default_lead_hours?: number | null
 }
 export interface Org {
   id: string
@@ -447,6 +462,8 @@ export interface Org {
   created_at: string
   settings?: OrgSettings
   external_id?: string | null
+  /** what forms start from; every member gets these */
+  defaults?: { setup_default_duration_minutes: number; setup_default_lead_hours: number }
 }
 export interface Member {
   user_id: string
@@ -563,7 +580,7 @@ export interface WebhookDelivery {
 }
 // ---- meeting formats (backend/app/services/formats, api/formats_api.py)
 export type FormatName =
-  | 'decision' | 'governance' | 'incident' | 'brainstorm' | 'status' | 'prioritization' | 'alignment' | 'retro' | 'conversation_prep'
+  | 'decision' | 'governance' | 'incident' | 'brainstorm' | 'status' | 'prioritization' | 'alignment' | 'retro' | 'conversation_prep' | 'learning'
 export type Effort = 'fast' | 'standard' | 'thorough'
 export interface FormatSpec {
   name: FormatName
@@ -591,7 +608,7 @@ export interface FormatEntry {
   visibility: string
   created_at: string
 }
-export type OutcomeKind = 'shortlist' | 'digest' | 'ranking' | 'alignment' | 'retro' | 'agenda'
+export type OutcomeKind = 'shortlist' | 'digest' | 'ranking' | 'alignment' | 'retro' | 'agenda' | 'learning'
 export interface Outcome {
   id: string
   meenoe_id: string
@@ -816,3 +833,464 @@ export interface DriveFile {
   folder: boolean
 }
 export interface ImportResult { file_id: string; status: 'imported' | 'failed' | 'skipped'; name?: string; error?: string; document_id?: string }
+
+/** "Never without me": what software never does without a person (backend app/reserved). */
+export type ReservedState = 'floor' | 'org' | 'personal' | 'relaxed'
+export interface ReservedClass {
+  id: string
+  label: string
+  description: string
+  modes: string[]
+  state: ReservedState
+  on: boolean
+  floor: boolean
+  removable_by_me: boolean
+  personal_entry_id: string | null
+  org_relaxed: boolean
+  org_relax_entry_id: string | null
+}
+export interface ReservedRule { id: string; text: string }
+export interface ReservedView { classes: ReservedClass[]; my_rules: ReservedRule[]; org_rules: ReservedRule[] }
+export interface ReservedEntry {
+  id: string
+  tier: 'org' | 'personal'
+  effect: 'require' | 'relax'
+  class_id: string | null
+  rule: string | null
+  created_at: string
+  removed_at: string | null
+}
+
+/** Flows: the follow-through after a Meenoe (backend app/flows). */
+export type FlowStatus = 'proposing' | 'proposed' | 'active' | 'blocked' | 'done' | 'cancelled' | 'rejected'
+export type FlowStepStatus = 'pending' | 'ready' | 'running' | 'waiting' | 'awaiting_human' | 'held' | 'done' | 'failed' | 'skipped' | 'cancelled'
+export type FlowStepKind = 'action_item' | 'tracker_ticket' | 'approval' | 'check' | 'draft_document' | 'notify' | 'calendar_event' | 'publish_minutes' | 'wait' | 'webhook' | 'spawn_meenoe' | 'poll' | 'course' | 'signature'
+export interface FlowHold { classes: string[]; modes: ('human_does' | 'human_authorizes')[]; approvers: string[]; approved: boolean; human: boolean }
+/** The poll, course or signature request a built-in step opened. pending is how many people still have something to do. */
+export interface FlowStepRef { type: 'poll' | 'course' | 'signature'; id: string; status: string; pending: number }
+export interface FlowStep {
+  ref?: FlowStepRef | null
+  id: string; flow_id: string; key: string; kind: FlowStepKind; title: string; owner_id: string | null; owner_name: string | null
+  depends_on: string[]; status: FlowStepStatus; locked: boolean; due_at: string | null; attempts: number; last_error: string | null
+  output: Record<string, unknown>; params: Record<string, unknown>; hold: FlowHold | null; overdue: boolean; can_act: boolean
+  started_at: string | null; finished_at: string | null
+}
+export interface Flow {
+  id: string; meenoe_id: string; meenoe_title: string; decision_id: string | null; template: string; title: string; status: FlowStatus
+  anchor: { event: string; hash: string }; proposer: { status: 'ok' | 'abstained'; note?: string; reason?: string } | null
+  accepted_by: string | null; accepted_by_name: string | null; created_at: string; completed_at: string | null; can_steer: boolean
+  steps: FlowStep[]
+}
+export interface WaitingStep extends FlowStep { flow_title: string; meenoe_id: string; meenoe_title: string }
+export interface FlowsWaiting { waiting_on_me: WaitingStep[]; i_am_waiting_on: WaitingStep[] }
+export interface FlowInsights {
+  flows: { total: number; by_status: Record<string, number> }
+  templates: { key: string; name: string; flows: number; started: number; done: number; completion_rate: number | null; median_hours_to_done: number | null }[]
+  steps: { total: number; late: number; most_late: { kind: string; key: string; late: number }[] }
+}
+
+/** Pings and channels: how a person is reached (backend app/pings). */
+export type NotificationChannelKind = 'in_app' | 'email' | 'slack' | 'teams' | 'push' | 'whatsapp' | 'sms' | 'voice'
+export interface LadderRung { channels: NotificationChannelKind[]; wait: number }
+export type LadderMap = Record<string, Partial<Record<'low' | 'normal' | 'high', LadderRung[]>>>
+export interface NotificationPrefs {
+  timezone: string; quiet_hours: { start: string; end: string } | null; per_kind: LadderMap; digest_at: string
+  paused_until: string | null; muted_meenoes: Record<string, string>; reply_max_stakes: 'low' | 'medium' | 'high'; customized: boolean
+}
+export interface NotificationChannel {
+  id: string; kind: NotificationChannelKind; label: string; hint: string; status: 'pending' | 'active' | 'revoked'; verified: boolean
+  privileges: { notify: boolean; reply: boolean; authorize: boolean }; priority: number; assurance: 'low' | 'medium' | 'high'
+  can_reply: boolean; full_card: boolean; created_at: string
+}
+export interface AvailableChannel {
+  kind: NotificationChannelKind; label: string; assurance: 'low' | 'medium' | 'high'; can_reply: boolean; full_card: boolean
+  user_managed: boolean; configured: boolean; available: boolean
+}
+export interface NotificationsOverview {
+  prefs: NotificationPrefs; channels: NotificationChannel[]; available: AvailableChannel[]
+  defaults: Record<'low' | 'normal' | 'high', LadderRung[]>; stakes: ('low' | 'medium' | 'high')[]
+}
+export interface LadderPreviewStep { rung: number; at_minute: number; channels: NotificationChannelKind[]; owner_notice?: boolean }
+
+/** Prep: guided preparation before a mandate (backend app/prep). Only the person themselves ever receives this. */
+export type PrepMode = 'form' | 'chat' | 'voice'
+export type PrepStatus = 'none' | 'started' | 'answering' | 'drafted' | 'confirmed'
+export interface PrepQuestion {
+  id: string; topic: string; text: string; type: 'notes' | 'rank' | 'number' | 'text' | 'choice' | 'yes_no'; options: string[]
+  field: string; purpose: string; required: boolean; decision_id: string
+}
+export interface PrepSource { id: string; kind: string; title: string; included: boolean; always?: boolean }
+export interface PrepDraftField {
+  id: string; field: 'priorities' | 'red_line' | 'term_limit' | 'rule' | 'notes' | 'stakes_above'; value: unknown
+  origin: 'stated' | 'inferred' | 'suggested'; source: string; question_id: string; accepted: boolean
+}
+export interface PrepScenario { id: string; kind: 'option' | 'edge'; prompt: string; agent_would: string; question_id: string; ok?: boolean | null }
+export interface PrepReadback { summary: string; scenarios: PrepScenario[]; all_ok: boolean }
+export interface PrepSession {
+  id?: string; meenoe_id: string; status: PrepStatus; mode: PrepMode; modes_used: PrepMode[]; plan_source: 'standard' | 'assistant'
+  plan_note: string; questions: PrepQuestion[]; answers: Record<string, unknown>; current: PrepQuestion | null
+  sources: PrepSource[]; transcript: { role: 'person' | 'assistant'; text: string; at: string }[]
+  draft: { fields: PrepDraftField[] } | null; readback: PrepReadback | null
+  mail: { enabled: boolean; connected: 'google' | 'microsoft' | null; can_connect: ('google' | 'microsoft')[]; count: number }
+  voice: { configured: boolean; notice_given: boolean }
+}
+export interface VoiceTurn {
+  transcript: string; reply: string; answered: string | null; done: boolean; session: PrepSession
+  audio: string | null; mime: string | null; speech_error: string | null
+}
+export interface PrepChatResult { reply: string; answered: string | null; done: boolean; session: PrepSession }
+// ----------------------------------------------------------------------------------------------- setup assistant, series, templates
+export interface RecurrenceRule {
+  freq: 'daily' | 'weekly' | 'monthly'
+  interval: number
+  /** Monday is 0, Sunday is 6 */
+  weekdays?: number[]
+  day_of_month?: number
+  time: string
+  tz: string
+}
+export interface SuggestedConstraint {
+  kind: ConstraintKind
+  params: Record<string, unknown>
+  label: string
+  /** the owner's own words this came from */
+  quote: string
+  reason: string
+  suggested: true
+}
+export interface SetupDraftDecision {
+  title: string
+  description: string
+  decision_type: string
+  options: { label: string; detail?: string; amount?: number; term_months?: number }[]
+  decider_id?: string
+}
+export interface SetupDraft {
+  title: string
+  objective: string
+  agenda: string[]
+  format: FormatName
+  format_config: Record<string, unknown>
+  duration_minutes: number
+  start_time: string | null
+  decisions: SetupDraftDecision[]
+  invitees: { user_id: string; name?: string; email?: string; authority_level: Authority }[]
+  unmatched: string[]
+  suggested_constraints: SuggestedConstraint[]
+  live_recommended: boolean
+  live_reason: string
+  notes: string[]
+  source: { drafted_by?: 'assistant' | 'offline'; template_id?: string }
+  suggested_rule?: RecurrenceRule | null
+}
+export interface TemplateRow {
+  id: string
+  name: string
+  shared: boolean
+  owner_id: string
+  mine: boolean
+  title: string
+  format: FormatName
+  decisions: number
+  invitees: number
+  created_at: string | null
+}
+export interface SeriesRow {
+  id: string
+  title: string
+  owner_id: string
+  rule: RecurrenceRule
+  describe: string
+  next_start: string
+  lead_hours: number
+  active: boolean
+  last_meenoe_id: string | null
+  last_error: string | null
+  format: FormatName
+  invitees: number
+  decisions: number
+}
+export interface RecurrencePreview {
+  rule: RecurrenceRule
+  describe: string
+  next: string[]
+}
+// ----------------------------------------------------------------------------------------------- measurement
+export interface ShadowComparison {
+  decision_id: string
+  title: string
+  recorded: boolean
+  real_option_id: string | null
+  recorded_before_card: boolean | null
+  card_kind: 'recommendation' | 'disagreement' | null
+  recommended_option_id: string | null
+  /** null: nothing to compare (no card yet, a split card, or no recorded outcome) */
+  matched: boolean | null
+}
+export interface ShadowView {
+  shadow: boolean
+  comparisons: ShadowComparison[]
+}
+export interface TypeShadow {
+  meenoes: number
+  compared: number
+  needed: number
+  measured: boolean
+  scored?: number
+  agreement_rate?: number | null
+  before_card_share?: number | null
+}
+export interface TypeInsight {
+  format: FormatName
+  meenoes: number
+  /** closed decisions (or closed Meenoes for formats that do not decide) */
+  closed: number
+  needed: number
+  measured: boolean
+  decided?: number
+  agreement_rate?: number | null
+  recommendation_share?: number | null
+  minutes_returned?: number
+  flows?: { started: number; done: number; completion_rate: number | null }
+  ping_response?: { channel: string; answered: number; median_minutes: number | null }[]
+  shadow: TypeShadow
+}
+export interface TypeInsights {
+  min_evidence: number
+  types: TypeInsight[]
+}
+// ----------------------------------------------------------------------------------------------- models, voice and tunable numbers
+export type StationGroup = 'agents' | 'formats' | 'assistants' | 'judges'
+export interface AiStation {
+  name: string
+  group: StationGroup
+  /** the organization's own model for this station, or "" */
+  model: string
+  /** the model it uses when none is set */
+  default: string
+}
+export interface AiEndpointView {
+  base_url: string
+  model: string
+  language?: string
+  voice?: string
+  base_url_custom: boolean
+  model_custom: boolean
+  language_custom?: boolean
+  voice_custom?: boolean
+  has_api_key: boolean
+  platform_available: boolean
+}
+export interface AiSettings {
+  default_model: string
+  default_text_model_id?: string | null
+  provider: string
+  own_provider: boolean
+  stations: AiStation[]
+  groups: StationGroup[]
+  temperature: number | null
+  timeout_seconds: number | null
+  platform: { temperature: number; timeout_seconds: number }
+  speech: { enabled: boolean; platform_provider: string; stt_model_id?: string | null; tts_model_id?: string | null; stt: AiEndpointView; tts: AiEndpointView }
+  updated_by: string | null
+  updated_at: string | null
+}
+/** Present and empty clears; absent keeps. `api_key` absent keeps the stored key, "" removes it. */
+export interface AiEndpointInput {
+  base_url?: string
+  model?: string
+  language?: string
+  voice?: string
+  api_key?: string
+}
+export interface AiSettingsInput {
+  station_models?: Record<string, string>
+  default_text_model_id?: string | null
+  stt_model_id?: string | null
+  tts_model_id?: string | null
+  temperature?: number | null
+  timeout_seconds?: number | null
+  speech_enabled?: boolean
+  stt?: AiEndpointInput
+  tts?: AiEndpointInput
+}
+export interface AiCheck {
+  ok: boolean
+  provider?: string
+  model?: string
+  ms?: number
+  note?: string
+  error?: string
+  bytes?: number
+  heard?: string
+}
+export interface AppSettingRow {
+  key: keyof OrgSettings & string
+  group: 'measurement' | 'notifications' | 'setup'
+  kind: 'int' | 'float'
+  min: number
+  max: number
+  default: number
+  value: number
+  custom: boolean
+}
+// ----------------------------------------------------------------------------------------------- providers and the model catalog
+export type ModelKind = 'text' | 'stt' | 'tts'
+export interface ProviderRow {
+  /** "default" is the provider the organization already had: its own endpoint, or the platform's */
+  id: string
+  name: string
+  kind: 'openai' | 'ollama'
+  base_url: string
+  has_api_key: boolean
+  enabled: boolean
+  editable: boolean
+  own?: boolean
+  models_checked_at: string | null
+  discovered: number
+}
+export interface ProviderInput {
+  name: string
+  kind: 'openai' | 'ollama'
+  base_url: string
+  api_key?: string
+}
+export interface CatalogModel {
+  id: string
+  provider_id: string
+  provider_name: string
+  model_id: string
+  kind: ModelKind
+  label: string
+  enabled: boolean
+  user_selectable: boolean
+  options: { language?: string; voice?: string }
+  /** how many agents in open Meenoes and organization settings use it */
+  in_use: number
+}
+export interface DiscoveredModel {
+  id: string
+  /** what it is probably for; "other" is embeddings, images and the like */
+  kind: ModelKind | 'other'
+  /** the kinds already in the catalog */
+  added: ModelKind[]
+}
+export interface ModelItemInput {
+  model_id: string
+  kind: ModelKind
+  label?: string
+  user_selectable?: boolean
+  options?: { language?: string; voice?: string }
+}
+export interface SelectableModel {
+  id: string
+  label: string
+  model_id: string
+  provider_name: string
+}
+/** Built-in follow-ups: polls, courses with grading, signature requests (backend app/services/polls.py, courses.py, signatures.py). */
+export type PollKind = 'single' | 'multi' | 'approval'
+export type PollRule = 'plurality' | 'majority' | 'unanimous' | 'threshold'
+export type PollStatus = 'open' | 'closed' | 'cancelled'
+export interface PollOption { id: string; label: string }
+export type PollOutcome = 'winner' | 'selected' | 'passed' | 'rejected' | 'tie' | 'no_votes' | 'no_quorum' | 'no_majority' | 'not_unanimous' | 'below_threshold'
+export interface PollResult {
+  rule: PollRule; kind: PollKind; counts: Record<string, number>; percent: Record<string, number>; base: number; turnout: number
+  eligible: number; abstained: number; turnout_percent: number; quorum: number; quorum_met: boolean; winner: string | null
+  selected: string[]; leaders: string[]; outcome: PollOutcome
+}
+export interface Poll {
+  id: string; meenoe_id: string; flow_step_id: string | null; title: string; detail: string; kind: PollKind; options: PollOption[]
+  max_choices: number; secret: boolean; allow_change: boolean; show_progress: boolean; auto_close: boolean; rule: PollRule
+  threshold: number | null; quorum: number; status: PollStatus; closes_at: string | null; closed_at: string | null; closed_reason: string
+  created_by: string; created_by_name: string | null; created_at: string; content_hash: string
+  eligible: boolean; voters: number; voted: number; voted_ids: string[]; have_voted: boolean
+  my_vote: { options: string[]; receipt: string; revision: number; cast_at: string; updated_at: string } | null
+  result: PollResult | null; running?: PollResult; votes: { user_id: string; name: string; options: string[] }[] | null
+  pending: { user_id: string; name: string }[] | null
+}
+export interface PollInput {
+  title: string; detail?: string; kind: PollKind; options: string[]; max_choices?: number; secret?: boolean; allow_change?: boolean
+  show_progress?: boolean; auto_close?: boolean; rule: PollRule; threshold?: number | null; quorum?: number; voters?: string[] | null
+  closes_at?: string | null
+}
+export type QuestionType = 'single' | 'multi' | 'true_false' | 'short'
+export interface CourseModule { id: string; title: string; body: string; minutes: number }
+export interface CourseQuestion {
+  id: string; type: QuestionType; prompt: string; options: PollOption[]; points: number; partial: boolean
+  /** the key: only the owner and graders, or a learner once `reveal` allows it */
+  correct?: string[]; explanation?: string; rubric?: string; model_answer?: string
+  module_id?: string | null; suggested?: boolean
+}
+export type CourseStatus = 'draft' | 'published' | 'closed' | 'cancelled'
+export type EnrollmentStatus = 'assigned' | 'in_progress' | 'awaiting_grade' | 'passed' | 'failed' | 'expired'
+export type RevealMode = 'after_submit' | 'after_pass' | 'after_close' | 'never'
+export interface AttemptQuestion {
+  question_id: string; answer: string | string[] | undefined; max: number; points: number | null; correct?: boolean
+  feedback?: string; suggestion?: { points: number; reason: string }
+}
+export interface CourseAttempt {
+  id: string; course_id: string; user_id: string; number: number; status: 'needs_grading' | 'graded'; points: number | null
+  max_points: number; percent: number | null; passed: boolean | null; graded_by: string | null; graded_at: string | null
+  submitted_at: string; questions: AttemptQuestion[]; name?: string
+}
+export interface CourseEnrollmentView {
+  id: string; user_id: string; name: string; status: EnrollmentStatus; modules_done: string[]; attempts_used: number
+  best_percent: number | null; started_at: string | null; finished_at: string | null; certificate: string | null
+  can_attempt?: boolean
+}
+export interface CourseStats {
+  learners: number; assigned: number; in_progress: number; awaiting_grade: number; passed: number; failed: number; expired: number
+  resolved: number; average_percent: number | null; pass_rate: number | null
+}
+export interface Course {
+  id: string; meenoe_id: string; flow_step_id: string | null; title: string; summary: string; status: CourseStatus
+  pass_percent: number; max_attempts: number; require_modules: boolean; reveal: RevealMode; due_at: string | null
+  published_at: string | null; closed_at: string | null; content_hash: string; created_by: string; created_by_name: string | null
+  learners: string[]; graders: string[]; has_quiz: boolean; max_points: number; is_grader: boolean; is_owner: boolean
+  is_learner: boolean; modules: CourseModule[]; questions: CourseQuestion[]; question_count: number
+  mine: CourseEnrollmentView | null; attempts: CourseAttempt[]; roster: CourseEnrollmentView[] | null
+  suggested_questions: CourseQuestion[] | null; draft_questions?: CourseQuestion[] | null; pending_grading?: CourseAttempt[]
+  stats: CourseStats | null
+}
+export interface QuestionInput {
+  id?: string; type: QuestionType; prompt: string; points?: number; partial?: boolean; explanation?: string
+  options?: { label: string; correct?: boolean }[]; answer?: boolean; rubric?: string; model_answer?: string
+}
+export interface CourseInput {
+  title: string; summary?: string; modules: { title: string; body: string; minutes?: number }[]; questions?: QuestionInput[]
+  pass_percent?: number; max_attempts?: number; require_modules?: boolean; reveal?: RevealMode; learners?: string[] | null
+  graders?: string[]; due_at?: string | null; publish?: boolean
+}
+export interface Certificate {
+  course_id: string; title: string; learner: string; issued_by: string | null; percent: number; issued_at: string
+  content_hash: string; hash: string; valid: boolean; meenoe_id: string
+}
+export type SignatureStatus = 'open' | 'completed' | 'declined' | 'expired' | 'cancelled'
+export interface Signer {
+  user_id: string; name: string; role: string; state: 'pending' | 'queued' | 'signed' | 'declined'; at: string | null
+  typed_name: string | null; seal: string | null; reason: string | null
+}
+export interface SignatureRequest {
+  id: string; meenoe_id: string; flow_step_id: string | null; title: string; body: string; body_hash: string
+  source: 'text' | 'minutes'; ordered: boolean; status: SignatureStatus; due_at: string | null; created_by: string
+  created_by_name: string | null; created_at: string; closed_at: string | null; closed_reason: string
+  evidence_hash: string | null; signers: Signer[]; is_signer: boolean; can_sign: boolean; my_state: Signer['state'] | null; signed: number
+}
+export interface SignatureCheck {
+  request_id: string; ok: boolean; body_ok: boolean; evidence_ok: boolean; status: SignatureStatus; body_hash: string
+  evidence_hash: string | null; reason: string | null
+  signatures: { user_id: string; name: string | null; action: string | null; seal_ok: boolean; in_ledger: boolean; row_present: boolean; ledger_matches: boolean }[]
+}
+export interface SignatureInput {
+  title: string; body?: string; source: 'text' | 'minutes'; signers: (string | { user_id: string; role?: string })[]
+  ordered?: boolean; due_at?: string | null
+}
+export interface MeenoeFollowups { meenoe_id: string; can_create: boolean; polls: Poll[]; courses: Course[]; signatures: SignatureRequest[] }
+export interface MyFollowups {
+  polls: { id: string; meenoe_id: string; meenoe_title: string; title: string; closes_at: string | null }[]
+  signatures: { id: string; meenoe_id: string; meenoe_title: string; title: string; due_at: string | null }[]
+  courses: { id: string; meenoe_id: string; meenoe_title: string; title: string; due_at: string | null; status: EnrollmentStatus }[]
+  grading: { id: string; meenoe_id: string; meenoe_title: string; title: string; count: number }[]
+  count: number
+}

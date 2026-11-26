@@ -12,6 +12,8 @@ import { RelTime } from '../components/ui'
 import type { MandateInput, TrustSuggestion } from '../types'
 import { useTranslation } from 'react-i18next'
 import { dropSuggestion, useQueuedSuggestions } from '../lib/suggestions'
+import { PrepWizard } from '../components/prep/PrepWizard'
+import { AgentModelSection } from '../components/ai/AgentModelPicker'
 
 /** A list of short strings the principal edits one per row. */
 function ListEditor({ label, hint, items, onChange, placeholder, disabled, testid, noun }: {
@@ -129,6 +131,7 @@ export default function Mandate() {
   const [rules, setRules] = useState<string[]>([])
   const [notes, setNotes] = useState('')
   const [threshold, setThreshold] = useState('')
+  const [agentModel, setAgentModel] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [seed, setSeed] = useState<{ n: number; notes?: string; redLine?: string; priority?: string }>({ n: 0 })
   useBreadcrumbs([{ label: t('nav.meenoes'), to: '/meenoes' }, { label: meenoe.data?.title ?? t('meenoe.fallbackTitle'), to: `/meenoes/${id}` }, { label: t('mandate.crumb') }])
@@ -139,12 +142,14 @@ export default function Mandate() {
     setRules(mine.data.rules ?? [])
     setNotes(mine.data.preferences?.notes ?? '')
     setThreshold(mine.data.escalation_thresholds?.stakes_above?.toString() ?? '')
+    setAgentModel(mine.data.agent_model_id ?? null)
     setLoaded(true)
   }, [mine.data, loaded])
   const body = (): MandateInput => ({
     preferences: { priorities, red_lines: redLines, notes },
     rules,
     escalation_thresholds: threshold ? { stakes_above: Number(threshold) } : {},
+    agent_model_id: agentModel,
   })
   const done = () => { qc.invalidateQueries({ queryKey: ['mandate', id] }); qc.invalidateQueries({ queryKey: ['meenoe', id] }); qc.invalidateQueries({ queryKey: ['meenoes'] }) }
   const save = useMutation({ mutationFn: () => api.saveMandate(id, body()), onSuccess: () => { done(); toast(t('mandate.saved'), 'success') } })
@@ -201,6 +206,7 @@ export default function Mandate() {
         <div className="min-w-0 space-y-4">
           {me && me.agent_state === 'frozen' && <Notice tone="warning">{t('mandate.frozen')}</Notice>}
           {(save.error || lock.error) && <Notice tone="danger" role="alert">{((save.error ?? lock.error) as Error).message}</Notice>}
+          {!locked && meenoe.data.status === 'setup' && <PrepWizard meenoeId={id} onConfirmed={() => { done(); setLoaded(false) }} />}
           {(!locked || running) && <QueuedSuggestions onApply={apply} />}
           {running && <AmendPanel key={seed.n} id={id} current={{ priorities: mine.data.preferences?.priorities ?? [] }} seed={seed} onDone={done} />}
           <Panel className="divide-y divide-border [&>section]:p-5">
@@ -219,6 +225,7 @@ export default function Mandate() {
                 <Input type="number" min={0} inputMode="numeric" value={threshold} disabled={locked} data-testid="threshold" onChange={(e) => setThreshold(e.target.value)} placeholder="100000" className="max-w-[12rem] tabular-nums" />
               </Field>
             </Section>
+            <AgentModelSection value={agentModel} onChange={setAgentModel} disabled={locked} />
             <Section title={t('mandate.notes')} description={t('mandate.notesHint')}>
               <Field label={t('mandate.notesLabel')}>
                 <Textarea rows={4} value={notes} disabled={locked} onChange={(e) => setNotes(e.target.value)} placeholder={t('mandate.notesExample')} />

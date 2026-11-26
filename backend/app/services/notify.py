@@ -53,6 +53,9 @@ def meenoe_invitation(org_id: str, user_id: str, meenoe_title: str, meenoe_id: s
 
 
 def card_waiting(org_id: str, user_id: str, decision_title: str) -> None:
+    from ..pings.prefs import has_custom  # their own ladder decides when e-mail goes out
+    if org_id and has_custom(org_id, user_id):
+        return
     with session_scope() as s:
         user = s.get(User, user_id)
     if user and user.status == "active":

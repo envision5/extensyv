@@ -62,6 +62,7 @@ Each has a test or a command that shows it working.
 | Ledger and audit log chain heads, keyed MAC, migration `0004` with backfill | `tests/test_chain_heads.py`, `alembic upgrade head && alembic check && alembic downgrade base`, backfill checked on a populated database |
 | A chain with events and no head is an error; appends to it are refused; anchoring is explicit (`anchor-chains`, migration, dev `init_db`) | `tests/test_chain_heads.py` (head removed with newest events, refused append, property test with and without the head) |
 | A whole chain cannot vanish: Meenoes are registered in the audit chain at creation, and `verify` reports `missing`, `meenoe_removed` and `unregistered` | `tests/test_chain_heads.py` (whole ledger removed, Meenoe and chain removed, audit chain wiped, legitimate purge, registration of old Meenoes) |
+| Reserved actions: registry with a four-class floor, declared capabilities, a gate that holds or denies, personal and organization lists, migration `0005` | `tests/test_reserved.py` (floor cannot change, undeclared refused, judge failure holds, only `services/decisions.py` closes decisions), `ReservedList.test.tsx`, `alembic upgrade head && alembic check` |
 | Corrupted LLM prompts restored, guard test added | `tests/test_prompts_and_cards.py` |
 | Split cards always read "No consensus" (set in code, shown in the UI) | `test_a_split_card_never_carries_a_recommendation_whatever_the_model_wrote`, `Card.test.tsx` |
 | One shared definition of hours returned this month (UTC month), used by the sidebar and Insights | `lib/timeReturned.test.ts` |
@@ -69,7 +70,52 @@ Each has a test or a command that shows it working.
 | `LICENSE` (MIT), `.gitmodules` for SwarmChat, `.kiro/` no longer ignored | repository root |
 | README corrected: live-model claim, demo script, submodule clone | `README.md` |
 
+## Changes made to replace any kind of meeting
+Spec: `.kiro/specs/meeting-replacement`. Seven phases, each with tests, a migration where it adds tables, and strings in English and Spanish.
+| Phase | What it adds | Evidence |
+|---|---|---|
+| 1 Reserved actions | See the section above | `tests/test_reserved.py` |
+| 2 Flows | Follow-through after a decision, anchored to the ledger | `tests/test_flows_engine.py`, `Flows.test.tsx`, migration `0006` |
+| 3 Pings | Channels with privileges, a ladder per urgency, replies in messages, web push | `tests/test_pings.py`, `lib/notifications.test.ts`, migration `0007` |
+| 4 Prep | Guided preparation by form, chat or voice, readback with cases | `tests/test_prep.py`, `PrepWizard.test.tsx`, migration `0008` |
+| 5 Speech and mail | Transcription and speech with no audio kept, read-only mail previews | `tests/test_prep_voice_mail.py`, migration `0009` |
+| 6 Setup | Describe a meeting, recurring Meenoes, templates | `tests/test_setup.py`, `Setup.test.tsx`, `SeriesList.test.tsx`, migration `0010` |
+| Models and voice | A model per station, temperature and wait, speech to text and text to speech services, tunable numbers with limits, and a development database that adds missing columns | `tests/test_ai_settings.py`, `tests/test_dev_schema.py`, `Ai.test.tsx`, migration `0012` |
+| Provider catalog | Several providers, models found from each provider's own list for text, speech to text and text to speech, and a member's choice of model for their agent | `tests/test_ai_catalog.py`, `Ai.test.tsx`, migration `0013` |
+| 7 Measurement | Shadow runs and Insights by meeting type with an evidence gate | `tests/test_measure.py`, `Measure.test.tsx`, migration `0011` |
+| Teaching, voting and signing | The `learning` format, and polls, courses with grading and signature requests, as Activities on a Meenoe and as flow steps (`poll`, `course`, `signature`) | `tests/test_learning_format.py`, `tests/test_polls.py`, `tests/test_courses.py`, `tests/test_signatures.py`, `tests/test_followup_flows.py`, migration `0014` |
+
+## What the PostgreSQL runs found
+
+The whole backend suite (601 tests) now runs against a real PostgreSQL 17 with the restricted application role, so
+row-level security is enforced rather than assumed. That run found three defects that SQLite cannot see, and all
+three are fixed:
+
+- Migration `0014` created the seven follow-up tables without calling `_rls_up()`, so they had no policy and the
+  application role could read every tenant's rows. `tests/test_rls.py::test_every_tenant_table_has_row_level_security`
+  now enumerates every table with an `org_id` and fails on any one without a policy.
+- Migration `0002` grants UPDATE to every table created afterwards, so the "never edited" promise on the ledger, the
+  audit log and a shadow comparison was silently void. Each of them now has an explicit `REVOKE UPDATE`, checked by
+  `tests/test_rls.py::test_the_app_role_cannot_update_a_row_that_must_not_change`.
+- The application role could not UPDATE the signed columns of a signature, but erasing a person still has to clear the
+  free-text reason of a decline, so that one column is granted by column and the rest stays immutable.
+
+The suite is green on both databases: 581 passed and 20 skipped on SQLite (the 20 are the PostgreSQL-only tests), 601
+passed and none skipped on PostgreSQL. The Alembic cycle (`upgrade` → `downgrade base` → `upgrade head` → `alembic
+check`) is clean on both.
+
+## After the Kiro sessions
+
+The learning, polling and signing workstream, and the PostgreSQL verification above, were done after the last Kiro
+session, in a different assistant (MiniMax Code) — the Kiro transcripts cover the earlier build, not this part. The
+steering files were used as written and extended: `.kiro/steering/invariants.md` gained the rules for the follow-up
+work (a signature is never updated, a poll never closes a decision, a tamper test acts as the database owner) and, on
+26 Nov, the rules that the clock must never repeat a reading and that a deadline sweep must be given an explicit
+clock. Every one of those rules is enforced by a test.
+
+Not exercised against real providers: Twilio, web push services, speech providers, Gmail and Microsoft Graph mail.
+The PostgreSQL path is no longer on that list; it was run in full on 26 Nov.
 ## Third-party code
 
 SwarmChat (MIT, git submodule), a fork of DeepSeek Harness (MIT; only our patches are in `harness/patches`), SearXNG (run
-as a container), and the open-source libraries in `backend/pyproject.toml` and `frontend/package.json`.
+as a container), Twilio (WhatsApp, SMS and voice, called over its REST API, no SDK), the Web Push standards (RFC 8291, 8188 and VAPID, implemented in-house), a speech provider you configure, Gmail and Microsoft Graph (read-only mail scopes), and the open-source libraries in `backend/pyproject.toml` and `frontend/package.json`.

@@ -7,6 +7,8 @@ import { api, isAdminRole, useMe, useMyId } from '../api/client'
 import { ActionItemDialog, ActionItemsTable, ACTION_STATUSES, isOverdue } from '../components/actions/ActionItems'
 import { DocSearch, DocumentsTable, DriveImport, Uploader, useFileProviders } from '../components/documents/Documents'
 import { Button, Panel, PanelHeader, Section, Select } from '../components/ui'
+import { MeenoeFlows } from '../components/flows/Flows'
+import { MeenoeFollowUps } from '../components/followups/FollowUps'
 import { useMeenoe } from './MeenoePage'
 
 /** The Meenoe's action items: proposals to accept, owners, due dates, status, tracker links. */
@@ -76,4 +78,15 @@ export function MeenoeDocuments() {
       </Panel>
     </div>
   )
+}
+/** What follows the Meenoe: the flow of steps, who does them, what is held for a person. */
+export function MeenoeFlow() {
+  const { id = '' } = useParams()
+  return <MeenoeFlows meenoeId={id} />
+}
+/** Polls, courses with grading and documents to sign: the built-in follow-ups people do themselves. */
+export function MeenoeFollowUpsTab() {
+  const { id = '' } = useParams()
+  const { data: m } = useMeenoe(id)
+  return m ? <MeenoeFollowUps meenoe={m} /> : null
 }

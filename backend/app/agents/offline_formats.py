@@ -20,12 +20,18 @@ from .format_schemas import (
     DigestDecision,
     DigestInput,
     DigestOutput,
+    DraftQuestion,
     FormatTask,
+    GradeInput,
+    GradeOutput,
+    GradeSuggestion,
     Idea,
     IdeasOutput,
     ItemScore,
     PrepOutput,
     ProposedAction,
+    QuizInput,
+    QuizOutput,
     RetroOutput,
     ScoreOutput,
     ShortlistOption,
@@ -409,3 +415,82 @@ def offline_agenda(inp: AgendaInput, ctx: FormatContext) -> AgendaOutput:
 __all__ = ["cluster_ideas", "offline_agenda", "offline_briefing", "offline_critique", "offline_digest", "offline_ideas",
            "offline_prep", "offline_retro", "offline_scores", "offline_status", "offline_themes", "parse_update",
            "priorities", "similar", "topic_of"]
+
+# ----------------------------------------------------------------------------------------------- learning
+STUDY_CHECKS = {
+    "cost": (("cost", "price", "budget", "fee"), "Does the material say what it costs to apply this?"),
+    "speed": (("deadline", "timeline", "days", "weeks", "by when"), "How soon are people expected to apply this?"),
+    "optionality": (("optional", "alternative", "flexib", "choose"), "Where may people choose a different approach?"),
+    "risk": (("risk", "compliance", "policy", "safety", "legal"), "Which risks or policies in the material apply to my work?"),
+}
+SENTENCES = re.compile(r"(?<=[.!?])\s+")
+LESSON_TERM = re.compile(r"[A-Za-z][A-Za-z-]{5,}")
+def material_of(ctx: FormatContext) -> list[dict]:
+    mods = ctx.config.get("modules")
+    return [m for m in mods if isinstance(m, dict)] if isinstance(mods, list) else []
+def offline_study(inp: FormatTask, ctx: FormatContext) -> BriefingReviewOutput:
+    """Read the lessons against the principal's priorities: what would they need answered before they can use this?"""
+    m = ctx.mandate(inp.user_id)
+    mods = material_of(ctx)
+    text = " ".join(f"{x.get('title', '')} {x.get('body', '')}" for x in mods)
+    low = text.lower()
+    questions = [q for t in priorities(m) for kws, q in [STUDY_CHECKS[t]] if not any(k in low for k in kws)]
+    first = next((s for x in mods for s in SENTENCES.split(str(x.get("body", "")).strip()) if s), ctx.title)
+    return BriefingReviewOutput(understanding=f"{m.name}'s agent read the material as: {_short(first, 160)}",
+                                questions=questions, concerns=[])
+def _key_term(sentence: str) -> str | None:
+    cands = [w for w in LESSON_TERM.findall(sentence) if w.lower() not in STOP]
+    return max(cands, key=len) if cands else None
+def offline_quiz(inp: QuizInput, ctx: FormatContext) -> QuizOutput:
+    """Questions made only from sentences in the lessons: a fill-in-the-blank with the lesson's own terms as options,
+    or a true statement to confirm. Never invented facts."""
+    per_module: list[list[tuple[str, str]]] = []
+    for m in inp.modules:
+        sents = [s.strip() for s in SENTENCES.split(str(m.get("body", "")).strip())]
+        per_module.append([(str(m.get("id")), s) for s in sents if 6 <= len(s.split()) <= 30])
+    pool: list[tuple[str, str]] = []
+    for i in range(max((len(p) for p in per_module), default=0)):  # one sentence from each module in turn
+        pool += [p[i] for p in per_module if i < len(p)]
+    all_terms = list(dict.fromkeys(t for _, s in pool if (t := _key_term(s))))
+    out: list[DraftQuestion] = []
+    for module_id, sent in pool:
+        if len(out) >= inp.count:
+            break
+        term = _key_term(sent)
+        if not term:
+            continue
+        blank = sent.replace(term, "_____", 1)
+        if any(similar(blank, e, 0.8) for e in inp.existing) or any(similar(blank, q.prompt, 0.8) for q in out):
+            continue
+        others = [t for t in all_terms if t.lower() != term.lower()][:3]
+        if len(others) >= 2:
+            options = [term] + others
+            k = len(sent) % len(options)  # rotate so the answer is not always first
+            options = options[k:] + options[:k]
+            out.append(DraftQuestion(type="single", prompt=f"Fill in the blank: {blank}", options=options, correct=[term],
+                                     explanation=f"The lesson says: {sent}", module_id=module_id))
+        else:
+            out.append(DraftQuestion(type="true_false", prompt=f"True or false: {sent}", answer=True,
+                                     explanation="This sentence comes from the lesson.", module_id=module_id))
+    if not out and inp.modules:
+        m = inp.modules[0]
+        out.append(DraftQuestion(type="short", prompt=f"In your own words, explain the main idea of \"{m.get('title', '')}\".",
+                                 rubric="Covers the main points of the lesson.", model_answer=_short(str(m.get("body", "")), 400),
+                                 module_id=str(m.get("id"))))
+    return QuizOutput(questions=out[: max(1, inp.count)])
+def offline_grade(inp: GradeInput, ctx: FormatContext) -> GradeOutput:
+    """Points from how many of the key terms in the model answer the learner used. Only a suggestion. With no model answer
+    or rubric to compare against, no suggestion is made: a grader decides."""
+    out: list[GradeSuggestion] = []
+    for it in inp.items:
+        answer = str(it.get("answer", ""))
+        key = words(str(it.get("model_answer") or "")) or words(str(it.get("rubric") or ""))
+        top = float(it.get("max_points", 1))
+        if not answer.strip():
+            out.append(GradeSuggestion(question_id=str(it["question_id"]), points=0, reason="No answer was given."))
+        elif key:
+            hit = len(key & words(answer))
+            pts = min(top, round(hit / len(key) * top * 2) / 2)
+            out.append(GradeSuggestion(question_id=str(it["question_id"]), points=pts,
+                                       reason=f"The answer uses {hit} of {len(key)} key terms from the model answer."))
+    return GradeOutput(suggestions=out)

@@ -337,6 +337,8 @@ def notify_if_open(decision_id: str, now: datetime | None = None) -> bool:
         s.add(d)
         s.commit()
         m = s.get(Meenoe, d.meenoe_id)
+        if m is None:
+            return False  # the Meenoe was removed out of band: nobody to notify
         roll = eligible_voters(s, d)
         users = [u for u in s.exec(select(User).where(User.id.in_(roll))).all() if u.status == "active"]
         org_id, title, meenoe_id = m.org_id, d.title, d.meenoe_id

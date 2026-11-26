@@ -1,14 +1,22 @@
 {
   "fallbackTitle": "Meenoe",
   "loadFailed": "Este Meenoe no se ha cargado",
+  "ghost": {
+    "setup": "Nadie tiene que sentarse en una sala para esto. Los agentes esperan los mandatos.",
+    "locked": "Los mandatos están sellados. Los agentes siguen desde aquí.",
+    "running": "Los agentes lo discuten. Solo te necesitan cuando hay algo que decidir.",
+    "closed": "Resuelto. El registro queda en el libro de decisiones y puedes revisarlo cuando quieras."
+  },
   "tabsLabel": "Meenoe",
   "tab": {
     "overview": "Resumen",
     "outcome": "Resultado",
     "room": "Sala",
     "actions": "Tareas",
+    "flow": "Seguimiento",
     "documents": "Documentos",
-    "ledger": "Registro"
+    "ledger": "Registro",
+    "followups": "Actividades"
   },
   "toast": {
     "locked": "Todos los mandatos están bloqueados.",

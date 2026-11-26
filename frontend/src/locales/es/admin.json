@@ -8,8 +8,10 @@
     "audit": "Auditoría",
     "settings": "Límites",
     "usage": "Uso",
+    "ai": "Modelos y voz",
     "llm": "Proveedor de modelos",
-    "integrations": "Integraciones"
+    "integrations": "Integraciones",
+    "reserved": "Acciones reservadas"
   },
   "denied": "No tienes acceso a la configuración de la organización",
   "deniedBody": "Se necesita el rol de propietario, administrador o auditor. Pide acceso a un propietario de {{org}} si lo necesitas.",

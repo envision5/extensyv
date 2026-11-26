@@ -8,6 +8,8 @@ import { useMeenoes } from '../api/queries'
 import { ACTION_STATUSES, ActionItemDialog, ActionItemsTable, isOverdue } from '../components/actions/ActionItems'
 import { Button, EmptyState, PageHeader, Panel, Select, cn } from '../components/ui'
 import { useBreadcrumbs } from '../components/shell/crumbs'
+import { WaitingOnMe } from '../components/flows/Flows'
+import { FollowUpsWaiting } from '../components/followups/FollowUps'
 
 /** Follow-ups from the Meenoes: mine or everything I take part in, by status, overdue first in line. */
 export default function ActionItems() {
@@ -53,6 +55,8 @@ export default function ActionItems() {
         meta={<span>{scope === 'mine' ? t('actions.leadMine') : t('actions.leadAll')}{proposed > 0 && ` · ${t('actions.proposedCount', { count: proposed })}`}</span>}
         actions={canCreate && <Button variant="primary" onClick={() => setCreating(true)} data-testid="new-action"><Plus aria-hidden className="h-4 w-4" strokeWidth={1.75} />{t('actions.new')}</Button>}
       />
+      <FollowUpsWaiting />
+      <WaitingOnMe />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div role="radiogroup" aria-label={t('actions.scope')} className="inline-flex rounded-md border border-border-strong bg-panel p-0.5 shadow-panel">
           {seg('scope', 'mine', t('actions.mine'))}{seg('scope', 'all', t('actions.all'))}

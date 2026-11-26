@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from ..db import get_session
 from ..models import LlmUsage, ScimToken, User
-from ..services import audit, orgs
+from ..services import app_settings, audit, orgs
 from ..services.errors import NotFound
 from ..util import iso, random_token, sha256_hex, utcnow
 from .deps import Auth, auth_context, ip_of, require_admin, require_auditor
@@ -21,6 +21,7 @@ Role = Literal["owner", "admin", "member", "auditor"]
 @router.get("")
 def get_org(auth: Auth = Depends(auth_context)):
     out = orgs.org_out(auth.org)
+    out["defaults"] = app_settings.member_defaults(auth.org.settings)  # what forms start from
     if not auth.is_admin:
         out.pop("settings")
         out.pop("external_id")
@@ -32,6 +33,13 @@ class SettingsIn(BaseModel):
     llm_monthly_call_budget: int | None = Field(default=None, ge=1)
     jit_provisioning: bool | None = None
     jit_default_role: Literal["member", "auditor"] | None = None
+    # numbers with limits (services/app_settings.py); null puts the platform's value back
+    insights_min_evidence: int | None = Field(default=None, ge=1, le=100)
+    insights_min_pings: int | None = Field(default=None, ge=1, le=100)
+    trust_minutes_per_action: float | None = Field(default=None, ge=0.1, le=120)
+    ping_escalation_minutes_max: int | None = Field(default=None, ge=5, le=1440)
+    setup_default_duration_minutes: int | None = Field(default=None, ge=5, le=480)
+    setup_default_lead_hours: int | None = Field(default=None, ge=1, le=336)
 
 
 @router.patch("/settings")
@@ -162,6 +170,10 @@ def usage(auth: Auth = Depends(require_admin), s: Session = Depends(get_session)
             "months": [{"month": r.month, "calls": r.calls, "prompt_tokens": r.prompt_tokens,
                         "completion_tokens": r.completion_tokens, "by_station": r.by_station} for r in rows]}
 
+@router.get("/app-settings")
+def app_settings_list(auth: Auth = Depends(require_admin)):
+    """The numbers this organization can tune: the value in force, the platform's value and the limits."""
+    return app_settings.listing(auth.org.settings)
 # ----------------------------------------------------------------------------------------------- own LLM provider
 class LlmConfigIn(BaseModel):
     provider: Literal["openai", "ollama"] = "openai"

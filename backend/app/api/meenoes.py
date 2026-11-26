@@ -40,7 +40,7 @@ def create(body: MeenoeCreate, auth: Auth = Depends(auth_context), s: Session = 
         constraint_list=body.constraints, start_time=body.start_time, duration_minutes=body.duration_minutes,
         invitees=[i.model_dump() for i in body.invitees],
         decision_specs=[d.model_dump() for d in body.decisions], fmt=body.format, effort=body.effort,
-        format_config=body.format_config)
+        format_config=body.format_config, shadow=body.shadow, agent_model_id=body.agent_model_id)
     return svc.meenoe_out(s, m, user.id)
 
 

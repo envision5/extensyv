@@ -38,6 +38,11 @@ class FormatContext:
         """Key for harness sessions and agent tokens (formats have no decision row)."""
         return f"format-{self.meenoe_id}"
 
+    def agent_llm(self, user_id: str):  # noqa: ANN201
+        """The model client for this person's agent: calls go to the model they chose."""
+        from ..llm.choice import AgentLLM
+        view = self.mandates.get(user_id)
+        return AgentLLM(self.llm, view.agent_model if view else None)
     def name(self, user_id: str) -> str:
         return self.names.get(user_id, user_id)
 

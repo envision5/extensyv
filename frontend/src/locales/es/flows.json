@@ -1,0 +1,102 @@
+{
+  "title": "Seguimiento",
+  "lead": "Lo que ocurre después del Meenoe: los pasos, quién los hace y quién espera a quién.",
+  "empty": "Todavía no hay seguimiento para este Meenoe.",
+  "emptyBody": "El seguimiento aparece cuando se toma una decisión o se aprueba un resultado.",
+  "authorizedBy": "Autorizado por {{event}} {{hash}}",
+  "progress": "{{done}} de {{total}} pasos",
+  "owner": "Responsable",
+  "due": "Vence",
+  "overdue": "Vencido",
+  "locked": "Fijo",
+  "unassigned": "Sin asignar",
+  "proposerAbstained": "El asistente no pudo adaptar este plan, así que es la plantilla estándar. Revisa los pasos tú mismo.",
+  "proposerNote": "Asistente: {{note}}",
+  "reservedBy": "Reservado: {{classes}}",
+  "reservedHint": "El software no hace esto. Lo hace una persona, o aprueba el paso exacto.",
+  "noteLabel": "Nota (opcional; solo tú y quien lleva el registro pueden leerla)",
+  "status": {
+    "proposing": "En preparación",
+    "proposed": "Espera tu visto bueno",
+    "active": "En curso",
+    "blocked": "Bloqueado",
+    "done": "Terminado",
+    "cancelled": "Cancelado",
+    "rejected": "Rechazado"
+  },
+  "stepStatus": {
+    "pending": "Espera pasos anteriores",
+    "ready": "Listo",
+    "running": "En ejecución",
+    "waiting": "En espera",
+    "awaiting_human": "Necesita a una persona",
+    "held": "Retenido para una persona",
+    "done": "Hecho",
+    "failed": "Falló",
+    "skipped": "Omitido",
+    "cancelled": "Cancelado"
+  },
+  "kind": {
+    "action_item": "Tarea",
+    "tracker_ticket": "Ticket",
+    "approval": "Aprobación",
+    "check": "Comprobación",
+    "draft_document": "Borrador",
+    "notify": "Aviso",
+    "calendar_event": "Reunión",
+    "publish_minutes": "Acta",
+    "wait": "Espera",
+    "webhook": "Llamada",
+    "spawn_meenoe": "Meenoe de seguimiento",
+    "poll": "Votación",
+    "course": "Curso",
+    "signature": "Firma"
+  },
+  "action": {
+    "accept": "Aceptar seguimiento",
+    "reject": "Rechazar",
+    "cancel": "Cancelar seguimiento",
+    "remove": "Quitar paso",
+    "retry": "Reintentar",
+    "skip": "Omitir este paso"
+  },
+  "answer": {
+    "done": "Marcar como hecho",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "yes": "Sí",
+    "no": "No"
+  },
+  "release": {
+    "approve": "Aprobar exactamente esto",
+    "did_it": "Lo hice yo",
+    "reject": "No hacerlo"
+  },
+  "waitingOnMe": "Esperan por ti",
+  "waitingOnMeHint": "Pasos de un seguimiento que solo tú puedes mover.",
+  "iAmWaitingOn": "Estás esperando",
+  "iAmWaitingOnHint": "Pasos de tus Meenoes que tienen que hacer otras personas.",
+  "nothingWaiting": "Nada espera por ti.",
+  "insights": {
+    "title": "Seguimiento",
+    "lead": "Si las decisiones se convierten en trabajo que se hace.",
+    "flows": "Seguimientos",
+    "started": "Iniciados",
+    "finished": "Terminados",
+    "completion": "Cumplimiento",
+    "median": "Mediana hasta terminar",
+    "hours": "{{count}} h",
+    "lateSteps": "Pasos tardíos",
+    "mostLate": "Los que más se retrasan",
+    "none": "Aún no hay seguimientos.",
+    "notEnough": "Aún sin medir"
+  },
+  "followup": {
+    "poll": "Abrir la votación",
+    "course": "Abrir el curso",
+    "signature": "Abrir el documento",
+    "waitingOn_one": "espera a {{count}} persona",
+    "waitingOn_other": "espera a {{count}} personas",
+    "yourTurn": "te toca"
+  }
+}

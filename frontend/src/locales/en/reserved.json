@@ -1,0 +1,58 @@
+{
+  "title": "Never without me",
+  "hint": "Things your agent and Meenoe never do on their own. They stop and ask you first.",
+  "enforced": "Enforced",
+  "judged": "Judged",
+  "enforcedHint": "Matched by code. It cannot be bypassed.",
+  "judgedHint": "A model reads each step against your words. When it cannot tell, it asks you.",
+  "state": {
+    "floor": "Always",
+    "org": "Your organization",
+    "personal": "You added this",
+    "relaxed": "Off for the organization"
+  },
+  "note": {
+    "floor": "Always reserved for people. Nobody can turn this off.",
+    "org": "Reserved by your organization.",
+    "personal": "On your own list.",
+    "relaxed": "Your organization turned this off. You can still keep it for yourself."
+  },
+  "keepForMe": "Keep for me",
+  "remove": "Remove",
+  "modes": {
+    "human_does": "A person does it",
+    "human_authorizes": "A person can approve it"
+  },
+  "myRules": "My rules",
+  "myRulesHint": "Write what you want to be asked about, in your own words. Only you can read these.",
+  "rulePlaceholder": "For example: never commit us to anything with exclusivity",
+  "ruleLabel": "New rule",
+  "addRule": "Add rule",
+  "noRules": "No rules yet.",
+  "orgRules": "Organization rules",
+  "orgRulesHint": "Apply to everyone. A rule in words is judged, not enforced by code.",
+  "orgNoRules": "No organization rules yet.",
+  "orgTitle": "Reserved actions",
+  "orgLead": "What software never does without a person. Four items are always reserved. You can switch off the others for the whole organization, and every change is audited.",
+  "turnOff": "Turn off",
+  "turnOn": "Turn on",
+  "off": "Off",
+  "on": "On",
+  "classes": {
+    "decide": { "label": "Make a decision", "description": "Choose an option for a decision. Only the decider does." },
+    "vote": { "label": "Cast a vote", "description": "Vote on someone's behalf." },
+    "change_mandate": { "label": "Change a mandate", "description": "Edit what a person told their agent." },
+    "lock_or_unlock_mandate": { "label": "Lock or unlock a mandate", "description": "Lock a mandate, or reopen a locked one." },
+    "authorize_payment": { "label": "Authorize a payment", "description": "Release money." },
+    "approve_spend": { "label": "Approve spending", "description": "Approve a budget or a purchase request." },
+    "sign_document": { "label": "Sign something", "description": "Sign, countersign or e-sign a document." },
+    "commit_contract_terms": { "label": "Commit to contract terms", "description": "Accept or send binding terms." },
+    "send_external_message": { "label": "Send a message outside the organization", "description": "E-mail, chat or post to someone outside." },
+    "share_confidential_externally": { "label": "Share confidential material outside", "description": "Send or publish internal material to someone outside." },
+    "grant_access": { "label": "Grant access", "description": "Give a person or system access to data or tools." },
+    "delete_data": { "label": "Delete data", "description": "Remove records, files or accounts." },
+    "personnel_action": { "label": "Take a personnel action", "description": "Hire, fire, promote, discipline or change pay." },
+    "legal_or_regulatory_filing": { "label": "Make a legal or regulatory filing", "description": "File with a court, regulator or authority." },
+    "production_change": { "label": "Change a production system", "description": "Deploy, migrate or change a live system." }
+  }
+}

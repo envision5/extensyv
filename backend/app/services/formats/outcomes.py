@@ -109,6 +109,7 @@ def approve(meenoe_id: str, actor_id: str, note: str = "") -> FormatOutcome:
     ledger.record(meenoe_id, "outcome_approved", actor_id,
                   {"outcome_id": o.id, "kind": o.kind, "note": crypto.seal(actor_id, note) if note else None})
     hub.publish({"type": "outcome_updated", "outcome_id": o.id, "kind": o.kind, "status": "approved"}, meenoe_id)
+    hooks.emit("outcome_approved", meenoe_id=meenoe_id, outcome_id=o.id, kind=o.kind)
     close_if_done(meenoe_id)
     return o
 

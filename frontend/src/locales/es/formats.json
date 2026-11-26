@@ -8,7 +8,8 @@
     "prioritization": "Priorización",
     "alignment": "Alineación",
     "retro": "Retrospectiva",
-    "conversation_prep": "Preparar una conversación"
+    "conversation_prep": "Preparar una conversación",
+    "learning": "Aprendizaje"
   },
   "produces": {
     "decision": "Una tarjeta de decisión para quien decide, con la objeción más fuerte.",
@@ -19,7 +20,8 @@
     "prioritization": "Una clasificación y los elementos financiados dentro del presupuesto.",
     "alignment": "Preguntas respondidas y la confirmación de todos sobre un documento.",
     "retro": "Temas sobre lo que fue bien, lo que fue mal y lo que cambiar, con tareas.",
-    "conversation_prep": "Una agenda compartida y neutral para una conversación breve en persona."
+    "conversation_prep": "Una agenda compartida y neutral para una conversación breve en persona.",
+    "learning": "Lecciones y un cuestionario opcional. Las personas aprenden y otras personas califican; tú apruebas los resultados."
   },
   "kind": {
     "shortlist": "Lista de opciones",
@@ -27,7 +29,8 @@
     "ranking": "Clasificación",
     "alignment": "Alineación",
     "retro": "Retrospectiva",
-    "agenda": "Agenda"
+    "agenda": "Agenda",
+    "learning": "Resultados del aprendizaje"
   },
   "state": {
     "waiting": "Esperando el inicio",
@@ -43,7 +46,8 @@
     "POST__outcome_approve": "quien decide lo aprueba",
     "POST__answers": "el propietario responde",
     "POST__acknowledge": "todos confirman",
-    "POST__notes": "notas después"
+    "POST__notes": "notas después",
+    "POST__courses": "tú publicas el curso"
   },
   "picker": {
     "label": "Formato de la reunión",
@@ -90,7 +94,19 @@
     "budgetHint": "Se financian los elementos por puntos por dólar hasta agotar el presupuesto.",
     "decider": "Quien decide",
     "deciderHint": "Aprueba la clasificación; sus puntuaciones cuentan el doble.",
-    "deciderOwner": "El propietario (tú)"
+    "deciderOwner": "El propietario (tú)",
+    "modules": "Lecciones",
+    "modulesHint": "Lo que las personas van a aprender, en el orden en que lo leen. Las preguntas vienen después, en el curso, para que los agentes nunca las vean.",
+    "moduleTitleN": "Título de la lección {{n}}",
+    "removeModule": "Quitar la lección {{n}}",
+    "moduleBodyN": "Texto de la lección {{n}}",
+    "moduleBody": "El texto de la lección",
+    "addModule": "Añadir una lección",
+    "passPercent": "Nota para aprobar (%)",
+    "maxAttempts": "Intentos",
+    "maxAttemptsHint": "0 para no limitar.",
+    "draftQuiz": "Pedir a un agente que redacte preguntas",
+    "draftQuizHint": "Solo a partir de las lecciones. Tú lees y aceptas cada una."
   },
   "shortlist": {
     "problem": "Problema:",
@@ -265,5 +281,17 @@
   },
   "noOutcomeForDecision": "Los formatos de decisión no tienen pestaña de resultado",
   "noOutcomeForDecisionBody": "Cada decisión tiene su propia tarjeta en la Bandeja.",
-  "unknownKind": "Este servidor envió un resultado de tipo {{kind}}, que esta versión no puede mostrar."
+  "unknownKind": "Este servidor envió un resultado de tipo {{kind}}, que esta versión no puede mostrar.",
+  "learning": {
+    "noCourse": "No se creó ningún curso para este Meenoe.",
+    "draft": "El curso es un borrador: {{questions}} preguntas y {{suggested}} redactadas por un agente esperan por ti. Publícalo para empezar.",
+    "finished": "Todos terminaron. Puedes aprobar los resultados.",
+    "running": "{{done}} de {{total}} participantes han terminado.",
+    "course": "El curso",
+    "shape": "{{modules}} lecciones · {{questions}} preguntas · nota para aprobar {{percent}}% · {{learners}} participantes",
+    "open": "Abrir el curso",
+    "results": "Resultados",
+    "summary": "{{passed}} aprobaron · {{failed}} no aprobaron · {{expired}} se quedaron sin tiempo · {{awaiting}} esperan calificación",
+    "noQuestions": "Los agentes no tuvieron preguntas sobre las lecciones."
+  }
 }

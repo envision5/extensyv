@@ -1,0 +1,102 @@
+{
+  "title": "Flow",
+  "lead": "What happens after the Meenoe: the steps, who does them, and what is waiting on whom.",
+  "empty": "Nothing follows this Meenoe yet.",
+  "emptyBody": "A flow appears when a decision is made or an outcome is approved.",
+  "authorizedBy": "Authorized by {{event}} {{hash}}",
+  "progress": "{{done}} of {{total}} steps",
+  "owner": "Owner",
+  "due": "Due",
+  "overdue": "Overdue",
+  "locked": "Locked",
+  "unassigned": "Unassigned",
+  "proposerAbstained": "The assistant could not adapt this plan, so it is the standard template. Review the steps yourself.",
+  "proposerNote": "Assistant: {{note}}",
+  "reservedBy": "Reserved: {{classes}}",
+  "reservedHint": "Software does not do this. A person does, or approves the exact step.",
+  "noteLabel": "Note (optional, only you and the record keeper can read it)",
+  "status": {
+    "proposing": "Being prepared",
+    "proposed": "Waiting for your go-ahead",
+    "active": "In progress",
+    "blocked": "Blocked",
+    "done": "Done",
+    "cancelled": "Cancelled",
+    "rejected": "Rejected"
+  },
+  "stepStatus": {
+    "pending": "Waiting for earlier steps",
+    "ready": "Ready",
+    "running": "Running",
+    "waiting": "Waiting",
+    "awaiting_human": "Needs a person",
+    "held": "Held for a person",
+    "done": "Done",
+    "failed": "Failed",
+    "skipped": "Skipped",
+    "cancelled": "Cancelled"
+  },
+  "kind": {
+    "action_item": "Task",
+    "tracker_ticket": "Ticket",
+    "approval": "Approval",
+    "check": "Check",
+    "draft_document": "Draft",
+    "notify": "Notice",
+    "calendar_event": "Meeting",
+    "publish_minutes": "Minutes",
+    "wait": "Wait",
+    "webhook": "Call",
+    "spawn_meenoe": "Follow-up Meenoe",
+    "poll": "Poll",
+    "course": "Course",
+    "signature": "Signature"
+  },
+  "action": {
+    "accept": "Accept flow",
+    "reject": "Reject",
+    "cancel": "Cancel flow",
+    "remove": "Remove step",
+    "retry": "Try again",
+    "skip": "Skip this step"
+  },
+  "answer": {
+    "done": "Mark done",
+    "approve": "Approve",
+    "reject": "Reject",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "release": {
+    "approve": "Approve exactly this",
+    "did_it": "I did it myself",
+    "reject": "Do not do this"
+  },
+  "waitingOnMe": "Waiting on you",
+  "waitingOnMeHint": "Steps of a flow that only you can move.",
+  "iAmWaitingOn": "You are waiting on",
+  "iAmWaitingOnHint": "Steps in your Meenoes that other people have to do.",
+  "nothingWaiting": "Nothing is waiting on you.",
+  "insights": {
+    "title": "Follow-through",
+    "lead": "Whether decisions turn into work that gets done.",
+    "flows": "Flows",
+    "started": "Started",
+    "finished": "Finished",
+    "completion": "Completion",
+    "median": "Median time to finish",
+    "hours": "{{count}} h",
+    "lateSteps": "Late steps",
+    "mostLate": "Most often late",
+    "none": "No flows yet.",
+    "notEnough": "Not measured yet"
+  },
+  "followup": {
+    "poll": "Open the poll",
+    "course": "Open the course",
+    "signature": "Open the document",
+    "waitingOn_one": "waiting on {{count}} person",
+    "waitingOn_other": "waiting on {{count}} people",
+    "yourTurn": "your turn"
+  }
+}

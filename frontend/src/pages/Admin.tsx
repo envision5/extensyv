@@ -11,6 +11,8 @@ import Settings from './admin/Settings'
 import UsagePage from './admin/Usage'
 import ModelProvider from './admin/ModelProvider'
 import Integrations from './admin/Integrations'
+import Reserved from './admin/Reserved'
+import Ai from './admin/Ai'
 
 const TABS = [
   { path: 'members', admin: true },
@@ -19,7 +21,9 @@ const TABS = [
   { path: 'settings', admin: true },
   { path: 'usage', admin: true },
   { path: 'llm', admin: true },
+  { path: 'ai', admin: true },
   { path: 'integrations', admin: true },
+  { path: 'reserved', admin: true },
 ]
 
 /** Organization settings. Owners and admins see every tab; auditors see the audit log only. */
@@ -60,6 +64,8 @@ export default function Admin() {
           {admin && <Route path="usage" element={<UsagePage />} />}
           {admin && <Route path="llm" element={<ModelProvider />} />}
           {admin && <Route path="integrations" element={<Integrations />} />}
+          {admin && <Route path="reserved" element={<Reserved />} />}
+        {admin && <Route path="ai" element={<Ai />} />}
           <Route path="*" element={<Navigate to={`/admin/${home}`} replace />} />
         </Routes>
       </Panel>

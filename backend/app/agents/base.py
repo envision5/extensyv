@@ -31,6 +31,7 @@ class MandateView:
     rules: list[str]
     escalation_thresholds: dict
     agent_state: str = "active"
+    agent_model: str | None = None  # the catalog model this person chose for their agent (None: the organization's default)
 
 
 @dataclass
@@ -75,6 +76,11 @@ class DeliberationContext:
     effort: str = "standard"  # fast | standard | thorough (only the harness stations read it)
 
     # ---- lookups
+    def agent_llm(self, user_id: str):  # noqa: ANN201
+        """The model client for this person's agent: calls go to the model they chose."""
+        from ..llm.choice import AgentLLM
+        view = self.mandates.get(user_id)
+        return AgentLLM(self.llm, view.agent_model if view else None)
     def name(self, user_id: str) -> str:
         return self.names.get(user_id, user_id)
 

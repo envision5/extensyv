@@ -17,7 +17,7 @@ from ..models import (
     User,
 )
 from ..util import iso, new_id, utcnow
-from . import audit, notify, sessions
+from . import app_settings, audit, notify, sessions
 from .errors import Conflict, Forbidden, Invalid, NotFound
 
 ROLE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
@@ -67,7 +67,7 @@ def org_out(org: Organization) -> dict[str, Any]:
             "external_id": org.external_id, "settings": org.settings, "created_at": iso(org.created_at)}
 
 
-ALLOWED_SETTINGS = {"retention_days", "llm_monthly_call_budget", "jit_provisioning", "jit_default_role"}
+ALLOWED_SETTINGS = {"retention_days", "llm_monthly_call_budget", "jit_provisioning", "jit_default_role"} | app_settings.KEYS
 
 
 def update_settings(s: Session, org: Organization, actor_id: str, changes: dict[str, Any]) -> Organization:
@@ -80,7 +80,12 @@ def update_settings(s: Session, org: Organization, actor_id: str, changes: dict[
             raise Invalid(f"{key} must be a positive integer or null")
     if "jit_default_role" in changes and changes["jit_default_role"] not in ("member", "auditor"):
         raise Invalid("jit_default_role must be member or auditor")
-    org.settings = {**org.settings, **changes}
+    tuned = app_settings.validate(changes)  # checked and cast; None puts a number back to the platform's value
+    merged = {**org.settings, **{k: v for k, v in changes.items() if k not in tuned}, **{k: v for k, v in tuned.items() if v is not None}}
+    for k, v in tuned.items():
+        if v is None:
+            merged.pop(k, None)
+    org.settings = merged
     s.add(org)
     s.commit()
     audit.record(org.id, "org_settings_changed", actor_id, target_id=org.id, payload=changes)

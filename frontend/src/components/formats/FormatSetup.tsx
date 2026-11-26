@@ -1,18 +1,18 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  CalendarCheck, Gavel, Handshake, Lightbulb, ListOrdered, MessagesSquare, RefreshCcw, Siren, Vote, X, Plus, type LucideIcon,
+  CalendarCheck, Gavel, GraduationCap, Handshake, Lightbulb, ListOrdered, MessagesSquare, RefreshCcw, Siren, Vote, X, Plus, type LucideIcon,
 } from 'lucide-react'
 import { num } from '../../lib/format'
 import type { Effort, FormatName, FormatSpec } from '../../types'
 import { Button, Field, IconButton, Input, Select, Textarea, cn } from '../ui'
 
 export const FORMAT_ORDER: FormatName[] = [
-  'decision', 'governance', 'incident', 'brainstorm', 'status', 'prioritization', 'alignment', 'retro', 'conversation_prep',
+  'decision', 'governance', 'incident', 'brainstorm', 'status', 'prioritization', 'alignment', 'learning', 'retro', 'conversation_prep',
 ]
 export const FORMAT_ICON: Record<FormatName, LucideIcon> = {
   decision: Gavel, governance: Vote, incident: Siren, brainstorm: Lightbulb, status: CalendarCheck, prioritization: ListOrdered,
-  alignment: Handshake, retro: RefreshCcw, conversation_prep: MessagesSquare,
+  alignment: Handshake, retro: RefreshCcw, conversation_prep: MessagesSquare, learning: GraduationCap,
 }
 /** Formats that run the decision protocol and take decisions up front. */
 export const DECISION_FORMATS: FormatName[] = ['decision', 'governance', 'incident']
@@ -88,9 +88,15 @@ export interface FormatConfigDraft {
   items: ItemRow[]
   budget: string
   decider_id: string
+  /** learning: the lessons and the pass mark. Quiz questions are written after the Meenoe starts. */
+  modules: { title: string; body: string }[]
+  pass_percent: string
+  max_attempts: string
+  draft_quiz: boolean
 }
 export const blankConfig = (): FormatConfigDraft => ({
   problem: '', period: '', briefing: '', topic: '', kind: '1:1', budget: '', decider_id: '',
+  modules: [{ title: '', body: '' }], pass_percent: '70', max_attempts: '3', draft_quiz: true,
   items: [{ id: 'item-1', label: '', detail: '', cost: '' }, { id: 'item-2', label: '', detail: '', cost: '' }],
 })
 
@@ -101,6 +107,10 @@ export function toFormatConfig(f: FormatName, c: FormatConfigDraft): Record<stri
     case 'status':
     case 'retro': return { period: c.period.trim() }
     case 'alignment': return { briefing: c.briefing.trim() }
+    case 'learning': return {
+      modules: learningModules(c).map((m) => ({ title: m.title.trim(), body: m.body.trim() })),
+      pass_percent: Number(c.pass_percent) || 70, max_attempts: Number(c.max_attempts) || 0, draft_quiz: c.draft_quiz,
+    }
     case 'conversation_prep': return { kind: c.kind, topic: c.topic.trim() }
     case 'prioritization': {
       const items = c.items.filter((i) => i.label.trim()).map((i, n) => ({
@@ -112,10 +122,13 @@ export function toFormatConfig(f: FormatName, c: FormatConfigDraft): Record<stri
   }
 }
 
+/** The lessons that have a title (a lesson with no body is still a lesson: it can say "see the attached policy"). */
+export const learningModules = (c: Pick<FormatConfigDraft, 'modules'>) => c.modules.filter((m) => m.title.trim())
 /** What a format needs before it can be created (mirrors validate_config). */
 export function configReady(f: FormatName, c: FormatConfigDraft, objective: string): boolean {
   if (f === 'brainstorm') return !!(c.problem.trim() || objective.trim())
   if (f === 'alignment') return !!c.briefing.trim()
+  if (f === 'learning') return learningModules(c).length > 0 && Number(c.pass_percent) >= 1 && Number(c.pass_percent) <= 100
   if (f === 'prioritization') return c.items.filter((i) => i.label.trim()).length >= 2
   return true
 }
@@ -146,6 +159,41 @@ export function FormatConfigFields({ format, value: c, onChange, people, objecti
       <Field label={t('formats.config.briefing')} hint={t('formats.config.briefingHint')}>
         <Textarea rows={8} value={c.briefing} onChange={(e) => onChange({ briefing: e.target.value })} data-testid="cfg-briefing" maxLength={20000} />
       </Field>
+    )
+  }
+  if (format === 'learning') {
+    const setMod = (i: number, patch: Partial<{ title: string; body: string }>) => onChange({ modules: c.modules.map((m, j) => (j === i ? { ...m, ...patch } : m)) })
+    return (
+      <div className="space-y-4" data-testid="cfg-learning">
+        <div>
+          <div className="text-sm font-medium text-fg">{t('formats.config.modules')}</div>
+          <p className="mt-0.5 text-sm text-muted">{t('formats.config.modulesHint')}</p>
+          <div className="mt-2 space-y-3">
+            {c.modules.map((m, i) => (
+              <div key={i} className="space-y-2 rounded-lg border border-border p-3">
+                <div className="flex items-center gap-2">
+                  <Input aria-label={t('formats.config.moduleTitleN', { n: i + 1 })} placeholder={t('formats.config.moduleTitleN', { n: i + 1 })} value={m.title} maxLength={200}
+                    onChange={(e) => setMod(i, { title: e.target.value })} data-testid={`cfg-module-${i}-title`} />
+                  <IconButton aria-label={t('formats.config.removeModule', { n: i + 1 })} disabled={c.modules.length <= 1} onClick={() => onChange({ modules: c.modules.filter((_, j) => j !== i) })}>
+                    <X aria-hidden className="h-4 w-4" strokeWidth={1.5} />
+                  </IconButton>
+                </div>
+                <Textarea rows={4} aria-label={t('formats.config.moduleBodyN', { n: i + 1 })} placeholder={t('formats.config.moduleBody')} value={m.body} maxLength={40000}
+                  onChange={(e) => setMod(i, { body: e.target.value })} data-testid={`cfg-module-${i}-body`} />
+              </div>
+            ))}
+          </div>
+          <Button size="sm" variant="ghost" className="mt-2" disabled={c.modules.length >= 40} onClick={() => onChange({ modules: [...c.modules, { title: '', body: '' }] })}>
+            <Plus aria-hidden className="h-4 w-4" strokeWidth={1.75} />{t('formats.config.addModule')}
+          </Button>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label={t('formats.config.passPercent')}><Input type="number" min={1} max={100} value={c.pass_percent} onChange={(e) => onChange({ pass_percent: e.target.value })} className="tabular-nums" data-testid="cfg-pass" /></Field>
+          <Field label={t('formats.config.maxAttempts')} hint={t('formats.config.maxAttemptsHint')}><Input type="number" min={0} max={20} value={c.max_attempts} onChange={(e) => onChange({ max_attempts: e.target.value })} className="tabular-nums" /></Field>
+          <label className="flex items-start gap-2 pt-6 text-base text-fg"><input type="checkbox" checked={c.draft_quiz} onChange={(e) => onChange({ draft_quiz: e.target.checked })} className="mt-1 h-4 w-4 accent-accent" />
+            <span>{t('formats.config.draftQuiz')}<span className="block text-sm text-muted">{t('formats.config.draftQuizHint')}</span></span></label>
+        </div>
+      </div>
     )
   }
   if (format === 'conversation_prep') {

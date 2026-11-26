@@ -24,7 +24,8 @@ def set_mine(meenoe_id: str, body: MandateIn, auth: Auth = Depends(auth_context)
     user = auth.user
     require_participant(s, meenoe_id, auth)
     m = svc.set_mandate(s, meenoe_id, user.id, preferences=body.preferences, rules=body.rules,
-                        escalation_thresholds=body.escalation_thresholds)
+                        escalation_thresholds=body.escalation_thresholds,
+                        **({"agent_model_id": body.agent_model_id} if "agent_model_id" in body.model_fields_set else {}))
     ledger.record(meenoe_id, "mandate_configured", user.id, {"configured": True})  # content stays private
     return svc.mandate_out(m, full=True)
 

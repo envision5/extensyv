@@ -262,6 +262,9 @@ FORMAT_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("retro", re.compile(r"\bretro(spective)?s?\b|post[- ]?mortem|lessons learn", re.I), "a retrospective"),
     ("brainstorm", re.compile(r"\bbrainstorm|\bideas?\b|ideation", re.I), "collects ideas"),
     ("alignment", re.compile(r"\bkick[- ]?off\b|\balignment\b|\balign\b", re.I), "a kickoff / alignment meeting"),
+    ("learning", re.compile(r"\btraining\b|\bworkshop\b|\bwebinar\b|\btutorial\b|\bboot ?camp\b|\bonboarding\b|"
+                            r"\borientation\b|\bteach\b|\bwalk\s+(?:the\s+\w+\s+)?through\b|capacitaci[oó]n|\btaller\b", re.I),
+     "a training session or workshop"),
     ("decision", re.compile(r"\bdecid|\bdecision|\bapprov|\bchoos|\bchoice\b|go/no[- ]go|sign[- ]?off", re.I),
      "asks for a decision"),
 )
@@ -269,7 +272,7 @@ STATUS_WORDS = re.compile(r"stand[- ]?up|\bsync\b|status|weekly|daily|check[- ]?
 
 
 def suggest_format(ev: dict[str, Any]) -> tuple[str, str]:
-    """The Meenoe format an invite looks like, with the reason: retro, brainstorm, alignment (kickoffs), decision
+    """The Meenoe format an invite looks like, with the reason: retro, brainstorm, alignment (kickoffs), learning (a training session or workshop), decision
     (decide / approve / choose in the title or description), status (recurring standups and syncs), else decision."""
     title, text = ev.get("title", ""), f"{ev.get('title', '')}\n{ev.get('description', '')}"
     for fmt, pattern, why in FORMAT_RULES:

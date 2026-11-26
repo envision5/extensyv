@@ -9,14 +9,15 @@ import { api, isAdminRole, isMissing, optional, useMe, useMyId } from '../api/cl
 import { usePollWhenOffline } from '../api/live'
 import { usePendingCards } from '../api/queries'
 import {
-  Avatar, Badge, Button, ButtonLink, DataTable, Dialog, IconButton, EmptyState, ErrorNote, ErrorState, LinkTabs, Menu, MenuContent, MenuItem,
-  MenuSeparator, MenuTrigger, Notice, PageHeader, Panel, PanelHeader, RelTime, Select, Sep, Skeleton, SkeletonGroup, useToast,
-  type Column,
+  Avatar, Badge, Button, ButtonLink, DataTable, Dialog, EmptyState, ErrorNote, ErrorState, Ghost, IconButton, LinkTabs, Menu,
+  MenuContent, MenuItem, MenuSeparator, MenuTrigger, Notice, PageHeader, Panel, PanelHeader, RelTime, Select, Sep, Skeleton,
+  SkeletonGroup, useToast, type Column,
 } from '../components/ui'
 import { Tooltip } from '../components/ui/overlay'
 import { useBreadcrumbs } from '../components/shell/crumbs'
 import DecisionForm, { blankDecision, isReady, toDecisionInput, type DecisionDraft } from '../components/governance/DecisionForm'
 import ExportPreview from '../components/governance/ExportPreview'
+import { ShadowPanel } from '../components/measure/ShadowPanel'
 import TallyBar from '../components/governance/TallyBar'
 import FormatStateChip from '../components/formats/FormatStateChip'
 import { GuestChip, GuestPanel } from '../components/guests/Guests'
@@ -47,7 +48,7 @@ function HeaderSkeleton() {
   )
 }
 
-const TABS = ['outcome', 'room', 'actions', 'documents', 'ledger'] as const
+const TABS = ['outcome', 'room', 'actions', 'flow', 'followups', 'documents', 'ledger'] as const
 type Tab = (typeof TABS)[number]
 
 /** The Meenoe header and its tabs (routes, so each is a link); the tab renders below. In the Room the header
@@ -123,6 +124,8 @@ export default function MeenoeLayout() {
         ...(!decisionFormat ? [{ to: `/meenoes/${id}/outcome`, label: t('meenoe.tab.outcome'), testid: 'tab-outcome' }] : []),
         { to: `/meenoes/${id}/room`, label: t('meenoe.tab.room'), testid: 'open-room' },
         { to: `/meenoes/${id}/actions`, label: t('meenoe.tab.actions'), testid: 'tab-actions' },
+        { to: `/meenoes/${id}/flow`, label: t('meenoe.tab.flow'), testid: 'tab-flow' },
+        { to: `/meenoes/${id}/followups`, label: t('meenoe.tab.followups'), testid: 'tab-followups' },
         { to: `/meenoes/${id}/documents`, label: t('meenoe.tab.documents'), testid: 'tab-documents' },
         { to: `/meenoes/${id}/ledger`, label: t('meenoe.tab.ledger'), testid: 'tab-ledger' },
       ]}
@@ -168,6 +171,7 @@ export default function MeenoeLayout() {
         }
         actions={actions}
       />
+      <Ghost className="mb-3">{t(`meenoe.ghost.${m.status}`)}</Ghost>
       <ErrorNote error={lockAll.error ?? start.error} />
       {tabs}
       <Outlet />
@@ -355,6 +359,7 @@ export function MeenoeOverview() {
             {m.status === 'locked' && <span className="text-muted">{t('meenoe.notice.locked')} <RelTime iso={m.start_time} />.</span>}
           </Notice>
         )}
+        {m.shadow && <ShadowPanel meenoeId={id} isOwner={isOwner} me={me} />}
         {m.objective && (
           <section aria-labelledby="objective">
             <h2 id="objective" className="mb-1 text-sm font-medium text-muted">{t('meenoe.objective')}</h2>

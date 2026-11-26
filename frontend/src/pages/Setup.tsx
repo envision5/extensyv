@@ -6,7 +6,7 @@ import { CalendarDays, Check, Circle, Plus, Scale, X } from 'lucide-react'
 import { api, isMissing, optional, useMyId } from '../api/client'
 import {
   Avatar, Badge, Button, ButtonLink, Checkbox, ErrorNote, Field, IconButton, Input, Notice, PageHeader, Panel, PanelHeader, Section,
-  Select, Skeleton, Textarea, cn, useToast,
+  Select, Skeleton, Switch, Textarea, cn, useToast,
 } from '../components/ui'
 import { useBreadcrumbs } from '../components/shell/crumbs'
 import DecisionForm, { blankDecision, isReady, toDecisionInput, type DecisionDraft } from '../components/governance/DecisionForm'
@@ -15,7 +15,13 @@ import {
 } from '../components/formats/FormatSetup'
 import { constraintLabel, formatLabel, money } from '../lib/format'
 import { locale } from '../i18n'
-import type { Authority, CalendarDraft, Constraint, ConstraintKind, Effort, FormatName } from '../types'
+import { DescribePanel } from '../components/setup/DescribePanel'
+import { RepeatControl, type Repeat } from '../components/setup/RepeatControl'
+import { SeriesList } from '../components/setup/SeriesList'
+import { SaveTemplate, TemplateList } from '../components/setup/Templates'
+import { AgentModelSection } from '../components/ai/AgentModelPicker'
+import { acceptSuggestions, configFromDraft, decisionsFromDraft, invitesFromDraft, ruleError } from '../lib/setup'
+import type { Authority, CalendarDraft, Constraint, ConstraintKind, Effort, FormatName, SetupDraft } from '../types'
 
 function localInput(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0')
@@ -146,40 +152,71 @@ export default function Setup() {
   const [objective, setObjective] = useState(draft?.objective ?? '')
   const [agenda, setAgenda] = useState((draft?.agenda ?? []).join('\n'))
   const [start, setStart] = useState(() => localInput(draft?.start_time ? new Date(draft.start_time) : new Date(Date.now() + 30 * 60_000)))
-  const [duration, setDuration] = useState(draft?.duration_minutes ?? 30)
+  const org = useQuery({ queryKey: ['org'], queryFn: api.org, ...optional })
+  const orgDefaults = org.data?.defaults
+  const [chosenDuration, setDuration] = useState<number | null>(draft?.duration_minutes ?? null)  // null: not chosen, so the organization's default
+  const duration = chosenDuration ?? orgDefaults?.setup_default_duration_minutes ?? 30
+  const leadHours = orgDefaults?.setup_default_lead_hours ?? 24
   const [constraints, setConstraints] = useState<Constraint[]>([])
   const [invitees, setInvitees] = useState<Record<string, Authority | ''>>(() => Object.fromEntries((draft?.invitees ?? []).map((i) => [i.user_id, i.authority_level])))
   const [guestEmails, setGuestEmails] = useState<string[]>(draft?.unmatched_attendees ?? [])
   const [decisions, setDecisions] = useState<DecisionDraft[]>([blankDecision(me)])
 
+  const [repeat, setRepeat] = useState<Repeat | null>(null)
+  const [shadow, setShadow] = useState(false)
+  const [agentModel, setAgentModel] = useState<string | null>(null)  // the model for the owner's own agent
+  const [live, setLive] = useState<string | null>(null)  // the assistant's advice to talk live, kept in view after the draft is applied
+  const series = useQuery({ queryKey: ['series'], queryFn: api.series, ...optional })
+  const templates = useQuery({ queryKey: ['templates'], queryFn: api.templates, ...optional })
   const decisionFormat = usesDecisions(format)
   const participants = useMemo(() => [me, ...Object.entries(invitees).filter(([, v]) => v).map(([k]) => k)], [me, invitees])
   const directory = (users.data ?? []).filter((u) => !u.guest)
   const nameOf = (id: string) => users.data?.find((u) => u.id === id)?.name ?? id
   const people = participants.map((id) => ({ id, name: nameOf(id), informed: invitees[id] === 'informed' }))
 
+  /** What POST /api/meenoes takes. Templates and the first occurrence of a series are made from the same body. */
+  const body = () => ({
+    title: title.trim(), objective: objective.trim(), agenda: agenda.split('\n').map((s) => s.trim()).filter(Boolean),
+    constraints: decisionFormat ? constraints : [], start_time: new Date(start).toISOString(), duration_minutes: duration,
+    invitees: Object.entries(invitees).filter(([, v]) => v).map(([user_id, v]) => ({ user_id, authority_level: v as Authority })),
+    decisions: decisionFormat ? decisions.filter(isReady).map(toDecisionInput) : [],
+    format, effort, format_config: toFormatConfig(format, config),
+    shadow: decisionFormat && shadow,
+    agent_model_id: agentModel,
+  })
+  const repeating = repeat && !(decisionFormat && shadow) ? repeat : null  // a shadow Meenoe does not come back
+  const repeatError = repeating ? ruleError(repeating.rule, repeating.leadHours) : null
   const create = useMutation({
     mutationFn: async () => {
-      const m = await api.createMeenoe({
-        title: title.trim(), objective: objective.trim(), agenda: agenda.split('\n').map((s) => s.trim()).filter(Boolean),
-        constraints: decisionFormat ? constraints : [], start_time: new Date(start).toISOString(), duration_minutes: duration,
-        invitees: Object.entries(invitees).filter(([, v]) => v).map(([user_id, v]) => ({ user_id, authority_level: v as Authority })),
-        decisions: decisionFormat ? decisions.filter(isReady).map(toDecisionInput) : [],
-        format, effort, format_config: toFormatConfig(format, config),
-      })
+      const m = await api.createMeenoe(body())
       const failed: string[] = []
       for (const email of guestEmails) {
         try { await api.inviteGuest(m.id, { email, authority_level: 'consulted' }) } catch { failed.push(email) }
       }
-      return { m, failed }
+      let seriesFailed = false
+      if (repeating) {  // the series continues after this one: it starts from this Meenoe, so nothing is created twice
+        try { await api.createSeries({ meenoe_id: m.id, rule: repeating.rule, lead_hours: repeating.leadHours }) } catch { seriesFailed = true }
+      }
+      return { m, failed, seriesFailed }
     },
-    onSuccess: ({ m, failed }) => {
+    onSuccess: ({ m, failed, seriesFailed }) => {
       qc.invalidateQueries({ queryKey: ['meenoes'] })
+      qc.invalidateQueries({ queryKey: ['series'] })
       if (failed.length) toast(t('setup.guestsFailed', { emails: failed.join(', ') }), 'danger')
+      if (seriesFailed) toast(t('setup.repeat.failed'), 'danger')
       nav(`/meenoes/${m.id}`)
     },
   })
-
+  /** Fill the form from a draft. Suggested limits come in only when ticked; the owner still reads and edits everything. */
+  const applyDraft = (d: SetupDraft, ticked: ReadonlySet<number>) => {
+    setFormat(d.format); setTitle(d.title); setObjective(d.objective); setAgenda(d.agenda.join('\n')); setDuration(d.duration_minutes)
+    if (d.start_time) setStart(localInput(new Date(d.start_time)))
+    setInvitees(invitesFromDraft(d)); setGuestEmails([])
+    setConfig(configFromDraft(d, blankConfig())); setDecisions(decisionsFromDraft(d, me))
+    setConstraints(acceptSuggestions(d.suggested_constraints, ticked, []))
+    setLive(d.live_recommended ? d.live_reason : null)
+    if (d.suggested_rule) setRepeat({ rule: d.suggested_rule, leadHours })
+  }
   const setDecision = (i: number, patch: Partial<DecisionDraft>) => setDecisions(decisions.map((d, j) => (j === i ? { ...d, ...patch } : d)))
   const readyDecisions = decisions.filter(isReady)
   const sections = ['format', 'basics', ...(decisionFormat ? ['constraints'] : ['inputs']), 'people', ...(decisionFormat ? ['decisions'] : [])] as const
@@ -204,8 +241,20 @@ export default function Setup() {
           {draft.format_reason && <span className="text-muted"> {t('setup.formatReason', { format: formatLabel(draft.suggested_format), reason: draft.format_reason })}</span>}
         </Notice>
       )}
+      {live && (
+        <Notice tone="warning" className="mb-4" data-testid="live-advice">
+          <strong className="font-medium">{t('setup.describe.live')}</strong> {live}
+        </Notice>
+      )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <form className="min-w-0 space-y-4" onSubmit={(e) => e.preventDefault()}>
+          {!draft && (
+            <Panel id="describe" className="scroll-mt-4 p-5">
+              <Section title={t('setup.describe.title')} description={t('setup.describe.lead')}>
+                <DescribePanel onApply={applyDraft} />
+              </Section>
+            </Panel>
+          )}
           <Panel id="format" className="scroll-mt-4 p-5">
             <Section title={t('setup.section.format')} description={t('setup.section.formatHint')}>
               {formats.isPending && <div className="grid gap-2 sm:grid-cols-3">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}</div>}
@@ -235,6 +284,21 @@ export default function Setup() {
             </Section>
           </Panel>
 
+          <AgentModelSection panel value={agentModel} onChange={setAgentModel} />
+          {decisionFormat && (
+            <Panel id="shadow" className="scroll-mt-4 p-5">
+              <Section title={t('setup.shadow.title')} description={t('setup.shadow.lead')}>
+                <Switch checked={shadow} onCheckedChange={setShadow} label={t('setup.shadow.label')} description={t('setup.shadow.description')} data-testid="shadow-switch" />
+              </Section>
+            </Panel>
+          )}
+          {!(decisionFormat && shadow) && (
+            <Panel id="repeat" className="scroll-mt-4 p-5">
+              <Section title={t('setup.repeat.title')} description={t('setup.repeat.intro')}>
+                <RepeatControl start={new Date(start)} value={repeat} onChange={setRepeat} defaultLeadHours={leadHours} />
+              </Section>
+            </Panel>
+          )}
           {!decisionFormat && (
             <Panel id="inputs" className="scroll-mt-4 p-5">
               <Section title={t('setup.section.inputs', { format: formatLabel(format) })} description={t(`setup.inputsHint.${format}`)}>
@@ -304,6 +368,16 @@ export default function Setup() {
               </Section>
             </Panel>
           )}
+          {((series.data?.length ?? 0) > 0 || (templates.data?.length ?? 0) > 0) && (
+            <Panel id="saved" className="scroll-mt-4 p-5">
+              <Section title={t('setup.saved.title')} description={t('setup.saved.lead')}>
+                <div className="space-y-5">
+                  <SeriesList />
+                  <TemplateList />
+                </div>
+              </Section>
+            </Panel>
+          )}
         </form>
 
         <aside className="min-w-0">
@@ -338,9 +412,10 @@ export default function Setup() {
               </dl>
               <div className="space-y-2 border-t border-border p-4">
                 <ErrorNote error={create.error} />
-                <Button variant="primary" size="lg" className="w-full" disabled={!canCreate} loading={create.isPending} onClick={() => create.mutate()} data-testid="create">
-                  {t('setup.create')}
+                <Button variant="primary" size="lg" className="w-full" disabled={!canCreate || !!repeatError} loading={create.isPending} onClick={() => create.mutate()} data-testid="create">
+                  {repeating ? t('setup.createRepeating') : t('setup.create')}
                 </Button>
+                <SaveTemplate draft={body} disabled={!ok.basics} />
                 {!canCreate && <p className="text-xs text-muted">{decisionFormat ? t('setup.needsDecision') : t(`setup.needs.${format}`, { defaultValue: t('setup.needsTitle') })}</p>}
               </div>
             </Panel>

@@ -59,6 +59,13 @@ FORMATS: dict[str, FormatSpec] = {s.name: s for s in [
     FormatSpec("retro", "Retrospective", "format", ("R0 went well / badly / change", "R1 clustering"),
                ("retro",), "themes", "retro", "retro", ("period",), ("POST /updates",),
                "Themes per column and proposed action items."),
+    FormatSpec("learning", "Learning / training", "format",
+               ("R0 agents study the lessons", "R1 draft course and quiz suggestions"), ("study",),
+               "code: course, grading by people, completion records", "learning", "learning",
+               ("modules", "material", "pass_percent", "max_attempts", "require_modules", "reveal", "due_days",
+                "draft_quiz", "graders", "learners"),
+               ("POST /courses", "POST /answers", "POST /outcome/approve"),
+               "Lessons and an optional quiz. People learn and are graded by people; the owner approves the results."),
     FormatSpec("conversation_prep", "Conversation prep (1:1, feedback, conflict)", "format",
                ("R0 private talking points", "R1 shared agenda"), ("prep",), "agenda", "agenda", "prep",
                ("kind", "topic"), ("POST /notes",),
@@ -130,6 +137,47 @@ def _text(config: dict, key: str, limit: int, required: bool = False, default: s
     return v
 
 
+def _int(config: dict, key: str, low: int, high: int, default: int) -> int:
+    v = config.get(key, default)
+    if v is None:
+        v = default
+    if isinstance(v, bool) or not isinstance(v, int) or not low <= v <= high:
+        raise Invalid(f"format_config.{key} must be a whole number from {low} to {high}")
+    return v
+def _learning_config(config: dict, objective: str) -> None:
+    """Lessons and course settings. Quiz questions are not accepted here: this config is read by every participant's agent,
+    and the answer key must not be. Questions are added to the course once the Meenoe has started."""
+    from ..courses import norm_modules
+    from ...models import REVEAL_MODES
+    if "questions" in config:
+        raise Invalid("format_config.questions is not accepted: add quiz questions to the course after the Meenoe starts, "
+                      "so they stay out of the agents' view")
+    material = _text(config, "material", 40_000)
+    modules = config.get("modules")
+    if not modules and material:
+        modules = [{"id": "m1", "title": "Material", "body": material}]
+    config.pop("material", None)
+    config["modules"] = norm_modules(modules or [])
+    if not config["modules"]:
+        raise Invalid("format_config.modules (or material) is required for a learning Meenoe")
+    config["pass_percent"] = _int(config, "pass_percent", 1, 100, 70)
+    config["max_attempts"] = _int(config, "max_attempts", 0, 20, 3)
+    config["quiz_size"] = _int(config, "quiz_size", 1, 10, 5)
+    config["require_modules"] = bool(config.get("require_modules", True))
+    config["draft_quiz"] = bool(config.get("draft_quiz", True))
+    reveal = config.get("reveal") or "after_pass"
+    if reveal not in REVEAL_MODES:
+        raise Invalid(f"format_config.reveal must be one of {list(REVEAL_MODES)}")
+    config["reveal"] = reveal
+    if config.get("due_days") is not None:
+        days = _num(config.get("due_days"))
+        if days is None or not 1 <= days <= 365:
+            raise Invalid("format_config.due_days must be between 1 and 365")
+        config["due_days"] = days
+    for key in ("graders", "learners"):
+        v = config.get(key)
+        if v is not None and (not isinstance(v, list) or any(not isinstance(x, str) for x in v) or len(v) > 200):
+            raise Invalid(f"format_config.{key} must be a list of user ids")
 def validate_config(fmt: str, config: dict | None, *, objective: str = "", has_decisions: bool = False) -> dict:
     """Check and normalise the format inputs. Raises Invalid with a message naming the bad field."""
     spec = get(fmt)
@@ -146,6 +194,8 @@ def validate_config(fmt: str, config: dict | None, *, objective: str = "", has_d
         config["period"] = _text(config, "period", 200)
     elif fmt == "alignment":
         config["briefing"] = _text(config, "briefing", 20_000, required=True)
+    elif fmt == "learning":
+        _learning_config(config, objective)
     elif fmt == "conversation_prep":
         kind = config.get("kind", "1:1")
         if kind not in ("1:1", "feedback", "conflict", "other"):

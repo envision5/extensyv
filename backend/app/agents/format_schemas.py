@@ -177,3 +177,31 @@ class AgendaOutput(BaseModel):
     agenda: list[AgendaItem] = Field(min_length=1)
     suggested_minutes: int = Field(default=20, ge=5, le=60)  # clamped to 15-30 by the format
     ground_rules: list[str] = Field(default_factory=list)
+
+# ----------------------------------------------------------------------------------------------- learning
+# The study step reuses BriefingReviewOutput. Quiz drafting and grading suggestions are neutral steps: they see the lessons or
+# one answer at a time and nothing from anyone's mandate. Both only *suggest*: a person accepts questions and a person grades.
+class QuizInput(BaseModel):
+    modules: list[dict]  # {"id", "title", "body"}
+    count: int = 5
+    existing: list[str] = Field(default_factory=list)  # prompts already in the course
+class DraftQuestion(BaseModel):
+    type: Literal["single", "multi", "true_false", "short"] = "single"
+    prompt: str = Field(min_length=1, max_length=2000)
+    options: list[str] = Field(default_factory=list)  # choice questions: 2 to 6 short options
+    correct: list[str] = Field(default_factory=list)  # the labels of the correct options
+    answer: bool | None = None  # true/false questions
+    explanation: str = ""
+    rubric: str = ""  # free-text questions: what a good answer contains
+    model_answer: str = ""
+    module_id: str | None = None  # the module the question comes from
+class QuizOutput(BaseModel):
+    questions: list[DraftQuestion] = Field(min_length=1, max_length=10)
+class GradeInput(BaseModel):
+    items: list[dict]  # {"question_id", "prompt", "rubric", "model_answer", "max_points", "answer"}
+class GradeSuggestion(BaseModel):
+    question_id: str
+    points: float = Field(ge=0)
+    reason: str = ""
+class GradeOutput(BaseModel):
+    suggestions: list[GradeSuggestion] = Field(default_factory=list)

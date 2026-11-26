@@ -1,4 +1,4 @@
-﻿"""External connections: OAuth accounts, synced objects (workstream: integrations).
+"""External connections: OAuth accounts, synced objects (workstream: integrations).
 
 Every table carries `org_id` (row-level security in PostgreSQL). Tokens and secrets are encrypted with
 crypto.encrypt_secret, bound to the owner (organization or user) and a per-provider purpose.
@@ -48,6 +48,7 @@ class IntegrationOAuthState(SQLModel, table=True):
     provider: str
     owner_key: str
     code_verifier: str
+    extra_scopes: list[str] = json_field(list)  # asked for on top of the provider's usual ones (e.g. read-only mail)
     return_to: str = "/"
     created_at: datetime = created_field()
 

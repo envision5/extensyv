@@ -22,4 +22,5 @@ class Mandate(SQLModel, table=True):
     locked: bool = False
     locked_at: datetime | None = optional_dt()
     agent_state: str = "active"  # active | frozen  (a hard state, enforced by the runtime)
+    agent_model_id: str | None = None  # the model the person chose for their agent (AiModel id); None: the organization's default
     created_at: datetime = created_field()

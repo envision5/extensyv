@@ -20,6 +20,7 @@
   "breadcrumb": "Breadcrumb",
   "loading": "Loading…",
   "didNotLoad": "This did not load",
+  "didNotLoadHint": "Nothing was lost. Something in the plumbing gave up.",
   "noEarlier": "No earlier data",
   "vsLastMonth": "vs last month"
 }

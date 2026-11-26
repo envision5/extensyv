@@ -199,6 +199,12 @@ def new_key(_: argparse.Namespace) -> None:
     print(f"k{time.strftime('%Y%m%d')}:{base64.b64encode(os.urandom(32)).decode()}")
 
 
+def vapid_keys(_: argparse.Namespace) -> None:
+    """Print a VAPID key pair for web push (set VAPID_PRIVATE_KEY and VAPID_PUBLIC_KEY)."""
+    from .pings import push
+    private, public = push.generate_vapid_keys()
+    print(f"VAPID_PRIVATE_KEY={private}")
+    print(f"VAPID_PUBLIC_KEY={public}")
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m app.cli")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -231,9 +237,11 @@ def main() -> None:
     r.set_defaults(fn=rewrap_keys)
     k = sub.add_parser("new-key", help="print a new DATA_ENCRYPTION_KEYS entry")
     k.set_defaults(fn=new_key)
+    v = sub.add_parser("vapid-keys", help="print a VAPID key pair for web push notifications")
+    v.set_defaults(fn=vapid_keys)
     a = ap.parse_args()
-    if a.fn is new_key:
-        new_key(a)
+    if a.fn in (new_key, vapid_keys):
+        a.fn(a)
         return
     init_db()
     a.fn(a)

@@ -159,7 +159,8 @@ class HarnessPool:
             return runtime
         from ..services import llm_config
         from .agent_token import mint
-        endpoint = llm_config.endpoint_for(org_id)
+        view = ctx.mandates.get(user_id)  # the model this person chose for their agent
+        endpoint = llm_config.endpoint_for(org_id, view.agent_model if view else None)
         runtime = self.engine.open(
             home=self.home_for(org_id, ctx.meenoe_id, user_id), persona=persona(ctx, user_id),
             mcp_url=self.settings.mcp_internal_url,

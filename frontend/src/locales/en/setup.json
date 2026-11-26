@@ -24,7 +24,8 @@
     "prioritization": "The items to rank, their cost, and the budget.",
     "alignment": "The briefing everyone should understand and acknowledge.",
     "retro": "The period the retrospective covers.",
-    "conversation_prep": "What the conversation is about. Each person's talking points stay private."
+    "conversation_prep": "What the conversation is about. Each person's talking points stay private.",
+    "learning": "The lessons people will read, in the order they read them. Quiz questions come later, in the course."
   },
   "statusAfter": "After the start, everyone can post an update from the Outcome tab.",
   "field": {
@@ -145,7 +146,98 @@
   "needs": {
     "brainstorm": "Needs a title and a problem statement (or an objective).",
     "alignment": "Needs a title and a briefing.",
-    "prioritization": "Needs a title and at least two items."
+    "prioritization": "Needs a title and at least two items.",
+    "learning": "Needs a title and at least one lesson."
   },
-  "guestsFailed": "Created, but these guests could not be invited: {{emails}}"
+  "guestsFailed": "Created, but these guests could not be invited: {{emails}}",
+  "describe": {
+    "title": "Describe the meeting",
+    "lead": "Write it the way you would tell a colleague. You get a draft to read. Nothing is created, and nobody is invited, until you create the Meenoe.",
+    "label": "What is this meeting for?",
+    "hint": "Who, what has to be decided, and any limit that matters. Amounts, terms and names are picked up from your words.",
+    "placeholder": "Should we renew Acme for 2 years at $120k a year or switch to Globex? Bob and Carol should weigh in. Legal must sign off.",
+    "go": "Draft it",
+    "live": "Better held live.",
+    "unmatched": "Not found in your organization: {{names}}. You can invite them as guests from the Meenoe page.",
+    "suggested": "Limits you mentioned",
+    "suggestedHint": "These are suggestions. Only the ones you tick are applied, and you can still change them in the form.",
+    "youWrote": "You wrote: \"{{quote}}\"",
+    "apply": "Fill the form with this draft",
+    "by": {
+      "assistant": "Drafted by the assistant",
+      "offline": "Read from your words, without the assistant"
+    }
+  },
+  "templates": {
+    "use": "Start from a template",
+    "choose": "Choose a template",
+    "shared": "Shared",
+    "save": "Save as a template",
+    "name": "Template name",
+    "share": "Share with the organization",
+    "shareHint": "Colleagues can use it. They cannot change it. It never holds anyone's mandate.",
+    "saved": "Saved the template \"{{name}}\".",
+    "counts": "{{decisions}} decisions, {{people}} people",
+    "remove": "Remove the template {{name}}"
+  },
+  "repeat": {
+    "title": "Repeat",
+    "intro": "For a meeting that comes back. Each time is a new Meenoe with the same people and agenda.",
+    "label": "Repeat this Meenoe",
+    "description": "The next one is created ahead of time so people can prepare.",
+    "freq": "How often",
+    "freqs": {
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly"
+    },
+    "every": "Every",
+    "time": "At",
+    "lead": "Create it ahead (hours)",
+    "leadHint": "People are asked to prepare from then.",
+    "weekdays": "Days of the week",
+    "days": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "dayOfMonth": "Day of the month",
+    "next": "Next:",
+    "fresh": "Mandates are never copied. Everyone sets and locks their own again for every occurrence.",
+    "failed": "The Meenoe was created, but it could not be set to repeat. You can try again from the setup page.",
+    "error": {
+      "interval": "Every: a whole number from 1 to 52.",
+      "time": "Time: use hours and minutes, like 10:00.",
+      "weekdays": "Pick at least one day of the week.",
+      "day": "Day of the month: a number from 1 to 31.",
+      "lead": "Ahead: a whole number of hours from 1 to 336."
+    }
+  },
+  "createRepeating": "Create and repeat",
+  "saved": {
+    "title": "Recurring and saved",
+    "lead": "Your recurring Meenoes, and the templates you can start from."
+  },
+  "series": {
+    "paused": "Paused",
+    "failing": "Last attempt failed",
+    "next": "Next one is created {{hours}} hours before {{when}}.",
+    "pausedHint": "Paused. Nothing is created until you resume.",
+    "latest": "Latest Meenoe",
+    "pause": "Pause",
+    "resume": "Resume",
+    "skip": "Skip the next one",
+    "remove": "Stop repeating",
+    "confirmRemove": "Stop repeating. Existing Meenoes stay."
+  },
+  "shadow": {
+    "title": "Shadow run",
+    "lead": "Use this to try Meenoe next to a meeting that is really happening, or on a decision that was already made.",
+    "label": "Run as a shadow",
+    "description": "Nothing is acted on and no time is counted as returned. You write down what the real meeting decided, once, and the card is compared with it. This cannot be changed after creating."
+  }
 }

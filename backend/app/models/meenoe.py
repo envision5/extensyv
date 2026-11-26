@@ -26,4 +26,5 @@ class Meenoe(SQLModel, table=True):
     effort: str = "standard"  # fast | standard | thorough (derived from the stakes unless the owner sets it)
     effort_auto: bool = True  # derived (re-derived at start, when decisions may have been added), not owner-set
     format_config: dict = json_field(dict)  # format inputs: problem, items + budget, briefing, period, topic, ...
+    shadow: bool = False  # runs next to a real meeting or a past decision: compared with the real outcome, never acted on (set once, at creation)
     created_at: datetime = created_field()

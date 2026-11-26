@@ -1,0 +1,164 @@
+{
+  "kind": {
+    "text": "Text models",
+    "stt": "Voice in: speech to text",
+    "tts": "Voice out: text to speech"
+  },
+  "providers": {
+    "title": "Providers",
+    "lead": "The services whose models your organization uses: any OpenAI-compatible API or an Ollama server. Add as many as you like. Models are not typed in: ask a provider what it has and choose from its list.",
+    "dpa": "Mandates and deliberation text are sent to the providers you add. Use providers your data-processing agreement covers.",
+    "add": "Add a provider",
+    "addAndFind": "Add and find its models",
+    "name": "Name",
+    "namePlaceholder": "For example: OpenAI, or our Ollama server",
+    "type": "Type",
+    "openai": "OpenAI-compatible API",
+    "url": "Address",
+    "urlHint": "Must be https and reachable on the public internet. For Ollama, the server's address.",
+    "key": "API key",
+    "optional": "Optional",
+    "keyStored": "Key stored",
+    "off": "Switched off",
+    "on": "On",
+    "find": "Find models",
+    "remove": "Remove",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "Its models are removed from the catalog too. A provider with models that are in use cannot be removed: switch it off instead.",
+    "editDefault": "Change in Model provider",
+    "found": "{{name}} reports {{count}} models. Choose the ones to offer and say what each is for.",
+    "filter": "Filter by name",
+    "showOther": "Show {{count}} others (embeddings, images and the like)",
+    "nothing": "No models match.",
+    "alreadyAdded": "Already added",
+    "kindFor": "What {{name}} is for",
+    "offer": "Offer to members",
+    "addN": "Add {{count}} selected"
+  },
+  "catalog": {
+    "title": "Models you offer",
+    "lead": "The models chosen from your providers. Switch one off and nothing new uses it. A model that is in use can be switched off but not removed.",
+    "empty": "No models yet. Add a provider and choose models from its list.",
+    "body": {
+      "text": "For the agents and assistants. Turn on \"Offer to members\" to let people choose it as their own agent.",
+      "stt": "Turn what a person says into text in voice mode.",
+      "tts": "Read questions aloud in voice mode."
+    },
+    "inUse": "In use: {{count}}",
+    "inUseHint": "Something uses this model. Switch it off instead.",
+    "offer": "Offer to members",
+    "on": "On",
+    "remove": "Remove",
+    "language": "Language, such as en",
+    "voice": "Voice, such as alloy"
+  },
+  "assign": {
+    "title": "Which model does what",
+    "lead": "Choose from the models above. A call with no model of its own uses the default.",
+    "defaultTitle": "Default",
+    "defaultBody": "Used by every kind of call that has no model of its own, and by members who do not pick one.",
+    "defaultLabel": "Default text model",
+    "providerDefault": "The provider's own default",
+    "useDefault": "Default ({{model}})",
+    "theDefault": "the default",
+    "custom": "Custom: {{name}}",
+    "gone": "A model that is no longer available",
+    "stationsTitle": "Each kind of call",
+    "stationsBody": "Give a kind of call its own model: a stronger one where a mistake costs more, a cheaper one where it does not.",
+    "agentsNote": "A member's own choice (on their mandate) wins for the advocate steps that speak for them. If their model is later switched off, their agent stops and says so. It is never swapped for another model.",
+    "save": "Save"
+  },
+  "agent": {
+    "title": "Your agent's model",
+    "lead": "The model that argues for you. It is locked with your mandate.",
+    "label": "Model",
+    "default": "The organization's default",
+    "hint": "Choose from what your organization offers. Your instructions stay private whichever you pick.",
+    "locked": "Locked with your mandate.",
+    "gone": "The model you chose is no longer offered. Pick another before you lock.",
+    "unavailable": "No longer available"
+  },
+  "models": {
+    "default": "Default model:",
+    "yourProvider": "Your provider",
+    "platformProvider": "Platform provider",
+    "temperature": "Temperature",
+    "temperatureHint": "From 0 to 2. Empty uses the platform's {{value}}.",
+    "timeout": "Seconds to wait for a model",
+    "timeoutHint": "From 5 to 600. Empty uses the platform's {{value}}.",
+    "invalidForm": "Check the temperature (0 to 2) and the wait (5 to 600 seconds)."
+  },
+  "voice": {
+    "title": "Voice",
+    "lead": "Voice mode lets a person answer prep questions by speaking and hear them read aloud. Choose the models it uses from the voice models above.",
+    "enabled": "Allow voice mode",
+    "enabledHint": "Turn this off and nobody in the organization is offered voice. Typing always works.",
+    "platformOn": "The platform has a speech service. Where you choose nothing, it is used.",
+    "platformOff": "The platform has no speech service. Voice needs a speech to text model from your providers.",
+    "stt": {
+      "title": "Speech to text",
+      "body": "Turns what a person says into text. Voice mode needs this."
+    },
+    "tts": {
+      "title": "Text to speech",
+      "body": "Reads the questions aloud. Optional: without it the questions are only shown."
+    },
+    "platformChoice": "The platform's service",
+    "none": "None",
+    "privacy": "Recordings are held in memory while they are turned into text and are never stored. Keys are encrypted and are never shown again."
+  },
+  "group": {
+    "agents": {
+      "title": "Advocate agents",
+      "body": "The agents that argue for each person in a deliberation. \"Full agent\" is used when the server runs the full-agent engine."
+    },
+    "formats": {
+      "title": "Other meeting types",
+      "body": "The steps of brainstorms, status updates, prioritization, alignment, retros and conversation prep."
+    },
+    "assistants": {
+      "title": "Assistants",
+      "body": "Helpers that talk to a person: setup, preparation, follow-through and suggestions."
+    },
+    "judges": {
+      "title": "Judges",
+      "body": "Models that check something and answer yes or no. When one cannot answer, the step is held for a person."
+    }
+  },
+  "station": {
+    "proposal": "Proposals",
+    "evidence": "Evidence",
+    "objection": "Objections",
+    "card": "Decision card",
+    "convergence": "Convergence check",
+    "agent": "Full agent",
+    "ideas": "Brainstorm: ideas",
+    "critique": "Brainstorm: critique",
+    "cluster": "Brainstorm: grouping",
+    "status": "Status updates",
+    "digest": "Digests",
+    "scores": "Prioritization: scores",
+    "briefing": "Alignment: briefing review",
+    "retro": "Retrospective",
+    "themes": "Retrospective: themes",
+    "prep": "Conversation prep: talking points",
+    "agenda": "Conversation prep: agenda",
+    "meenoe_setup": "Setup assistant",
+    "prep_plan": "Prep: the questions",
+    "prep_chat": "Prep: the conversation",
+    "prep_readback": "Prep: the readback",
+    "flow_proposer": "Follow-through: proposals",
+    "flow_draft": "Follow-through: drafts",
+    "trust": "Mandate suggestions",
+    "judge": "Owner rules in words",
+    "reserved_judge": "Reserved actions: rules in words"
+  },
+  "check": {
+    "test": "Test",
+    "ok": "Works",
+    "failed": "Did not work",
+    "ms": "{{count}} ms",
+    "heard": "heard \"{{text}}\"",
+    "bytes": "{{count}} bytes of audio"
+  }
+}

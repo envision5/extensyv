@@ -35,7 +35,7 @@ from ..models import (
     Vote,
 )
 from ..util import iso, to_utc, utcnow
-from . import hooks
+from . import app_settings, hooks
 from .errors import Conflict, Invalid, NotFound
 
 log = logging.getLogger("meenoe.trust")
@@ -102,7 +102,6 @@ def _closed_at(s: Session, d: Decision) -> datetime:
 
 
 def compute_outcome(s: Session, d: Decision, m: Meenoe) -> DecisionOutcome:
-    st = get_settings()
     rankings = final_rankings(s, d.id)
     chosen = d.chosen_option_id if d.status == "decided" else None
     recommended = _recommended(s, d)
@@ -117,8 +116,9 @@ def compute_outcome(s: Session, d: Decision, m: Meenoe) -> DecisionOutcome:
     interventions, actions = _human_activity(s, d)
     participants = len(s.exec(select(Mandate.id).where(Mandate.meenoe_id == m.id)).all())
     n_decisions = max(1, len(s.exec(select(Decision.id).where(Decision.meenoe_id == m.id)).all()))
-    replaced = participants * (m.duration_minutes or 0) / n_decisions  # one meeting covered all its decisions
-    spent = actions * st.trust_minutes_per_action
+    # one meeting covered all its decisions. A shadow Meenoe replaced nothing: the real meeting still happened.
+    replaced = 0.0 if m.shadow else participants * (m.duration_minutes or 0) / n_decisions
+    spent = actions * app_settings.for_org(m.org_id, "trust_minutes_per_action")
     return DecisionOutcome(org_id=m.org_id, meenoe_id=m.id, decision_id=d.id, outcome=d.status,
                            recommended_option_id=recommended, chosen_option_id=chosen,
                            matched_recommendation=bool(chosen and recommended and chosen == recommended),
@@ -502,11 +502,9 @@ async def suggestions(org_id: str, user_id: str, allowed: set[str] | None = None
 def _llm(org_id: str):  # noqa: ANN202
     try:
         from . import llm_config
-        client = llm_config.client_for(org_id)
-        if client is not None:
-            return client
         from ..runtime import get_runtime
-        return get_runtime().llm
+        platform = get_runtime().llm
+        return llm_config.client_for(org_id, platform=platform) or platform
     except Exception:  # noqa: BLE001
         return None
 

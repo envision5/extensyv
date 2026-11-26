@@ -238,7 +238,7 @@ def _emit(meenoe_id: str, event: str, title: str, text: str, path: str) -> None:
     try:
         with session_scope() as s:
             m = s.get(Meenoe, meenoe_id)
-        if m:
+        if m and not (m.shadow and event in ("decision_made", "decision_failed")):  # never tell other systems about a shadow decision
             webhooks.emit(m.org_id, event, title, text, path)
     except Exception:  # noqa: BLE001
         import logging
@@ -372,6 +372,8 @@ async def expire_overdue(rt: "Runtime", now: datetime | None = None) -> int:
             if authority.is_collective(d) and d.voting_opened_at is not None:
                 continue  # an open vote is settled by its tally (governance.tick below)
             meenoe = s.get(Meenoe, d.meenoe_id)
+            if meenoe is None:
+                continue  # the Meenoe was removed out of band: there is nothing to expire, and nothing to crash on
             if meenoe.status == "running" and to_utc(d.deadline) < now:
                 d.status, d.phase = "failed", "idle"
                 s.add(d)

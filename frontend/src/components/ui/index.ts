@@ -9,7 +9,7 @@ export {
   MenuTrigger, Popover, PopoverContent, PopoverTrigger, Sheet, Tooltip, TooltipProvider,
 } from './overlay'
 export {
-  EmptyState, ErrorNote, ErrorState, Loading, Notice, Skeleton, SkeletonGroup, SkeletonList, ToastProvider, useDelayed, useToast,
+  EmptyState, ErrorNote, ErrorState, Ghost, Loading, Notice, Skeleton, SkeletonGroup, SkeletonList, ToastProvider, useDelayed, useToast,
   type ToastTone,
 } from './feedback'
 export {

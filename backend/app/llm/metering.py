@@ -25,6 +25,16 @@ current_org: contextvars.ContextVar[str | None] = contextvars.ContextVar("llm_or
 usage_acc: contextvars.ContextVar[dict | None] = contextvars.ContextVar("llm_usage", default=None)
 
 
+import contextlib
+@contextlib.contextmanager
+def for_org(org_id: str):  # noqa: ANN201
+    """Run a block so its model calls use the organization's own provider and count against its monthly budget. The
+    orchestrator does this for deliberations; flows and prep do it for theirs."""
+    token = current_org.set(org_id)
+    try:
+        yield
+    finally:
+        current_org.reset(token)
 class BudgetExceeded(LLMError):
     pass
 
@@ -94,7 +104,7 @@ class MeteredClient(LLMClient):
         target = self.inner
         if org_id:
             from ..services import llm_config
-            target = llm_config.client_for(org_id) or self.inner  # the organization's own provider, if set
+            target = llm_config.client_for(org_id, platform=self.inner) or self.inner  # the organization's own provider or models, if set
         acc = {"prompt_tokens": 0, "completion_tokens": 0}
         token = usage_acc.set(acc)
         try:

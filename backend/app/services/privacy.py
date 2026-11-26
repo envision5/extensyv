@@ -44,8 +44,48 @@ def scrub_user_text(s: Session, user_id: str) -> None:
     for so in s.exec(select(Signoff).where(Signoff.user_id == user_id)).all():
         so.note = ""
         s.add(so)
+    from ..models import PrepSession, ReservedEntry  # a person's own list and prep go with them
+    s.execute(delete(PrepSession).where(PrepSession.user_id == user_id))
+    s.execute(delete(ReservedEntry).where(ReservedEntry.tier == "personal", ReservedEntry.user_id == user_id))
+    _scrub_followups(s, user_id)
 
 
+def _scrub_followups(s: Session, user_id: str) -> None:
+    """Ballots, quiz answers and grader feedback a person wrote. Results already counted stay as they are. A signature is a
+    record the other signers rely on: it stays, and only the free-text reason of a decline is removed (the seal does not
+    cover it)."""
+    from sqlalchemy import update
+    from ..models import CourseAttempt, PollVote, Signature
+    s.execute(delete(PollVote).where(PollVote.user_id == user_id))
+    for a in s.exec(select(CourseAttempt).where(CourseAttempt.user_id == user_id)).all():
+        a.answers = {k: (ERASED_TEXT if isinstance(v, str) and v else v) for k, v in (a.answers or {}).items()}
+        s.add(a)
+    for a in s.exec(select(CourseAttempt)).all():
+        if any(g.get("by") == user_id and g.get("feedback") for g in (a.manual or {}).values()):
+            a.manual = {k: ({**g, "feedback": ERASED_TEXT} if g.get("by") == user_id and g.get("feedback") else g)
+                        for k, g in a.manual.items()}
+            s.add(a)
+    s.execute(update(Signature).where(Signature.user_id == user_id, Signature.reason != "").values(reason=ERASED_TEXT))
+def _followups_export(s: Session, user_id: str) -> dict[str, Any]:
+    from ..models import CourseAttempt, CourseEnrollment, PollVote, Signature
+    from . import polls
+    votes = []
+    for v in s.exec(select(PollVote).where(PollVote.user_id == user_id)).all():
+        b = polls._ballot_of(v)  # noqa: SLF001 - the person's own ballot, opened for them
+        votes.append({"poll_id": v.poll_id, "options": b, "receipt": v.receipt, "revision": v.revision,
+                      "cast_at": iso(v.cast_at)})
+    return {
+        "poll_votes": votes,
+        "course_enrollments": [{"course_id": e.course_id, "status": e.status, "modules_done": e.modules_done,
+                                "attempts": e.attempts_used, "best_percent": e.best_percent}
+                               for e in s.exec(select(CourseEnrollment).where(CourseEnrollment.user_id == user_id)).all()],
+        "course_attempts": [{"course_id": a.course_id, "number": a.number, "answers": a.answers, "percent": a.percent,
+                             "passed": a.passed, "submitted_at": iso(a.submitted_at)}
+                            for a in s.exec(select(CourseAttempt).where(CourseAttempt.user_id == user_id)).all()],
+        "signatures": [{"request_id": x.request_id, "action": x.action, "typed_name": x.typed_name,
+                        "body_hash": x.body_hash, "signed_at": iso(x.signed_at)}
+                       for x in s.exec(select(Signature).where(Signature.user_id == user_id)).all()],
+    }
 def export_user(s: Session, user_id: str) -> dict[str, Any]:
     """Data-subject access export: everything stored about this person."""
     u = s.get(User, user_id)
@@ -53,6 +93,10 @@ def export_user(s: Session, user_id: str) -> dict[str, Any]:
     mandates = s.exec(select(Mandate).where(Mandate.user_id == user_id)).all()
     messages = s.exec(select(DeliberationMessage).where(DeliberationMessage.actor_id == user_id)).all()
     cards = s.exec(select(Card).where(Card.user_id == user_id)).all()
+    from ..prep import service as prep
+    prep_sessions = prep.export_for(s, user_id)
+    from ..reserved import service as reserved
+    reserved_entries = [e for org_id in {m.org_id for m in memberships} for e in reserved.export_for(s, org_id, user_id)]
     return {
         "exported_at": iso(utcnow()),
         "user": {"id": u.id, "name": u.name, "email": u.email, "title": u.title, "status": u.status,
@@ -65,6 +109,9 @@ def export_user(s: Session, user_id: str) -> dict[str, Any]:
                      for m in messages],
         "cards": [{"decision_id": c.decision_id, "response": c.response, "note": c.user_note,
                    "shown_at": iso(c.shown_at)} for c in cards],
+        "reserved_entries": reserved_entries,
+        "prep_sessions": prep_sessions,
+        "followups": _followups_export(s, user_id),
     }
 
 
@@ -106,6 +153,16 @@ def purge_meenoe(meenoe_id: str, reason: str, actor_id: str = "system") -> dict[
             decision_ids = list(s.exec(select(Decision.id).where(Decision.meenoe_id == meenoe_id)).all())
             if decision_ids:
                 s.execute(delete(Job).where(Job.decision_id.in_(decision_ids)))
+            from ..models import Flow, FlowStep, PrepSession, Ping, PingDelivery, ShadowComparison
+            ping_ids = list(s.exec(select(Ping.id).where(Ping.meenoe_id == meenoe_id)).all())
+            if ping_ids:
+                s.execute(delete(PingDelivery).where(PingDelivery.ping_id.in_(ping_ids)))
+            from ..models import (
+                Course, CourseAttempt, CourseEnrollment, Poll, PollVote, Signature, SignatureRequest,
+            )
+            for table in (FlowStep, Flow, PrepSession, Ping, ShadowComparison, PollVote, Poll, CourseAttempt,
+                          CourseEnrollment, Course, Signature, SignatureRequest):  # what the later workstreams keep per Meenoe
+                s.execute(delete(table).where(table.meenoe_id == meenoe_id))
             for table in (DeliberationMessage, Card, Commitment, Signoff, Decision, Mandate, LedgerEvent):
                 s.execute(delete(table).where(table.meenoe_id == meenoe_id))
             s.execute(delete(ChainHead).where(ChainHead.chain_key == f"ledger:{meenoe_id}"))

@@ -25,6 +25,7 @@ from app.llm.client import LLMError, MockClient, OllamaClient, OpenAICompatClien
 from app.orchestrator import constraints as C
 from app.orchestrator.convergence import borda_vector, cosine, evaluate
 from app.orchestrator.protocol import Round, next_round
+from app.util import utcnow
 
 
 # ------------------------------------------------------------------------------------------ constraints
@@ -236,3 +237,17 @@ def test_provider_selection():
     assert isinstance(build_client(Settings(llm_provider="mock", _env_file=None)), MockClient)
     assert isinstance(build_client(Settings(llm_provider="openai", _env_file=None)), OpenAICompatClient)
     assert isinstance(build_client(Settings(llm_provider="ollama", _env_file=None)), OllamaClient)
+
+
+# ------------------------------------------------------------------------------------------ the clock
+def test_the_clock_never_repeats_itself():
+    """Two rows written in the same instant must still be orderable.
+
+    The system clock resolves in whole milliseconds, so two rows written together shared a
+    `created_at` and `ORDER BY created_at` left the order to the database: SQLite kept the rows in
+    the order they were written and PostgreSQL did not. That is how a flow could show its steps in
+    a different order on the real database than on the development one.
+    """
+    stamps = [utcnow() for _ in range(500)]
+    assert len(set(stamps)) == len(stamps)  # every reading is its own
+    assert stamps == sorted(stamps)  # and they only ever move forward

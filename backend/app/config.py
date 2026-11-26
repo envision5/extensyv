@@ -10,7 +10,7 @@ from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlparse
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 STATION_NAMES = ("proposal", "evidence", "objection", "card", "convergence")
@@ -108,6 +108,25 @@ class Settings(BaseSettings):
     teams_service_hosts: str = "smba.trafficmanager.net,.botframework.com,.teams.microsoft.com"
 
     # --- abuse protection
+    vapid_private_key: str = ""  # web push: base64url P-256 private key (python -m app.cli vapid-keys)
+    vapid_public_key: str = ""  # web push: base64url uncompressed public key, handed to browsers
+    vapid_subject: str = "mailto:admin@meenoe.local"
+    twilio_account_sid: str = ""  # WhatsApp, SMS and voice go through Twilio
+    twilio_auth_token: str = ""
+    twilio_from_sms: str = ""  # +15551234567
+    twilio_from_whatsapp: str = ""  # +15551234567 (the number registered with WhatsApp)
+    twilio_from_voice: str = ""  # +15551234567
+    twilio_api_url: str = "https://api.twilio.com/2010-04-01"
+    speech_provider: Literal["none", "mock", "openai"] = "none"  # turns spoken answers into text and questions into speech
+    speech_base_url: str = "https://api.openai.com/v1"  # any OpenAI-compatible /audio endpoint
+    speech_api_key: str = ""
+    speech_stt_model: str = "whisper-1"
+    speech_tts_model: str = "tts-1"
+    speech_voice: str = "alloy"
+    speech_timeout: float = 60.0
+    google_mail_scopes: str = "https://www.googleapis.com/auth/gmail.readonly"  # asked for only when a person opts into mail
+    microsoft_mail_scopes: str = "Mail.Read"
+    ping_escalation_minutes_max: int = 240  # no single wait on a ladder is longer than this
     rate_limit_auth_per_minute: int = 30
     rate_limit_api_per_minute: int = 600
     rate_limit_scim_per_minute: int = 1200
@@ -147,6 +166,7 @@ class Settings(BaseSettings):
     llm_model_objection: str = ""
     llm_model_card: str = ""
     llm_model_convergence: str = ""
+    station_models: dict[str, str] = Field(default_factory=dict)  # any station by name, e.g. STATION_MODELS={"prep_chat": "gpt-4o"}
     ollama_host: str = "http://localhost:11434"
     ollama_model: str = "llama3.1:8b"
 
@@ -194,6 +214,8 @@ class Settings(BaseSettings):
     guest_default_days: int = 14  # grant lifetime when the inviter does not say
     guest_max_days: int = 90
     trust_minutes_per_action: float = 3.0  # human time per card view, check-in answer, post or vote
+    insights_min_evidence: int = 5  # closed decisions (or shadow comparisons) a meeting type needs before Insights reports rates for it
+    insights_min_pings: int = 3  # answered pings a channel needs before its response time is shown
     trust_follow_up_days: int = 30  # "was it the right call?" becomes available this long after the rating
 
     @model_validator(mode="after")
@@ -222,9 +244,10 @@ class Settings(BaseSettings):
 
     # ---- derived values
     def model_for(self, station: str) -> str:
+        own = self.station_models.get(station) or getattr(self, f"llm_model_{station}", "")
         if self.llm_provider == "ollama":
-            return getattr(self, f"llm_model_{station}", "") or self.ollama_model
-        return getattr(self, f"llm_model_{station}", "") or self.llm_model
+            return own or self.ollama_model
+        return own or self.llm_model
 
     @property
     def cors_list(self) -> list[str]:

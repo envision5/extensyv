@@ -45,7 +45,8 @@ def _require_user(s: Session, user_id: str, org_id: str) -> User:
 def create_meenoe(s: Session, org_id: str, owner_id: str, *, title: str, objective: str = "", agenda: list[str] | None = None,
                   constraint_list: list[dict] | None = None, start_time: datetime, duration_minutes: int = 30,
                   invitees: list[dict] | None = None, decision_specs: list[dict] | None = None,
-                  fmt: str = "decision", effort: str | None = None, format_config: dict | None = None) -> Meenoe:
+                  fmt: str = "decision", effort: str | None = None, format_config: dict | None = None,
+                  shadow: bool = False, agent_model_id: str | None = None) -> Meenoe:
     from . import formats
     owner = _require_user(s, owner_id, org_id)
     try:
@@ -63,10 +64,13 @@ def create_meenoe(s: Session, org_id: str, owner_id: str, *, title: str, objecti
     meenoe = Meenoe(title=title.strip(), objective=objective.strip(), agenda=[a for a in (agenda or []) if a.strip()],
                     constraints=cons, org_id=org_id, owner_id=owner_id, start_time=to_utc(start_time),
                     duration_minutes=duration_minutes, format=fmt, format_config=config,
-                    effort=effort or formats.derive_effort(fmt, decision_specs, config), effort_auto=effort is None)
+                    effort=effort or formats.derive_effort(fmt, decision_specs, config), effort_auto=effort is None,
+                    shadow=shadow)
     s.add(meenoe)
     s.flush()  # the Meenoe row first: row-level security checks mandates against it
-    s.add(Mandate(meenoe_id=meenoe.id, user_id=owner_id, authority_level="decider"))
+    from . import ai_catalog
+    own_model = ai_catalog.check_selectable(s, org_id, agent_model_id)  # the owner's agent runs on the model they picked, if any
+    s.add(Mandate(meenoe_id=meenoe.id, user_id=owner_id, authority_level="decider", agent_model_id=own_model))
     seen = {owner_id}
     for inv in invitees or []:
         uid, level = inv["user_id"], inv.get("authority_level", "consulted")
@@ -84,7 +88,7 @@ def create_meenoe(s: Session, org_id: str, owner_id: str, *, title: str, objecti
     ledger.record(meenoe.id, "meenoe_created", owner_id,
                   {"title": meenoe.title, "objective": meenoe.objective, "constraints": cons,
                    "start_time": iso(meenoe.start_time), "participants": sorted(seen),
-                   "format": meenoe.format, "effort": meenoe.effort})
+                   "format": meenoe.format, "effort": meenoe.effort, **({"shadow": True} if shadow else {})})
     # the organization's audit chain registers every Meenoe, so a ledger chain cannot vanish without a trace
     audit.record(org_id, "meenoe_created", owner_id, target_id=meenoe.id, payload={"title": meenoe.title})
     for spec in decision_specs:
@@ -121,12 +125,25 @@ def invite(s: Session, meenoe: Meenoe, actor_id: str, user_id: str, level: str =
     return m
 
 
+KEEP = object()  # "not given": the model choice is left as it is
+def agent_model_record(s: Session, org_id: str, model_row_id: str | None) -> dict[str, str] | None:
+    """What the record says about the model behind an agent: its name and its provider's, never a key."""
+    from ..models import AiModel
+    m = s.get(AiModel, model_row_id) if model_row_id else None
+    if m is None:
+        return None
+    from . import ai_catalog
+    names = {x["id"]: x["name"] for x in ai_catalog.providers_out(s, org_id)}
+    return {"model": m.model_id, "provider": names.get(m.provider_id, "")}
 def set_mandate(s: Session, meenoe_id: str, user_id: str, *, preferences: dict, rules: list[str],
-                escalation_thresholds: dict) -> Mandate:
+                escalation_thresholds: dict, agent_model_id: object = KEEP) -> Mandate:
     m = get_mandate(s, meenoe_id, user_id)
     meenoe = decisions.get_meenoe(s, meenoe_id)
     if m.locked or meenoe.status != "setup":
         raise Conflict("The mandate is locked")
+    if agent_model_id is not KEEP:  # the person's choice, from what the organization offers
+        from . import ai_catalog
+        m.agent_model_id = ai_catalog.check_selectable(s, meenoe.org_id, agent_model_id)  # type: ignore[arg-type]
     m.preferences, m.rules, m.escalation_thresholds = preferences, [r for r in rules if r.strip()], escalation_thresholds
     m.configured = True
     s.add(m)
@@ -174,15 +191,20 @@ async def lock_mandate(rt: "Runtime", meenoe_id: str, user_id: str) -> Mandate:
         if meenoe.status != "setup":
             raise Conflict("Mandates are already locked")
         if not m.locked:
+            if m.agent_model_id:  # the choice must still stand when it is locked: the lock is what the agent will run with
+                from . import ai_catalog
+                if m.agent_model_id not in {x["id"] for x in ai_catalog.selectable(s, meenoe.org_id)}:
+                    raise Conflict("The model you chose for your agent is no longer offered. Pick another, or the organization's default.")
             m.locked, m.locked_at = True, utcnow()
             s.add(m)
             s.commit()
             newly = True
         else:
             newly = False
+        model = agent_model_record(s, meenoe.org_id, m.agent_model_id)
         all_locked = all(x.locked for x in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all())
     if newly:
-        ledger.record(meenoe_id, "mandate_locked", user_id, {"configured": m.configured})
+        ledger.record(meenoe_id, "mandate_locked", user_id, {"configured": m.configured, **({"agent_model": model} if model else {})})
         hub.publish({"type": "meenoe_updated"}, meenoe_id)
     if all_locked:
         await _lock_meenoe(rt, meenoe_id, "system")
@@ -213,12 +235,13 @@ async def _lock_meenoe(rt: "Runtime", meenoe_id: str, actor_id: str, autostart: 
                 m.locked, m.locked_at = True, utcnow()
                 s.add(m)
                 newly.append(m.user_id)
+        models = {m.user_id: agent_model_record(s, meenoe.org_id, m.agent_model_id) for m in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all()}
         meenoe.status = "locked"
         s.add(meenoe)
         s.commit()
         start_time = meenoe.start_time
     for uid in newly:
-        ledger.record(meenoe_id, "mandate_locked", actor_id, {"user_id": uid, "forced": actor_id != "system"})
+        ledger.record(meenoe_id, "mandate_locked", actor_id, {"user_id": uid, "forced": actor_id != "system", **({"agent_model": models[uid]} if models.get(uid) else {})})
     ledger.record(meenoe_id, "meenoe_locked", actor_id, {})
     hub.publish({"type": "meenoe_updated"}, meenoe_id)
     if autostart and to_utc(start_time) <= utcnow():
@@ -252,7 +275,7 @@ def mandate_out(m: Mandate, full: bool) -> dict[str, Any]:
             "configured": m.configured, "locked": m.locked, "locked_at": iso(m.locked_at),
             "agent_state": m.agent_state}
     if full:  # a mandate's content is private to its principal
-        base.update(preferences=m.preferences, rules=m.rules, escalation_thresholds=m.escalation_thresholds)
+        base.update(preferences=m.preferences, rules=m.rules, escalation_thresholds=m.escalation_thresholds, agent_model_id=m.agent_model_id)
     return base
 
 
@@ -271,7 +294,7 @@ def meenoe_out(s: Session, meenoe: Meenoe, viewer_id: str) -> dict[str, Any]:
         "duration_minutes": meenoe.duration_minutes, "status": meenoe.status, "channel_id": meenoe.channel_id,
         "created_at": iso(meenoe.created_at),
         "format": meenoe.format, "effort": meenoe.effort, "effort_auto": meenoe.effort_auto,
-        "format_config": meenoe.format_config or {}, "outcome_status": _outcome_status(s, meenoe.id),
+        "shadow": meenoe.shadow, "format_config": meenoe.format_config or {}, "outcome_status": _outcome_status(s, meenoe.id),
         "participants": [{**mandate_out(m, full=(m.user_id == viewer_id)),
                           "name": users[m.user_id].name if m.user_id in users else m.user_id,
                           "title": users[m.user_id].title if m.user_id in users else "",

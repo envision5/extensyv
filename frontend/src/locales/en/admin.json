@@ -9,7 +9,9 @@
     "settings": "Limits",
     "usage": "Usage",
     "llm": "Model provider",
-    "integrations": "Integrations"
+    "ai": "Models & voice",
+    "integrations": "Integrations",
+    "reserved": "Reserved actions"
   },
   "denied": "Organization settings are not available to you",
   "deniedBody": "They need the owner, admin or auditor role. Ask an owner of {{org}} if you need access.",

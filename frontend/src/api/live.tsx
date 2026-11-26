@@ -52,6 +52,10 @@ export function keysFor(e: LiveEvent): unknown[][] {
     case 'action_item_due':
       keys.push(['action-items'])
       break
+    // polls, courses and signature requests: their list, what waits on me, the flow step that owns them, a learning outcome
+    case 'followup_updated':
+      keys.push(['followups', e.meenoe_id], ['my-followups'], ['flows'], ['outcome', e.meenoe_id], ['certificate'])
+      break
     case 'card_created':
     case 'card_updated':
       keys.push(['cards'], ['decision', d])

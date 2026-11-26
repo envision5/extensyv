@@ -1,0 +1,20 @@
+{
+  "title": "Resultados por tipo de reunión",
+  "lead": "Cada tipo de reunión se mide por separado. Las tasas aparecen cuando tiene {{count}} decisiones cerradas, para que unos pocos casos no se lean como una tendencia.",
+  "none": "Aún no hay",
+  "notYet": "Aún sin medir: {{have}} de {{needed}} {{what}} cerradas.",
+  "evidence": { "decisions": "decisiones", "meenoes": "Meenoes" },
+  "agreement": "El decisor siguió la recomendación",
+  "split": "{{percent}}% terminó en una tarjeta dividida",
+  "returned": "Tiempo devuelto",
+  "flows": "Seguimiento terminado",
+  "pings": "Tiempo mediano de respuesta, por canal",
+  "fewAnswers": "{{count}} respuestas, pocas para informar",
+  "units": { "min": "{{count}} min", "h": "{{count}} h", "d": "{{count}} días" },
+  "channels": { "app": "En la aplicación", "push": "Notificación push", "whatsapp": "WhatsApp", "sms": "SMS", "voice": "Voz", "email": "Correo", "slack": "Slack", "teams": "Teams" },
+  "shadow": {
+    "agreement": "Ejecuciones en la sombra, comparadas con lo que decidió la reunión real ({{compared}} comparadas): la tarjeta coincidió en",
+    "beforeCard": "El {{percent}}% de los resultados reales se anotó antes de que existiera la tarjeta",
+    "notYet": "Ejecuciones en la sombra: {{have}} de {{needed}} comparaciones, aún sin medir."
+  }
+}

@@ -77,6 +77,7 @@ use it in a single-customer deployment, because e-mail ownership is asserted by 
 
 New migration: change the models, then `alembic revision --autogenerate -m "..."` in `backend/`, review the file,
 and run `alembic check` (CI fails if models and migrations drift).
+`0014` (polls, courses with grading, signature requests) only adds tables, so the previous release keeps working during the rollout. The scheduler, on every pass, closes polls and courses past their deadline, expires signature requests past theirs, cancels a follow-up whose flow step a person skipped, and finishes the flow steps whose follow-up is over. Nothing else needs configuring. The application role gets no UPDATE on `signatures`.
 
 ## Backups and restore
 

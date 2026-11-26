@@ -79,22 +79,27 @@ def _challenge(verifier: str) -> str:
 
 
 def start(s: Session, *, org_id: str, user_id: str, provider: str, personal: bool, return_to: str | None = None,
-          login_hint: str | None = None) -> str:
-    """Create a single-use authorization request and return the provider URL the browser must open."""
+          login_hint: str | None = None, mail: bool = False) -> str:
+    """Create a single-use authorization request and return the provider URL the browser must open. With `mail`, the
+    read-only mail scope is asked for as well, so the prep assistant can read mail the person chose to share."""
     _check_provider(provider, personal)
     if provider == "teams":
         raise Invalid("Teams is connected with the bot's tenant details, not OAuth")
     if not providers.configured(provider):
         raise Invalid(f"{providers.LABELS[provider]} is not configured on this server (client id and secret)")
+    extra = providers.mail_scopes(provider) if mail else []
+    if mail and not extra:
+        raise Invalid(f"{providers.LABELS[provider]} has no mail access to ask for")
     state, verifier = random_token(24), random_token(48)
     s.add(IntegrationOAuthState(state=state, org_id=org_id, user_id=user_id, provider=provider,
-                                owner_key=user_id if personal else ORG_OWNER, code_verifier=verifier,
+                                owner_key=user_id if personal else ORG_OWNER, code_verifier=verifier, extra_scopes=extra,
                                 return_to=safe_return_to(return_to or "/settings/integrations")))
     for old in s.exec(select(IntegrationOAuthState).where(
             IntegrationOAuthState.created_at < utcnow() - STATE_TTL)).all():
         s.delete(old)
     s.commit()
-    return providers.authorize_url(provider, state=state, challenge=_challenge(verifier), login_hint=login_hint)
+    return providers.authorize_url(provider, state=state, challenge=_challenge(verifier), login_hint=login_hint,
+                                   extra_scopes=extra)
 
 
 def take_state(s: Session, provider: str, state: str | None, user_id: str | None) -> IntegrationOAuthState:
@@ -119,7 +124,7 @@ async def finish(s: Session, pending: IntegrationOAuthState, code: str, ip: str 
                                      created_by=pending.user_id)
     conn.status, conn.last_error = "active", None
     conn.account_id, conn.account_label, conn.meta = acct.account_id, acct.label[:200], acct.meta
-    conn.scopes = tokens.scopes or providers.scopes(pending.provider)
+    conn.scopes = list(dict.fromkeys((tokens.scopes or providers.scopes(pending.provider)) + list(pending.extra_scopes or [])))
     conn.access_token_enc = _enc(conn, "access", tokens.access_token)
     conn.refresh_token_enc = _enc(conn, "refresh", tokens.refresh_token)
     conn.expires_at = utcnow() + timedelta(seconds=tokens.expires_in) if tokens.expires_in else None

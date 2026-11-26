@@ -1,0 +1,16 @@
+{
+  "title": "Shadow run",
+  "lead": "This Meenoe runs next to a real meeting or a past decision. Nothing it produces is acted on: no follow-through, no notification to other systems, and no time counted as returned. It is compared with what the real meeting decided.",
+  "state": { "unrecorded": "Real outcome not recorded", "waiting": "Waiting for the card", "no_advice": "Split card, nothing to match", "matched": "The card matched", "differed": "The card differed" },
+  "pick": "What did the real meeting decide?",
+  "pickLabel": "What the real meeting decided for {{title}}",
+  "noneOfThem": "None of these options",
+  "record": "Record",
+  "once": "You can write this down once. It goes into the record and cannot be changed.",
+  "waitingOwner": "The owner or the decider writes down what the real meeting decided.",
+  "realDecided": "The real meeting decided: {{option}}.",
+  "beforeCard": "Written down before the card existed.",
+  "afterCard": "Written down after the card existed, so the card may have influenced it.",
+  "cardRecommended": "The card recommended: {{option}}.",
+  "cardSplit": "The card was split and recommended nothing."
+}

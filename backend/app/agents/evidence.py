@@ -14,7 +14,7 @@ class EvidenceStation:
     async def run(self, inp: EvidenceInput, ctx: DeliberationContext) -> EvidenceOutput:
         user = dumps({"task": "Round 2. Post the facts that matter to your principal, for and against the options.",
                       "context": ctx.brief(inp.user_id)})
-        out = await ctx.llm.structured(
+        out = await ctx.agent_llm(inp.user_id).structured(
             station=self.name, system=load_prompt("evidence"), user=user, schema=EvidenceOutput,
             offline=lambda: offline_evidence(inp, ctx),
         )

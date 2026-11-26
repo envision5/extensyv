@@ -15,6 +15,8 @@ With `AGENT_ENGINE=harness`, every participant's advocate is a full agent instea
 
 The card synthesizer and the convergence check stay single-call and deterministic: they are neutral, not anyone's advocate.
 
+In a learning Meenoe the `study` step is an advocate step like the others (the principal's agent reads the lessons and raises questions). The `quiz` step (drafting questions) and the `grade` step (suggesting points) are neutral single calls. Agents never see the quiz or its answers: the questions live in the course tables, not in `format_config`, no Meenoe tool reads them, and a test fails if code under `agents/`, `orchestrator/` or `llm/` imports the poll, course or signature services. An agent only suggests: the owner accepts a drafted question and a person gives every grade.
+
 ## One agent turn
 
 1. The orchestrator reaches a round and asks each advocate's station, as before.

@@ -1,4 +1,4 @@
-﻿"""HTTP API of the formats workstream: meeting formats (inputs, contributions, outcomes, promotion) and action items."""
+"""HTTP API of the formats workstream: meeting formats (inputs, contributions, outcomes, promotion) and action items."""
 from __future__ import annotations
 
 from typing import Any
@@ -25,7 +25,7 @@ from ..schemas.api import (
 from ..services import actions, ledger, formats
 from ..services import meenoes as meenoe_svc
 from ..services.errors import Conflict, Forbidden, Invalid, NotFound
-from ..services.formats import alignment, engine, outcomes, promote as promote_svc
+from ..services.formats import alignment, engine, learning, outcomes, promote as promote_svc
 from ..util import iso
 from .deps import Auth, auth_context, require_participant, require_reader, runtime
 
@@ -136,9 +136,9 @@ async def post_update(meenoe_id: str, body: FormatUpdateIn, auth: Auth = Depends
 
 @router.post("/meenoes/{meenoe_id}/answers")
 def answer(meenoe_id: str, body: FormatAnswerIn, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
-    """Alignment: the owner answers a question or concern an agent raised."""
+    """Alignment or learning: the owner answers a question or concern an agent raised."""
     m, _ = require_participant(s, meenoe_id, auth)
-    _format(m, "alignment")
+    _format(m, "alignment", "learning")
     if auth.user.id != m.owner_id:
         raise AuthorityError(auth.user.id, "answer", "only the owner answers briefing questions")
     _open(m)
@@ -154,7 +154,10 @@ def answer(meenoe_id: str, body: FormatAnswerIn, auth: Auth = Depends(auth_conte
     ledger.record(meenoe_id, "question_answered", auth.user.id,
                   {"entry_id": e.id, "question_id": body.question_id,
                    "answer": crypto.seal(auth.user.id, body.answer.strip())})
-    alignment.compile_outcome(meenoe_id, actor_id=auth.user.id)
+    if m.format == "learning":
+        learning.compile_outcome(meenoe_id, actor_id=auth.user.id)
+    else:
+        alignment.compile_outcome(meenoe_id, actor_id=auth.user.id)
     s.expire_all()
     return _outcome_view(s, m)
 
@@ -190,6 +193,8 @@ def get_outcome(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session =
 def approve_outcome(meenoe_id: str, body: OutcomeApproveIn | None = None, auth: Auth = Depends(auth_context),
                     s: Session = Depends(get_session)):
     m, _ = require_participant(s, meenoe_id, auth)
+    if m.format == "learning":
+        learning.finish_for_approval(s, m, auth.user.id)  # the course ends before its results are signed off
     outcomes.approve(meenoe_id, auth.user.id, (body.note if body else "").strip())
     s.expire_all()
     return _outcome_view(s, s.get(Meenoe, m.id))

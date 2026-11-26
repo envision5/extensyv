@@ -158,6 +158,11 @@ export default function Inbox() {
     }
     return hit ?? (wanted ? undefined : list[0])
   }, [wanted, all, list])
+  // looking at it is an acknowledgement: the ladder stops climbing for what the person has opened
+  useEffect(() => {
+    if (selected?.card?.status === 'pending') void api.ackPing('card', selected.card.id).catch(() => undefined)
+    else if (selected?.checkin && (selected.checkin.status === 'pending' || selected.checkin.status === 'defaulted')) void api.ackPing('checkin', selected.checkin.id).catch(() => undefined)
+  }, [selected?.key]) // eslint-disable-line react-hooks/exhaustive-deps
   // keep the URL on the card actually shown, so reload and back land on it
   useEffect(() => {
     if (wanted && selected && selected.key !== wanted) {

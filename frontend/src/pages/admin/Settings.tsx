@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../../api/client'
 import { Button, Checkbox, ErrorNote, Field, Input, Loading, Notice, Section, Select } from '../../components/ui'
 import type { Org, OrgSettings } from '../../types'
+import AppSettings from './AppSettings'
 
 /** "" means "not set" (null); otherwise a positive whole number. */
 const toLimit = (s: string): number | null | undefined => {
@@ -63,5 +64,10 @@ export default function Settings() {
   const org = useQuery({ queryKey: ['org'], queryFn: api.org })
   if (org.error) return <ErrorNote error={org.error} />
   if (!org.data) return <Loading />
-  return <SettingsForm org={org.data} />
+  return (
+    <div className="space-y-10">
+      <SettingsForm org={org.data} />
+      <AppSettings />
+    </div>
+  )
 }

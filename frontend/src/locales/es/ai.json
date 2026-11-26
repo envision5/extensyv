@@ -1,0 +1,164 @@
+{
+  "kind": {
+    "text": "Modelos de texto",
+    "stt": "Voz de entrada: voz a texto",
+    "tts": "Voz de salida: texto a voz"
+  },
+  "providers": {
+    "title": "Proveedores",
+    "lead": "Los servicios cuyos modelos usa tu organización: cualquier API compatible con OpenAI o un servidor Ollama. Añade los que quieras. Los modelos no se escriben: pregunta a un proveedor qué tiene y elige de su lista.",
+    "dpa": "Los mandatos y el texto de las deliberaciones se envían a los proveedores que añadas. Usa proveedores cubiertos por tu acuerdo de tratamiento de datos.",
+    "add": "Añadir un proveedor",
+    "addAndFind": "Añadir y buscar sus modelos",
+    "name": "Nombre",
+    "namePlaceholder": "Por ejemplo: OpenAI, o nuestro servidor Ollama",
+    "type": "Tipo",
+    "openai": "API compatible con OpenAI",
+    "url": "Dirección",
+    "urlHint": "Debe ser https y alcanzable desde internet. Para Ollama, la dirección del servidor.",
+    "key": "Clave de API",
+    "optional": "Opcional",
+    "keyStored": "Clave guardada",
+    "off": "Desactivado",
+    "on": "Activo",
+    "find": "Buscar modelos",
+    "remove": "Quitar",
+    "removeTitle": "¿Quitar {{name}}?",
+    "removeBody": "Sus modelos también se quitan del catálogo. Un proveedor con modelos en uso no se puede quitar: desactívalo en su lugar.",
+    "editDefault": "Cambiar en Proveedor de modelos",
+    "found": "{{name}} informa de {{count}} modelos. Elige los que quieres ofrecer e indica para qué sirve cada uno.",
+    "filter": "Filtrar por nombre",
+    "showOther": "Mostrar {{count}} más (embeddings, imágenes y similares)",
+    "nothing": "Ningún modelo coincide.",
+    "alreadyAdded": "Ya añadido",
+    "kindFor": "Para qué sirve {{name}}",
+    "offer": "Ofrecer a los miembros",
+    "addN": "Añadir {{count}} seleccionados"
+  },
+  "catalog": {
+    "title": "Modelos que ofreces",
+    "lead": "Los modelos elegidos de tus proveedores. Desactiva uno y nada nuevo lo usará. Un modelo en uso se puede desactivar pero no quitar.",
+    "empty": "Aún no hay modelos. Añade un proveedor y elige modelos de su lista.",
+    "body": {
+      "text": "Para los agentes y asistentes. Activa «Ofrecer a los miembros» para que cada persona pueda elegirlo como su agente.",
+      "stt": "Convierten en texto lo que dice una persona en el modo de voz.",
+      "tts": "Leen las preguntas en voz alta en el modo de voz."
+    },
+    "inUse": "En uso: {{count}}",
+    "inUseHint": "Algo usa este modelo. Desactívalo en su lugar.",
+    "offer": "Ofrecer a los miembros",
+    "on": "Activo",
+    "remove": "Quitar",
+    "language": "Idioma, como es",
+    "voice": "Voz, como alloy"
+  },
+  "assign": {
+    "title": "Qué modelo hace qué",
+    "lead": "Elige entre los modelos de arriba. Una llamada sin modelo propio usa el predeterminado.",
+    "defaultTitle": "Predeterminado",
+    "defaultBody": "Lo usa cada tipo de llamada que no tiene modelo propio, y los miembros que no eligen uno.",
+    "defaultLabel": "Modelo de texto predeterminado",
+    "providerDefault": "El predeterminado del proveedor",
+    "useDefault": "Predeterminado ({{model}})",
+    "theDefault": "el predeterminado",
+    "custom": "Personalizado: {{name}}",
+    "gone": "Un modelo que ya no está disponible",
+    "stationsTitle": "Cada tipo de llamada",
+    "stationsBody": "Da a un tipo de llamada su propio modelo: uno más potente donde un error cuesta más, uno más barato donde no.",
+    "agentsNote": "La elección de cada miembro (en su mandato) manda en los pasos de defensa que hablan por esa persona. Si su modelo se desactiva después, su agente se detiene y lo dice. Nunca se cambia por otro modelo.",
+    "save": "Guardar"
+  },
+  "agent": {
+    "title": "El modelo de tu agente",
+    "lead": "El modelo que argumenta por ti. Se bloquea junto con tu mandato.",
+    "label": "Modelo",
+    "default": "El predeterminado de la organización",
+    "hint": "Elige entre lo que ofrece tu organización. Tus instrucciones siguen siendo privadas elijas el que elijas.",
+    "locked": "Bloqueado con tu mandato.",
+    "gone": "El modelo que elegiste ya no se ofrece. Elige otro antes de bloquear.",
+    "unavailable": "Ya no está disponible"
+  },
+  "models": {
+    "default": "Modelo predeterminado:",
+    "yourProvider": "Tu proveedor",
+    "platformProvider": "Proveedor de la plataforma",
+    "temperature": "Temperatura",
+    "temperatureHint": "De 0 a 2. Vacío usa el {{value}} de la plataforma.",
+    "timeout": "Segundos de espera por un modelo",
+    "timeoutHint": "De 5 a 600. Vacío usa el {{value}} de la plataforma.",
+    "invalidForm": "Revisa la temperatura (0 a 2) y la espera (5 a 600 segundos)."
+  },
+  "voice": {
+    "title": "Voz",
+    "lead": "El modo de voz permite responder las preguntas de preparación hablando y oírlas en voz alta. Elige los modelos que usa entre los modelos de voz de arriba.",
+    "enabled": "Permitir el modo de voz",
+    "enabledHint": "Si lo desactivas, nadie en la organización verá la voz. Escribir siempre funciona.",
+    "platformOn": "La plataforma tiene un servicio de voz. Donde no elijas nada, se usa.",
+    "platformOff": "La plataforma no tiene servicio de voz. La voz necesita un modelo de voz a texto de tus proveedores.",
+    "stt": {
+      "title": "Voz a texto",
+      "body": "Convierte lo que dice una persona en texto. El modo de voz lo necesita."
+    },
+    "tts": {
+      "title": "Texto a voz",
+      "body": "Lee las preguntas en voz alta. Opcional: sin él, las preguntas solo se muestran."
+    },
+    "platformChoice": "El servicio de la plataforma",
+    "none": "Ninguno",
+    "privacy": "Las grabaciones se mantienen en memoria mientras se convierten en texto y nunca se guardan. Las claves se cifran y no se vuelven a mostrar."
+  },
+  "group": {
+    "agents": {
+      "title": "Agentes defensores",
+      "body": "Los agentes que argumentan por cada persona en una deliberación. \"Agente completo\" se usa cuando el servidor ejecuta el motor de agentes completos."
+    },
+    "formats": {
+      "title": "Otros tipos de reunión",
+      "body": "Los pasos de lluvias de ideas, actualizaciones de estado, priorización, alineación, retrospectivas y preparación de conversaciones."
+    },
+    "assistants": {
+      "title": "Asistentes",
+      "body": "Ayudantes que hablan con una persona: configuración, preparación, seguimiento y sugerencias."
+    },
+    "judges": {
+      "title": "Jueces",
+      "body": "Modelos que comprueban algo y responden sí o no. Cuando uno no puede responder, el paso queda retenido para una persona."
+    }
+  },
+  "station": {
+    "proposal": "Propuestas",
+    "evidence": "Evidencia",
+    "objection": "Objeciones",
+    "card": "Tarjeta de decisión",
+    "convergence": "Comprobación de convergencia",
+    "agent": "Agente completo",
+    "ideas": "Lluvia de ideas: ideas",
+    "critique": "Lluvia de ideas: crítica",
+    "cluster": "Lluvia de ideas: agrupación",
+    "status": "Actualizaciones de estado",
+    "digest": "Resúmenes",
+    "scores": "Priorización: puntuaciones",
+    "briefing": "Alineación: revisión del informe",
+    "retro": "Retrospectiva",
+    "themes": "Retrospectiva: temas",
+    "prep": "Preparación de conversación: puntos a tratar",
+    "agenda": "Preparación de conversación: agenda",
+    "meenoe_setup": "Asistente de configuración",
+    "prep_plan": "Preparación: las preguntas",
+    "prep_chat": "Preparación: la conversación",
+    "prep_readback": "Preparación: la lectura final",
+    "flow_proposer": "Seguimiento: propuestas",
+    "flow_draft": "Seguimiento: borradores",
+    "trust": "Sugerencias de mandato",
+    "judge": "Reglas del propietario en palabras",
+    "reserved_judge": "Acciones reservadas: reglas en palabras"
+  },
+  "check": {
+    "test": "Probar",
+    "ok": "Funciona",
+    "failed": "No funcionó",
+    "ms": "{{count}} ms",
+    "heard": "oyó «{{text}}»",
+    "bytes": "{{count}} bytes de audio"
+  }
+}

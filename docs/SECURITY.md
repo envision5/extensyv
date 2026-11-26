@@ -93,6 +93,34 @@ rate limited). A token can only see and change its own organization's membership
 - Prompt injection: models only propose. Constraints, authority and commits are checked in code
   (`app/orchestrator/constraints.py`), so a manipulated model output cannot close a decision or exceed a limit.
 
+## Reserved actions
+
+Some actions are never taken by software on its own: deciding, voting, changing or locking a mandate (the floor, fixed in
+code), and by default paying, signing, approving spend, committing to contract terms, messaging or sharing outside the
+organization, granting access, deleting data, personnel actions, legal filings and production changes. Code that can change
+the world declares which classes it touches and passes through `reserved.gate.check` first. An undeclared capability is
+refused. A match holds the step and a person either does it (`human_does`) or approves the exact step
+(`human_authorizes`). Payments and signatures only allow the first.
+- Three tiers: the floor (code, nobody can change it), the organization (shipped classes are on until an admin relaxes one,
+  audited, plus rules in words) and the person (classes and rules they add and remove themselves).
+- Classes are matched by code and shown as "Enforced". Rules in words are read by a neutral judge and shown as "Judged". Any
+  doubt holds the step.
+- Changes go to the audit log (`reserved_entry_added`, `reserved_entry_removed`, `reserved_class_relaxed`,
+  `reserved_class_reinstated`) without the text of a rule. A person's rules are sealed with their key, exported with their
+  data and deleted when they are erased. The table has row-level security (migration `0005`).
+
+## Follow-through, pings, prep and setup
+Follow-through flows are anchored to the ledger event that authorized them. Replying to a card in WhatsApp or SMS needs a per-channel `reply` privilege, a stakes cap and a recommendation card, and the ledger keeps the channel and a hash of the exact text shown. Voice only notifies. The prep assistant writes a mandate only when its person confirms, and never locks it; its transcripts are sealed with the person's key and audio is not stored. Read-only mail access is opt-in per Meenoe and keeps previews only. A setup draft creates nothing, a suggested limit must quote the owner, and only people who can deliberate can be invited. Recurring Meenoes never carry a mandate. A shadow Meenoe is never acted on and records what the real meeting decided once, with no UPDATE grant. All of these tables have row-level security (migrations `0006` to `0011`).
+## Polls, courses and signatures
+Built-in follow-up actions are done by people and recorded in the Meenoe's ledger. They are created by the Meenoe's owner (or by a flow step the owner accepted) in a started Meenoe that is not a shadow, and they act only on people of that Meenoe, so a guest with a grant can vote, learn or sign and nobody outside can be reached.
+- **Voting.** `polls.cast` takes the voter's own id and nothing else, so nobody can vote for someone else, and a test fails if any module under `agents/`, `orchestrator/` or `llm/` imports the poll, course or signature services. A poll is advisory and never closes a decision. A secret ballot is sealed with the voter's key and never reaches the ledger or the result (only counts do); a person who is erased leaves a ballot nobody can open again. A tie is reported as a tie.
+- **Courses.** Choice questions are graded by code from the key the owner wrote; free-text answers wait for a person and nobody grades their own attempt. An agent may suggest points and draft questions, but a suggestion is stored apart and counts for nothing until a person grades or accepts it. The answer key never enters an agent's context or the ledger, and a learner sees it only when the course's `reveal` setting allows. Published content is frozen and hashed, so a grade always refers to the exact questions the learner saw.
+- **Signatures.** This is a simple electronic signature: the signer's own signed-in account, their typed name, a statement of intent and the hash of the exact text they were shown, under a keyed seal. A signature is never updated: the ORM refuses it and the application role has no UPDATE on the signed columns (the name, the seal, the hash and the moment). The one exception is a column, not a row: erasing a person removes the free-text reason of a decline, so the application role may update that column and nothing else. `verify` recomputes the text hash and every seal and compares them with the ledger, so an edited or removed signature is reported. It is not a qualified signature (eIDAS) and does not replace one where the law asks for it. A signature step in a flow always carries the reserved class `sign_document`, so it is never accepted automatically and is done by a person.
+- **Erasure and export.** Erasing a person removes their ballots, their quiz answers and the feedback they wrote as a grader. Their signatures stay, because the other signers rely on the record; only a free-text reason for declining is removed. A person's export lists their ballots, attempts and signatures. Purging a Meenoe removes all of it.
+- The tables have row-level security (migration `0014`).
+## Models and voice
+An administrator can give each kind of model call its own model, set the temperature and wait time, and choose the speech to text and text to speech services for voice mode (`/api/org/ai`). Their addresses must be public https (the same SSRF check as webhooks and the model provider, repeated at use). Their keys are encrypted with the organization's key, never returned, and left out of the audit log, which records the model names and which fields changed. The platform's own speech key is only ever sent to the platform's own address. Voice can be switched off for the whole organization. Several providers can be added (`/api/org/ai/providers`), each an OpenAI-compatible API or an Ollama server. Their addresses pass the same outbound check as webhooks (public https, again at use) and their keys are encrypted and never returned. The models an organization offers are chosen from what a provider reports (`/discover`). Members can pick, for their own agent, only a text model the administrator marked as offered. The pick belongs to the mandate: it cannot change after the lock and the ledger records the model and its provider at the lock. Tables `ai_providers` and `ai_models` have row-level security (migration `0013`).
+The numbers an organization can tune (`/api/org/app-settings`) have fixed limits.
 ## Transport and headers
 
 TLS at the load balancer, HSTS. API responses: `Cache-Control: no-store`, `default-src 'none'` CSP, `nosniff`,

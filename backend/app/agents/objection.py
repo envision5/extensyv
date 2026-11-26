@@ -26,7 +26,7 @@ class ObjectionStation:
             "target_option": target.model_dump(exclude_none=True),
             "context": ctx.brief(inp.user_id),
         })
-        out = await ctx.llm.structured(
+        out = await ctx.agent_llm(inp.user_id).structured(
             station=self.name, system=load_prompt("objection"), user=user, schema=ObjectionOutput,
             offline=lambda: offline_objection(inp, ctx),
         )

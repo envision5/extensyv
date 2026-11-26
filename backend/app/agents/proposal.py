@@ -23,7 +23,7 @@ class ProposalStation:
 
     async def run(self, inp: ProposalInput, ctx: DeliberationContext) -> ProposalOutput:
         user = dumps({"task": TASKS[inp.mode], "mode": inp.mode, "context": ctx.brief(inp.user_id)})
-        out = await ctx.llm.structured(
+        out = await ctx.agent_llm(inp.user_id).structured(
             station=self.name, system=load_prompt("proposal"), user=user, schema=ProposalOutput,
             offline=lambda: offline_proposal(inp, ctx),
         )

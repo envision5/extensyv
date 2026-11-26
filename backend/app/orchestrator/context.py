@@ -25,7 +25,7 @@ def load_context(s: Session, decision_id: str, llm: LLMClient | None = None,
             user_id=m.user_id, name=names.get(m.user_id, m.user_id),
             authority=authority.effective_level(decision, m),
             preferences=m.preferences or {}, rules=list(m.rules or []),
-            escalation_thresholds=m.escalation_thresholds or {}, agent_state=m.agent_state,
+            escalation_thresholds=m.escalation_thresholds or {}, agent_state=m.agent_state, agent_model=m.agent_model_id,
         )
         for m in mandates
     }

@@ -134,6 +134,7 @@ def my_integration(provider: str, auth: Auth = Depends(auth_context), s: Session
 
 class PersonalConnectIn(BaseModel):
     return_to: str | None = Field(default=None, max_length=500)
+    mail: bool = False  # also ask to read mail (read-only), for the prep assistant
 
 
 @router.post("/api/me/integrations/{provider}")
@@ -142,7 +143,7 @@ def my_connect(provider: str, body: PersonalConnectIn | None = None, auth: Auth 
     _provider(provider, providers.PERSONAL)
     return {"authorize_url": connections.start(s, org_id=auth.org.id, user_id=auth.user.id, provider=provider,
                                                personal=True, return_to=(body.return_to if body else None) or "/settings",
-                                               login_hint=auth.user.email)}
+                                               login_hint=auth.user.email, mail=bool(body and body.mail))}
 
 
 @router.delete("/api/me/integrations/{provider}")

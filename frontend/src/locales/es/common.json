@@ -20,6 +20,7 @@
   "breadcrumb": "Ruta de navegación",
   "loading": "Cargando…",
   "didNotLoad": "No se pudo cargar",
+  "didNotLoadHint": "No se perdió nada. Algo falló por el camino.",
   "noEarlier": "Sin datos anteriores",
   "vsLastMonth": "frente al mes pasado"
 }

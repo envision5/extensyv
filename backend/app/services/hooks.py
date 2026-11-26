@@ -14,6 +14,17 @@ Events in use:
   live_meeting_requested meenoe_id, decision_id (None for conversation_prep), reason, suggested_minutes,
                         attendee_ids, agenda (list of str)
   outcome_ready         meenoe_id, outcome_id, kind (shortlist | digest | ranking | alignment | retro | agenda)
+  outcome_approved      meenoe_id, outcome_id, kind (same kinds), after the approval is ledgered
+  flow_proposed         flow_id (a follow-through flow waits for the owner or decider)
+  flow_accepted         flow_id
+  flow_blocked          flow_id (a step failed or was cancelled)
+  flow_completed        flow_id
+  flow_step_awaiting    step_id, user_id (a person has a task, approval or check)
+  flow_step_held        step_id (a reserved step waits for a person to do it or approve it)
+  flow_step_overdue     step_id
+  followup_changed      kind ("poll" | "course" | "signature"), entity_id, meenoe_id, flow_step_id (None unless a flow step owns it);
+                        a poll, a course or a signature request changed. The flow engine finishes the step it belongs to, and a
+                        learning Meenoe rebuilds its outcome.
 """
 from __future__ import annotations
 

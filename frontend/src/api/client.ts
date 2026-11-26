@@ -8,7 +8,14 @@ import type {
   WebhookInput, WebhookList, FormatSpec, FormatView, OutcomeView, PromoteInput, Promotion, ActionItemInput, ActionItemPatch,
   FormatEntry, VoteChoice, VotesView, Tally, DocumentPreview, SearchHit, MeenoeCheckins, MandateAmend, Guest, GuestInvite,
   TrustSuggestions, IntegrationsView, IntegrationSettings, IntegrationSettingsInput, IntegrationJob, ProviderConnection, ProviderId,
-  CalendarEvent, CalendarDraft, DriveFile, ImportResult,
+  CalendarEvent, CalendarDraft, DriveFile, ImportResult, ReservedEntry, ReservedView,
+  Flow, FlowInsights, FlowsWaiting, LadderMap, LadderPreviewStep, NotificationChannel, NotificationChannelKind,
+  NotificationPrefs, NotificationsOverview, PrepChatResult, PrepMode, PrepReadback, PrepSession, VoiceTurn,
+  RecurrencePreview, RecurrenceRule, SeriesRow, SetupDraft, TemplateRow, ShadowComparison, ShadowView, TypeInsights,
+  AiCheck, AiSettings, AiSettingsInput, AppSettingRow,
+  Certificate, Course, CourseInput, MeenoeFollowups, MyFollowups, Poll, PollInput, QuestionInput, SignatureCheck, SignatureInput,
+  SignatureRequest,
+  CatalogModel, DiscoveredModel, ModelItemInput, ProviderInput, ProviderRow, SelectableModel,
 } from '../types'
 
 // ---- session: the backend holds it in an HttpOnly cookie; we only keep the CSRF token it hands us via /api/me
@@ -73,6 +80,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (await res.json()) as T
 }
 
+async function postForm<T>(path: string, form: FormData): Promise<T> {
+  const res = await fetch(path, { method: 'POST', headers: csrfToken ? { 'X-CSRF-Token': csrfToken } : {}, credentials: 'same-origin', body: form })
+  if (!res.ok) {
+    let detail = res.statusText
+    try { const j = await res.json(); detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail ?? j) } catch { /* not json */ }
+    throw new ApiError(res.status, detail)
+  }
+  return (await res.json()) as T
+}
 const get = <T>(p: string) => request<T>('GET', p)
 const post = <T>(p: string, b?: unknown) => request<T>('POST', p, b ?? {})
 const put = <T>(p: string, b: unknown) => request<T>('PUT', p, b)
@@ -220,13 +236,135 @@ export const api = {
     post<{ authorize_url: string | null; connection?: ProviderConnection }>(`/api/integrations/${provider}/connect`, b),
   disconnectIntegration: (provider: ProviderId) => del<{ ok: boolean; removed: boolean }>(`/api/integrations/${provider}`),
   myIntegrations: () => get<ProviderConnection[]>('/api/me/integrations'),
-  connectMine: (provider: 'google' | 'microsoft', return_to: string) =>
-    post<{ authorize_url: string }>(`/api/me/integrations/${provider}`, { return_to }),
+  connectMine: (provider: 'google' | 'microsoft', return_to: string, mail = false) =>
+    post<{ authorize_url: string }>(`/api/me/integrations/${provider}`, { return_to, mail }),
   disconnectMine: (provider: 'google' | 'microsoft') => del<{ ok: boolean }>(`/api/me/integrations/${provider}`),
   calendarUpcoming: () => get<CalendarEvent[]>('/api/integrations/calendar/upcoming'),
   calendarConvert: (provider: 'google' | 'microsoft', event_id: string) =>
     post<CalendarDraft>('/api/integrations/calendar/convert', { provider, event_id }),
   driveFiles: (provider: 'google' | 'microsoft', q?: string) => get<DriveFile[]>(`/api/integrations/files${qs({ provider, q })}`),
+  // models, voice and the other numbers an organization can tune
+  aiSettings: () => get<AiSettings>('/api/org/ai'),
+  saveAiSettings: (b: AiSettingsInput) => put<AiSettings>('/api/org/ai', b),
+  checkLlm: (station: string) => post<AiCheck>('/api/org/ai/check/llm', { station }),
+  checkSpeech: (which: 'stt' | 'tts') => post<AiCheck>(`/api/org/ai/check/speech/${which}`),
+  appSettings: () => get<AppSettingRow[]>('/api/org/app-settings'),
+  providers: () => get<ProviderRow[]>('/api/org/ai/providers'),
+  addProvider: (b: ProviderInput) => post<ProviderRow>('/api/org/ai/providers', b),
+  patchProvider: (id: string, b: { name?: string; base_url?: string; enabled?: boolean; api_key?: string }) => patch<ProviderRow>(`/api/org/ai/providers/${id}`, b),
+  deleteProvider: (id: string) => del<void>(`/api/org/ai/providers/${id}`),
+  discoverModels: (id: string) => post<DiscoveredModel[]>(`/api/org/ai/providers/${id}/discover`),
+  catalog: () => get<CatalogModel[]>('/api/org/ai/models'),
+  addModels: (provider_id: string, models: ModelItemInput[]) => post<CatalogModel[]>('/api/org/ai/models', { provider_id, models }),
+  patchModel: (id: string, b: { label?: string; enabled?: boolean; user_selectable?: boolean; options?: { language?: string; voice?: string } }) => patch<CatalogModel[]>(`/api/org/ai/models/${id}`, b),
+  deleteModel: (id: string) => del<void>(`/api/org/ai/models/${id}`),
+  checkModel: (id: string) => post<AiCheck>(`/api/org/ai/models/${id}/check`),
+  selectableModels: () => get<SelectableModel[]>('/api/ai/models'),
+  // measurement: Insights by meeting type, and shadow runs compared with the real outcome
+  typeInsights: () => get<TypeInsights>('/api/insights/types'),
+  shadow: (id: string) => get<ShadowView>(`/api/meenoes/${id}/shadow`),
+  recordShadow: (id: string, decisionId: string, realOptionId: string | null) =>
+    post<ShadowComparison>(`/api/meenoes/${id}/shadow/${decisionId}`, { real_option_id: realOptionId }),
+  // setup: describe a meeting, repeat it, save it as a template
+  setupDraft: (b: { intent: string; thread?: string; tz?: string; calendar?: { provider: string; event_id: string } }) => post<SetupDraft>('/api/setup/draft', b),
+  previewRecurrence: (rule: RecurrenceRule, count = 4) => post<RecurrencePreview>('/api/setup/recurrence/preview', { rule, count }),
+  templates: () => get<TemplateRow[]>('/api/setup/templates'),
+  useTemplate: (id: string) => get<SetupDraft>(`/api/setup/templates/${id}`),
+  saveTemplate: (b: { name: string; draft: unknown; shared: boolean }) => post<TemplateRow>('/api/setup/templates', b),
+  patchTemplate: (id: string, b: { name?: string; shared?: boolean }) => patch<TemplateRow>(`/api/setup/templates/${id}`, b),
+  deleteTemplate: (id: string) => del<void>(`/api/setup/templates/${id}`),
+  series: () => get<SeriesRow[]>('/api/setup/series'),
+  createSeries: (b: { rule: RecurrenceRule; lead_hours: number; meenoe_id?: string; draft?: unknown }) => post<SeriesRow>('/api/setup/series', b),
+  patchSeries: (id: string, b: { rule?: RecurrenceRule; lead_hours?: number }) => patch<SeriesRow>(`/api/setup/series/${id}`, b),
+  pauseSeries: (id: string) => post<SeriesRow>(`/api/setup/series/${id}/pause`),
+  resumeSeries: (id: string) => post<SeriesRow>(`/api/setup/series/${id}/resume`),
+  skipSeries: (id: string) => post<SeriesRow>(`/api/setup/series/${id}/skip`),
+  deleteSeries: (id: string) => del<void>(`/api/setup/series/${id}`),  // prep: guided preparation before a mandate
+  prep: (id: string) => get<PrepSession>(`/api/meenoes/${id}/prep`),
+  startPrep: (id: string, mode: PrepMode) => post<PrepSession>(`/api/meenoes/${id}/prep`, { mode }),
+  speechStatus: () => get<{ configured: boolean; provider: string | null; max_bytes: number }>('/api/speech/status'),
+  voiceNotice: (id: string) => post<PrepSession>(`/api/meenoes/${id}/prep/voice/notice`),
+  voiceAsk: (id: string) => post<{ text: string; audio: string | null; mime: string | null; speech_error: string | null }>(`/api/meenoes/${id}/prep/voice/ask`),
+  voiceTurn: (id: string, clip: Blob) => {
+    const form = new FormData()
+    form.append('audio', clip, 'answer.webm')
+    return postForm<VoiceTurn>(`/api/meenoes/${id}/prep/voice`, form)
+  },
+  patchPrep: (id: string, b: { mode?: PrepMode; exclude?: string[]; mail?: boolean }) => patch<PrepSession>(`/api/meenoes/${id}/prep`, b),
+  answerPrep: (id: string, question_id: string, value: unknown) => post<PrepSession>(`/api/meenoes/${id}/prep/answer`, { question_id, value }),
+  chatPrep: (id: string, message: string, via: 'chat' | 'voice' = 'chat') => post<PrepChatResult>(`/api/meenoes/${id}/prep/chat`, { message, via }),
+  draftPrep: (id: string) => post<PrepSession>(`/api/meenoes/${id}/prep/draft`),
+  acceptPrep: (id: string, accept: Record<string, boolean>) => patch<PrepSession>(`/api/meenoes/${id}/prep/draft`, { accept }),
+  readbackPrep: (id: string) => post<PrepReadback>(`/api/meenoes/${id}/prep/readback`),
+  markPrep: (id: string, scenario_id: string, ok: boolean) =>
+    post<{ ok: boolean; reopen_question_id: string | null; readback: PrepReadback | null }>(`/api/meenoes/${id}/prep/marks`, { scenario_id, ok }),
+  confirmPrep: (id: string) => post<unknown>(`/api/meenoes/${id}/prep/confirm`),
+  discardPrep: (id: string) => del<{ ok: boolean }>(`/api/meenoes/${id}/prep`),
+  // notifications: how a person is reached
+  notifications: () => get<NotificationsOverview>('/api/notifications'),
+  savePrefs: (b: Partial<Omit<NotificationPrefs, 'customized'>>) => put<NotificationPrefs>('/api/notifications/prefs', b),
+  previewLadder: (b: { urgency: 'low' | 'normal' | 'high'; minutes_left?: number; per_kind?: LadderMap }) =>
+    post<{ steps: LadderPreviewStep[] }>('/api/notifications/preview', { kind: 'decision_card', ...b }),
+  vapid: () => get<{ configured: boolean; public_key: string | null }>('/api/notifications/vapid'),
+  addChannel: (kind: NotificationChannelKind, address: string) => post<NotificationChannel>('/api/notifications/channels', { kind, address }),
+  resendCode: (id: string) => post<NotificationChannel>(`/api/notifications/channels/${id}/code`),
+  verifyChannel: (id: string, code: string) => post<NotificationChannel>(`/api/notifications/channels/${id}/verify`, { code }),
+  patchChannel: (id: string, b: { notify?: boolean; reply?: boolean; authorize?: boolean }) =>
+    patch<NotificationChannel>(`/api/notifications/channels/${id}`, b),
+  removeChannel: (id: string) => del<NotificationChannel>(`/api/notifications/channels/${id}`),
+  ackPing: (ref_type: string, ref_id: string) => post<{ acknowledged: number }>('/api/pings/ack', { ref_type, ref_id }),
+  // flows: the follow-through after a Meenoe
+  meenoeFlows: (id: string) => get<Flow[]>(`/api/meenoes/${id}/flows`),
+  flowsWaiting: () => get<FlowsWaiting>('/api/flows/waiting'),
+  flowInsights: () => get<FlowInsights>('/api/flows/insights'),
+  acceptFlow: (id: string) => post<Flow>(`/api/flows/${id}/accept`),
+  rejectFlow: (id: string) => post<Flow>(`/api/flows/${id}/reject`),
+  cancelFlow: (id: string) => post<Flow>(`/api/flows/${id}/cancel`),
+  editFlowStep: (flowId: string, stepId: string, b: { title?: string; owner_id?: string; due_days?: number }) =>
+    patch<Flow>(`/api/flows/${flowId}/steps/${stepId}`, b),
+  removeFlowStep: (flowId: string, stepId: string) => del<Flow>(`/api/flows/${flowId}/steps/${stepId}`),
+  answerFlowStep: (stepId: string, answer: 'done' | 'approve' | 'reject' | 'yes' | 'no', note?: string) =>
+    post<Flow>(`/api/flow-steps/${stepId}/answer`, { answer, note: note || undefined }),
+  releaseFlowStep: (stepId: string, action: 'approve' | 'did_it' | 'reject', note?: string) =>
+    post<Flow>(`/api/flow-steps/${stepId}/release`, { action, note: note || undefined }),
+  retryFlowStep: (stepId: string) => post<Flow>(`/api/flow-steps/${stepId}/retry`),
+  skipFlowStep: (stepId: string) => post<Flow>(`/api/flow-steps/${stepId}/skip`),
+  // built-in follow-ups: polls, courses with grading, signature requests (all under their Meenoe)
+  followups: (id: string) => get<MeenoeFollowups>(`/api/meenoes/${id}/followups`),
+  myFollowups: () => get<MyFollowups>('/api/me/followups'),
+  createPoll: (id: string, b: PollInput) => post<Poll>(`/api/meenoes/${id}/polls`, b),
+  pollVote: (id: string, pollId: string, options: string[]) => post<Poll>(`/api/meenoes/${id}/polls/${pollId}/vote`, { options }),
+  closePoll: (id: string, pollId: string) => post<Poll>(`/api/meenoes/${id}/polls/${pollId}/close`),
+  cancelPoll: (id: string, pollId: string) => post<Poll>(`/api/meenoes/${id}/polls/${pollId}/cancel`),
+  createCourse: (id: string, b: CourseInput) => post<Course>(`/api/meenoes/${id}/courses`, b),
+  editCourse: (id: string, courseId: string, b: Partial<CourseInput>) => patch<Course>(`/api/meenoes/${id}/courses/${courseId}`, b),
+  publishCourse: (id: string, courseId: string) => post<Course>(`/api/meenoes/${id}/courses/${courseId}/publish`),
+  closeCourse: (id: string, courseId: string) => post<Course>(`/api/meenoes/${id}/courses/${courseId}/close`),
+  cancelCourse: (id: string, courseId: string) => post<Course>(`/api/meenoes/${id}/courses/${courseId}/cancel`),
+  suggestQuestions: (id: string, courseId: string, count = 5) => post<Course>(`/api/meenoes/${id}/courses/${courseId}/suggest-questions`, { count }),
+  acceptQuestions: (id: string, courseId: string, ids: string[]) => post<Course>(`/api/meenoes/${id}/courses/${courseId}/questions/accept`, { ids }),
+  discardQuestions: (id: string, courseId: string, ids: string[] = []) => post<Course>(`/api/meenoes/${id}/courses/${courseId}/questions/discard`, { ids }),
+  setQuestions: (id: string, courseId: string, questions: QuestionInput[]) => patch<Course>(`/api/meenoes/${id}/courses/${courseId}`, { questions }),
+  moduleDone: (id: string, courseId: string, moduleId: string, done = true) => post<Course>(`/api/meenoes/${id}/courses/${courseId}/modules/${moduleId}/done`, { done }),
+  submitAttempt: (id: string, courseId: string, answers: Record<string, string[] | string>) => post<Course>(`/api/meenoes/${id}/courses/${courseId}/attempts`, { answers }),
+  suggestGrades: (id: string, courseId: string, attemptId: string) => post<Course>(`/api/meenoes/${id}/courses/${courseId}/attempts/${attemptId}/suggest`),
+  gradeAttempt: (id: string, courseId: string, attemptId: string, grades: { question_id: string; points: number; feedback?: string }[]) =>
+    post<Course>(`/api/meenoes/${id}/courses/${courseId}/attempts/${attemptId}/grade`, { grades }),
+  certificate: (id: string, courseId: string) => get<Certificate>(`/api/meenoes/${id}/courses/${courseId}/certificate`),
+  requestSignatures: (id: string, b: SignatureInput) => post<SignatureRequest>(`/api/meenoes/${id}/signatures`, b),
+  sign: (id: string, requestId: string, b: { typed_name: string; body_hash: string; intent: boolean }) =>
+    post<SignatureRequest>(`/api/meenoes/${id}/signatures/${requestId}/sign`, b),
+  declineSignature: (id: string, requestId: string, reason: string) => post<SignatureRequest>(`/api/meenoes/${id}/signatures/${requestId}/decline`, { reason }),
+  cancelSignatures: (id: string, requestId: string) => post<SignatureRequest>(`/api/meenoes/${id}/signatures/${requestId}/cancel`),
+  verifySignatures: (id: string, requestId: string) => get<SignatureCheck>(`/api/meenoes/${id}/signatures/${requestId}/verify`),
+  // reserved actions ("never without me")
+  reserved: () => get<ReservedView>('/api/reserved'),
+  addReservedClass: (class_id: string) => post<ReservedEntry>('/api/reserved/mine', { class_id }),
+  addReservedRule: (rule: string) => post<ReservedEntry>('/api/reserved/mine', { rule }),
+  removeReserved: (id: string) => del<ReservedEntry>(`/api/reserved/mine/${encodeURIComponent(id)}`),
+  relaxReservedClass: (relax_class_id: string) => post<ReservedEntry>('/api/reserved/org', { relax_class_id }),
+  addOrgReservedRule: (rule: string) => post<ReservedEntry>('/api/reserved/org', { rule }),
+  removeOrgReserved: (id: string) => del<ReservedEntry>(`/api/reserved/org/${encodeURIComponent(id)}`),
   importFiles: (b: { provider: 'google' | 'microsoft'; file_ids: string[]; meenoe_id: string; visibility?: string }) =>
     post<{ results: ImportResult[]; imported: number }>('/api/integrations/files/import', b),
 }

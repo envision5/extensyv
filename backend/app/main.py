@@ -12,7 +12,9 @@ from fastapi.responses import JSONResponse
 
 from . import metrics
 from .api import admin, auth, cards, decisions, ledger, mandates, meenoes, scim, system, users, ws
-from .api import formats_api, integrations_api, knowledge_api, people_api
+from .api import flows_api, formats_api, integrations_api, knowledge_api, notifications_api, people_api, prep_api, reserved_api, setup_api
+from .api import ai_settings_api, followups_api, measure_api
+from . import flows, pings  # noqa: F401  (subscribe flows and pings to domain events)
 from .config import get_settings
 from .db import init_db
 from .events import hub
@@ -101,7 +103,9 @@ def create_app() -> FastAPI:
 
     for r in (system.router, auth.router, users.router, admin.router, scim.router, meenoes.router, mandates.router,
               decisions.router, cards.router, ledger.router, ws.router, formats_api.router, integrations_api.router,
-              knowledge_api.router, people_api.router):
+              knowledge_api.router, people_api.router, reserved_api.router, flows_api.router, notifications_api.router, prep_api.router, prep_api.speech_router,
+              setup_api.router, measure_api.router, ai_settings_api.router, ai_settings_api.members_router,
+              followups_api.router):
         app.include_router(r)
     return app
 

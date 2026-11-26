@@ -54,9 +54,12 @@ class MeenoeCreate(BaseModel):
     decisions: list[DecisionCreate] = Field(default_factory=list)
     # meeting format (services/formats); "decision" is the original behaviour
     format: Literal["decision", "brainstorm", "status", "prioritization", "alignment", "retro", "incident",
-                    "conversation_prep", "governance"] = "decision"
+                    "conversation_prep", "governance", "learning"] = "decision"
     effort: Literal["fast", "standard", "thorough"] | None = None  # None: derived from the stakes
     format_config: dict[str, Any] = Field(default_factory=dict)
+    # runs next to a real meeting or a past decision and is compared with what really happened; never acted on
+    shadow: bool = False
+    agent_model_id: str | None = None  # the model for the owner's own agent, from what the organization offers
 
 
 # ----------------------------------------------------------------------------------------------- formats
@@ -119,6 +122,7 @@ class MandateIn(BaseModel):
     preferences: dict[str, Any] = Field(default_factory=dict)
     rules: list[str] = Field(default_factory=list)
     escalation_thresholds: dict[str, Any] = Field(default_factory=dict)
+    agent_model_id: str | None = None  # the model for this person's agent; leave it out to keep the current choice, null for the default
 
 
 class MessageIn(BaseModel):

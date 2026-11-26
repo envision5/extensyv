@@ -24,7 +24,8 @@
     "prioritization": "Los elementos a clasificar, su coste y el presupuesto.",
     "alignment": "El documento que todos deben entender y confirmar.",
     "retro": "El periodo que cubre la retrospectiva.",
-    "conversation_prep": "De qué trata la conversación. Los puntos de cada persona siguen siendo privados."
+    "conversation_prep": "De qué trata la conversación. Los puntos de cada persona siguen siendo privados.",
+    "learning": "Las lecciones que leerá cada persona, en el orden en que las leerá. Las preguntas del cuestionario llegan después, en el curso."
   },
   "statusAfter": "Una vez empezado, cada uno puede publicar sus novedades desde la pestaña Resultado.",
   "field": {
@@ -145,7 +146,98 @@
   "needs": {
     "brainstorm": "Necesita un título y un planteamiento (o un objetivo).",
     "alignment": "Necesita un título y un documento informativo.",
-    "prioritization": "Necesita un título y al menos dos elementos."
+    "prioritization": "Necesita un título y al menos dos elementos.",
+    "learning": "Necesita un título y al menos una lección."
   },
-  "guestsFailed": "Creado, pero no se pudo invitar a: {{emails}}"
+  "guestsFailed": "Creado, pero no se pudo invitar a: {{emails}}",
+  "describe": {
+    "title": "Describe la reunión",
+    "lead": "Escríbela como se la contarías a un compañero. Recibes un borrador para leer. No se crea nada ni se invita a nadie hasta que crees el Meenoe.",
+    "label": "¿Para qué es esta reunión?",
+    "hint": "Quién, qué hay que decidir y qué límites importan. Los importes, plazos y nombres se toman de tus palabras.",
+    "placeholder": "¿Renovamos Acme por 2 años a 120 mil al año o cambiamos a Globex? Bob y Carol deben opinar. Legal tiene que dar su visto bueno.",
+    "go": "Crear borrador",
+    "live": "Mejor en persona.",
+    "unmatched": "No se encontraron en tu organización: {{names}}. Puedes invitarlos como invitados desde la página del Meenoe.",
+    "suggested": "Límites que mencionaste",
+    "suggestedHint": "Son sugerencias. Solo se aplican las que marques, y aún puedes cambiarlas en el formulario.",
+    "youWrote": "Escribiste: «{{quote}}»",
+    "apply": "Rellenar el formulario con este borrador",
+    "by": {
+      "assistant": "Borrador del asistente",
+      "offline": "Leído de tus palabras, sin el asistente"
+    }
+  },
+  "templates": {
+    "use": "Empezar desde una plantilla",
+    "choose": "Elige una plantilla",
+    "shared": "Compartida",
+    "save": "Guardar como plantilla",
+    "name": "Nombre de la plantilla",
+    "share": "Compartir con la organización",
+    "shareHint": "Tus compañeros pueden usarla, no cambiarla. Nunca contiene el mandato de nadie.",
+    "saved": "Plantilla «{{name}}» guardada.",
+    "counts": "{{decisions}} decisiones, {{people}} personas",
+    "remove": "Quitar la plantilla {{name}}"
+  },
+  "repeat": {
+    "title": "Repetir",
+    "intro": "Para una reunión que vuelve. Cada vez es un Meenoe nuevo con las mismas personas y la misma agenda.",
+    "label": "Repetir este Meenoe",
+    "description": "El siguiente se crea con antelación para que la gente pueda prepararse.",
+    "freq": "Con qué frecuencia",
+    "freqs": {
+      "daily": "Cada día",
+      "weekly": "Cada semana",
+      "monthly": "Cada mes"
+    },
+    "every": "Cada",
+    "time": "A las",
+    "lead": "Crear con antelación (horas)",
+    "leadHint": "Desde entonces se pide a la gente que se prepare.",
+    "weekdays": "Días de la semana",
+    "days": {
+      "mon": "Lun",
+      "tue": "Mar",
+      "wed": "Mié",
+      "thu": "Jue",
+      "fri": "Vie",
+      "sat": "Sáb",
+      "sun": "Dom"
+    },
+    "dayOfMonth": "Día del mes",
+    "next": "Próximas:",
+    "fresh": "Los mandatos nunca se copian. Cada persona fija y bloquea el suyo de nuevo en cada ocasión.",
+    "failed": "El Meenoe se creó, pero no se pudo configurar para repetirse. Puedes intentarlo de nuevo desde la página de configuración.",
+    "error": {
+      "interval": "Cada: un número entero de 1 a 52.",
+      "time": "Hora: usa horas y minutos, como 10:00.",
+      "weekdays": "Elige al menos un día de la semana.",
+      "day": "Día del mes: un número de 1 a 31.",
+      "lead": "Antelación: un número entero de horas de 1 a 336."
+    }
+  },
+  "createRepeating": "Crear y repetir",
+  "saved": {
+    "title": "Recurrentes y guardados",
+    "lead": "Tus Meenoes recurrentes y las plantillas desde las que puedes empezar."
+  },
+  "series": {
+    "paused": "En pausa",
+    "failing": "El último intento falló",
+    "next": "El siguiente se crea {{hours}} horas antes del {{when}}.",
+    "pausedHint": "En pausa. No se crea nada hasta que lo reanudes.",
+    "latest": "Último Meenoe",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "skip": "Saltar el siguiente",
+    "remove": "Dejar de repetir",
+    "confirmRemove": "Dejar de repetir. Los Meenoes existentes se quedan."
+  },
+  "shadow": {
+    "title": "Ejecución en la sombra",
+    "lead": "Úsalo para probar Meenoe junto a una reunión que sucede de verdad, o sobre una decisión ya tomada.",
+    "label": "Ejecutar en la sombra",
+    "description": "No se ejecuta nada y no se cuenta tiempo devuelto. Anotas una vez lo que decidió la reunión real y se compara la tarjeta con ello. No se puede cambiar después de crearlo."
+  }
 }

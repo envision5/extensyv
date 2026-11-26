@@ -130,7 +130,7 @@ def load_context(s: Session, meenoe_id: str, rt: "Runtime | None" = None) -> For
         authority="decider" if m.user_id == decider else
         ("consulted" if m.authority_level == "decider" else m.authority_level),
         preferences=m.preferences or {}, rules=list(m.rules or []),
-        escalation_thresholds=m.escalation_thresholds or {}, agent_state=m.agent_state) for m in mandates}
+        escalation_thresholds=m.escalation_thresholds or {}, agent_state=m.agent_state, agent_model=m.agent_model_id) for m in mandates}
     rows = s.exec(select(FormatEntry).where(FormatEntry.meenoe_id == meenoe_id).order_by(FormatEntry.created_at)).all()
     public = [{"id": e.id, "user_id": e.user_id, "actor_kind": e.actor_kind, "round": e.round, "kind": e.kind,
                "content": e.content, "payload": e.payload} for e in rows if e.visibility == "public"]

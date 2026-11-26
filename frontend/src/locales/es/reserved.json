@@ -1,0 +1,58 @@
+{
+  "title": "Nunca sin mí",
+  "hint": "Cosas que tu agente y Meenoe nunca hacen por su cuenta. Se detienen y te preguntan antes.",
+  "enforced": "Garantizado",
+  "judged": "Evaluado",
+  "enforcedHint": "Lo detecta el código. No se puede esquivar.",
+  "judgedHint": "Un modelo lee cada paso frente a tus palabras. Cuando no puede saberlo, te pregunta.",
+  "state": {
+    "floor": "Siempre",
+    "org": "Tu organización",
+    "personal": "Lo añadiste tú",
+    "relaxed": "Desactivado en la organización"
+  },
+  "note": {
+    "floor": "Siempre reservado a las personas. Nadie puede desactivarlo.",
+    "org": "Reservado por tu organización.",
+    "personal": "En tu propia lista.",
+    "relaxed": "Tu organización lo desactivó. Aun así puedes mantenerlo para ti."
+  },
+  "keepForMe": "Mantener para mí",
+  "remove": "Quitar",
+  "modes": {
+    "human_does": "Lo hace una persona",
+    "human_authorizes": "Una persona puede aprobarlo"
+  },
+  "myRules": "Mis reglas",
+  "myRulesHint": "Escribe, con tus palabras, sobre qué quieres que te consulten. Solo tú puedes leerlas.",
+  "rulePlaceholder": "Por ejemplo: nunca nos comprometas con nada que incluya exclusividad",
+  "ruleLabel": "Nueva regla",
+  "addRule": "Añadir regla",
+  "noRules": "Aún no hay reglas.",
+  "orgRules": "Reglas de la organización",
+  "orgRulesHint": "Se aplican a todos. Una regla escrita se evalúa, no la garantiza el código.",
+  "orgNoRules": "Aún no hay reglas de la organización.",
+  "orgTitle": "Acciones reservadas",
+  "orgLead": "Lo que el software nunca hace sin una persona. Cuatro elementos están siempre reservados. Puedes desactivar los demás para toda la organización, y cada cambio queda auditado.",
+  "turnOff": "Desactivar",
+  "turnOn": "Activar",
+  "off": "Desactivado",
+  "on": "Activado",
+  "classes": {
+    "decide": { "label": "Tomar una decisión", "description": "Elegir una opción de una decisión. Solo lo hace quien decide." },
+    "vote": { "label": "Emitir un voto", "description": "Votar en nombre de otra persona." },
+    "change_mandate": { "label": "Cambiar un mandato", "description": "Editar lo que una persona le dijo a su agente." },
+    "lock_or_unlock_mandate": { "label": "Bloquear o desbloquear un mandato", "description": "Bloquear un mandato, o reabrir uno bloqueado." },
+    "authorize_payment": { "label": "Autorizar un pago", "description": "Liberar dinero." },
+    "approve_spend": { "label": "Aprobar un gasto", "description": "Aprobar un presupuesto o una solicitud de compra." },
+    "sign_document": { "label": "Firmar algo", "description": "Firmar, contrafirmar o firmar electrónicamente un documento." },
+    "commit_contract_terms": { "label": "Comprometerse con condiciones de un contrato", "description": "Aceptar o enviar condiciones vinculantes." },
+    "send_external_message": { "label": "Enviar un mensaje fuera de la organización", "description": "Correo, chat o publicación dirigida a alguien externo." },
+    "share_confidential_externally": { "label": "Compartir material confidencial fuera", "description": "Enviar o publicar material interno a alguien externo." },
+    "grant_access": { "label": "Conceder acceso", "description": "Dar a una persona o sistema acceso a datos o herramientas." },
+    "delete_data": { "label": "Eliminar datos", "description": "Borrar registros, archivos o cuentas." },
+    "personnel_action": { "label": "Tomar una medida de personal", "description": "Contratar, despedir, ascender, sancionar o cambiar el salario." },
+    "legal_or_regulatory_filing": { "label": "Presentar un trámite legal o regulatorio", "description": "Presentar algo ante un tribunal, regulador o autoridad." },
+    "production_change": { "label": "Cambiar un sistema en producción", "description": "Desplegar, migrar o modificar un sistema en vivo." }
+  }
+}

@@ -78,6 +78,9 @@ def on_card_created(card_id: str, decision_id: str | None = None, user_id: str |
         m = s.get(Meenoe, card.meenoe_id) if card else None
         if m is None:
             return
+        from ..pings.prefs import has_custom  # a person who set their own ladder is reached by the ladder, not at once
+        if has_custom(m.org_id, user_id or card.user_id):
+            return
         with tenancy.as_tenant(m.org_id):
             for p in _chat_connections(s, m.org_id):
                 jobs.enqueue(m.org_id, "chat_card", provider=p, target_id=card_id, s=s, once=True,
@@ -124,6 +127,9 @@ def load_checkin(checkin_id: str, user_id: str | None = None) -> dict[str, Any] 
 def on_checkin_created(checkin_id: str, user_id: str, **_: Any) -> None:
     info = load_checkin(checkin_id, user_id)
     if info is None:
+        return
+    from ..pings.prefs import has_custom
+    if has_custom(info["org_id"], user_id):
         return
     with tenancy.as_tenant(info["org_id"]), session_scope() as s:
         for p in _chat_connections(s, info["org_id"]):
@@ -228,6 +234,31 @@ async def run_chat_checkin(job: IntegrationJob) -> dict[str, Any]:
     return {"activity_id": activity_id}
 
 
+async def run_chat_ping(job: IntegrationJob) -> dict[str, Any]:
+    """A short message with a link, for pings that are not cards or check-ins (a task, an approval, a plan to accept)."""
+    p = job.payload
+    with session_scope() as s:
+        user = s.get(User, p["user_id"])
+        conn = connections.active(s, job.org_id, job.provider)
+    if conn is None:
+        raise jobs.Skip(f"{job.provider} is not connected")
+    if user is None or user.status != "active" or not user.email:
+        raise jobs.Skip("the recipient has no active account")
+    title, link = str(p["title"])[:150], p["link"]
+    if job.provider == "slack":
+        token = await connections.access_token(conn.id)
+        slack_id = await _slack_user(conn.id, job.org_id, user, token)
+        body = await slack.api("chat.postMessage", token, json={
+            "channel": slack_id, "text": title, "unfurl_links": False, "blocks": [
+                {"type": "section", "text": {"type": "mrkdwn", "text": slack._text(slack._esc(title))}},
+                {"type": "actions", "elements": [slack._open_button(link)]}]})
+        return {"channel": body["channel"], "ts": body["ts"]}
+    token, service_url, conv = await _teams_target(conn, user.id)
+    card = {"type": "AdaptiveCard", "version": "1.4", "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+            "body": [{"type": "TextBlock", "text": title, "weight": "Bolder", "wrap": True}],
+            "actions": [{"type": "Action.OpenUrl", "title": "Open in Meenoe", "url": link}]}
+    activity_id = await teams.send_card(token, service_url, conv, card)
+    return {"activity_id": activity_id}
 # ----------------------------------------------------------------------------------------------- answering
 async def respond_card(rt: "Runtime", org_id: str, user_id: str, card_id: str, response: str,
                        option_id: str | None = None, note: str | None = None) -> tuple[bool, str, dict | None]:

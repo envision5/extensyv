@@ -33,7 +33,7 @@ def _handlers() -> dict[str, Handler]:
     from . import booking, chat, sync
     return {"task_sync": sync.run_task_sync, "asana_webhook": sync.run_asana_webhook,
             "book_meeting": booking.run_book_meeting, "chat_card": chat.run_chat_card,
-            "chat_checkin": chat.run_chat_checkin}
+            "chat_checkin": chat.run_chat_checkin, "chat_ping": chat.run_chat_ping}
 
 
 def enqueue(org_id: str, kind: str, *, provider: str | None = None, target_id: str | None = None,

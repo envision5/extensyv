@@ -59,12 +59,17 @@ class Account:
 PKCE = {"linear", "asana", "google", "microsoft"}  # Atlassian 3LO and Slack v2 do not take a code_challenge
 
 
-def authorize_url(provider: str, *, state: str, challenge: str, login_hint: str | None = None) -> str:
+def mail_scopes(provider: str, st: Settings | None = None) -> list[str]:
+    """The read-only mail scopes for a provider that has them (Google, Microsoft), else an empty list."""
+    raw = getattr(st or get_settings(), f"{provider}_mail_scopes", "") if provider in ("google", "microsoft") else ""
+    return [x for x in raw.replace(",", " ").split() if x]
+def authorize_url(provider: str, *, state: str, challenge: str, login_hint: str | None = None,
+                  extra_scopes: list[str] | None = None) -> str:
     from urllib.parse import urlencode
     st = get_settings()
     q: dict[str, str] = {"client_id": getattr(st, f"{provider}_client_id"), "redirect_uri": redirect_uri(provider),
                          "response_type": "code", "state": state}
-    sc = scopes(provider, st)
+    sc = scopes(provider, st) + [x for x in (extra_scopes or []) if x not in scopes(provider, st)]
     if provider == "jira":
         base = f"{st.jira_auth_url}/authorize"
         q.update(audience="api.atlassian.com", scope=" ".join(sc), prompt="consent")

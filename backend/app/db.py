@@ -1,6 +1,7 @@
 """Engine and session handling. PostgreSQL in production (migrated by Alembic), SQLite for development and tests."""
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -65,6 +66,47 @@ def _ensure_counter(conn: Connection) -> None:
                           "WHERE NOT EXISTS (SELECT 1 FROM counters WHERE name = 'seq')"))
 
 
+def _sql_literal(value: object) -> str:
+    import json
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    text_value = value if isinstance(value, str) else json.dumps(value, default=str)
+    return "'" + text_value.replace("'", "''") + "'"
+def add_missing_columns(engine: Engine) -> list[str]:
+    """Development databases are built without migrations, so a column added to a model after the database was created is
+    missing from it. Add those columns, filled with the model's own default, and say which. Only ever adds; never in production,
+    where Alembic does this."""
+    from sqlalchemy import inspect
+    from sqlalchemy.schema import CreateColumn
+    insp = inspect(engine)
+    classes = {m.local_table.name: m.class_ for m in SQLModel._sa_registry.mappers if hasattr(m.class_, "model_fields")}  # noqa: SLF001
+    added: list[str] = []
+    with engine.begin() as conn:
+        for table in SQLModel.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in have:
+                    continue
+                field = getattr(classes.get(table.name), "model_fields", {}).get(col.name)
+                default = None
+                if field is not None:
+                    default = field.default_factory() if field.default_factory is not None else field.default
+                    if repr(default) in ("PydanticUndefined", "Ellipsis"):
+                        default = None
+                ddl = str(CreateColumn(col).compile(dialect=engine.dialect))
+                if not col.nullable and default is not None:
+                    ddl += f" DEFAULT {_sql_literal(default)}"
+                elif not col.nullable:
+                    ddl = ddl.replace("NOT NULL", "").strip()  # no default to fill existing rows with: allow NULL
+                conn.exec_driver_sql(f'ALTER TABLE "{table.name}" ADD COLUMN {ddl}')
+                added.append(f"{table.name}.{col.name}")
+    return added
 def init_db() -> None:
     """Development and tests create the schema directly; production runs `alembic upgrade head` instead."""
     from . import models  # noqa: F401  (register tables)
@@ -77,6 +119,8 @@ def init_db() -> None:
                            "Delete it (development data only) or start with `scripts/dev.ps1 -Demo` / `make demo`.")
     if get_settings().env != "production":
         SQLModel.metadata.create_all(engine)
+        for name in add_missing_columns(engine):
+            logging.getLogger("meenoe.db").info("development database: added the column %s", name)  # info: a warning on stderr stops scripts that run with errors fatal
     with engine.begin() as conn:
         _ensure_counter(conn)
     if get_settings().env != "production":

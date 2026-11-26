@@ -10,6 +10,8 @@ import { setDensity, setTheme, useDensity, useTheme, type Theme } from '../lib/t
 import { useTranslation } from 'react-i18next'
 import { LANGUAGES, setLanguage, useLang } from '../i18n'
 import { ProviderRow } from '../components/integrations/ProviderRow'
+import { MyReservedList } from '../components/reserved/ReservedList'
+import { NotificationSettings } from '../components/notifications/Notifications'
 import { browser, isMissing, optional } from '../api/client'
 import type { ProviderConnection } from '../types'
 
@@ -129,7 +131,13 @@ export default function Account() {
             ))}
           </div>
         </Section>
+        <Section layout="settings" title={t('notifications.title')} description={t('notifications.lead')}>
+          <NotificationSettings />
+        </Section>
         <MyIntegrations />
+        <Section layout="settings" title={t('reserved.title')} description={t('reserved.hint')}>
+          <MyReservedList />
+        </Section>
         <Section layout="settings" title={t('account.data')} description={t('account.dataHint')}>
           <ButtonAnchor href={api.myExportUrl} download data-testid="export-me">
             <Download aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('account.download')}

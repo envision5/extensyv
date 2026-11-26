@@ -1,12 +1,25 @@
 # Meenoe
 
-An async meeting replacement. A **Meenoe** is created like a meeting (objective, agenda, owner constraints, invitees). Each invitee configures an advocate agent (their **mandate**) and locks it. At the start time the agents deliberate under a fixed protocol while humans watch. A human is pinged with one **card** only when a decision needs them, and every decision is recorded in an append-only **ledger** together with the exact card they saw.
+**A meeting you can replace with its record.** The problem is not that meetings talk — it is how many of them there are: the same people, going round in circles, a deadline nobody keeps. Meenoe runs the meeting without the meeting.
+
+A **Meenoe** is set up like a meeting — objective, agenda, owner constraints, invitees — and each invitee writes a private **mandate** for their own advocate agent. At the start time the agents deliberate under a fixed protocol while humans watch. A person is pinged with exactly **one card**, and only when a decision needs one. Every decision lands in an append-only **ledger** together with the exact card that was shown, and anyone can verify the chain.
+
+It is for the teams that keep having the same meeting — procurement, legal review, policy sign-off, incident review — and for the ones that keep teaching the same thing: a Meenoe can also **teach** (lessons, a quiz, grading by people, a certificate), **ask** (a poll that informs and never decides), or **collect a signature** on a document.
 
 ![Card](docs/screenshots/6-card-recommendation.png)
 
 ## Built with Kiro
 
-Built in Kiro IDE for Kiroween 2026. The `.kiro/` directory holds a spec (`ledger-head-anchoring`), four steering files and three hooks. [docs/KIRO.md](docs/KIRO.md) says what was done with Kiro, session by session, and what was not. Third-party code: SwarmChat (MIT, submodule), a fork of DeepSeek Harness (MIT, patches in `harness/`), SearXNG. License: [MIT](LICENSE).
+Built in **Kiro IDE** for Kiroween 2026. The Kiro features this project used, and where to see them:
+
+| Kiro feature | Where it is | What it did here |
+|---|---|---|
+| **Steering** (`.kiro/steering/`) | `product.md`, `tech.md`, `structure.md`, `invariants.md` | The rules the product depends on, each tied to the test that enforces it |
+| **Spec-driven development** (`.kiro/specs/`) | `ledger-head-anchoring`, `meeting-replacement` | Acceptance criteria written before the code, for the ledger's head anchoring and for the whole "replace a meeting" programme |
+| **Agent hooks** (`.kiro/hooks/`) | `chain-guard`, `prompt-guard`, `frontend-typecheck` | Three `PostFileSave` hooks that run the fastest test guarding the file that was just saved |
+| **Property-based testing** | `backend/tests/test_chain_heads.py` | Hypothesis: for any chain length and any number of removed events, tampering must be detected |
+
+[docs/KIRO.md](docs/KIRO.md) says what was done with Kiro, session by session, and what was **not** used. Third-party code: SwarmChat (MIT, submodule), a fork of DeepSeek Harness (MIT, patches in `harness/`), SearXNG; optional Twilio, a speech provider and read-only Gmail or Microsoft Graph mail, all called over their APIs and off until configured. License: [MIT](LICENSE).
 
 ## Run it
 
@@ -74,6 +87,8 @@ Each station asks the model for JSON matching a pydantic schema, validates it, a
 
 Also try: *Freeze* an agent in the Room, post guidance in the composer mid-run, or open the SwarmChat viewer to see the same thread there. Set `STEP_DELAY_SECONDS=2` in `backend/.env` for a slower, more watchable run.
 
+The **three-minute video** for the submission is a different cut of the same thing: the state is prepared first and then filmed, so nothing waits on screen. Shot list, on-screen text and the preparation steps are in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md).
+
 ## How it maps to the guide
 
 ```
@@ -107,6 +122,13 @@ frontend/         Vite + React + TS + Tailwind, TanStack Query, WebSocket
 - **Mandates are private**: you see only your own mandate's content. Others see authority and lock status.
 - **Scheduler**: at `start_time` it locks any mandate still open (agents run on defaults) and starts the Meenoe. Decisions past their deadline become `failed`.
 
+## Teaching, voting and signing
+A Meenoe can teach or inform, and its owner can ask the group to do things that people, not agents, do. They live in the **Activities** tab of a Meenoe and can also be steps of the follow-through flow (`poll`, `course`, `signature`).
+- **Learning** is a meeting format. The owner supplies lessons; each learner's agent reads them against that person's mandate and raises questions; a neutral agent can draft quiz questions from the lessons. The owner reads and accepts the questions, publishes the course (which freezes it), and approves the results when it is over. Agents never see the quiz or its answers.
+- **Courses and grading.** Lessons, an optional quiz (one right answer, several, true or false, written), a pass mark, attempts, a deadline, and a rule for when the answer key opens. Choice questions are graded by code; written answers are graded by the owner or a grader the owner names, never by the person who wrote them. An agent can suggest points on request. A learner who passes gets a certificate with a seal anyone with access can check.
+- **Polls.** One choice, several, or yes and no; plurality, majority, unanimous or a share of the votes; quorum; open or secret ballots; a deadline. Ties are reported as ties. A poll informs and never decides a decision.
+- **Signatures.** A document (text you write, or the minutes) is sent to named people, in any order or one after the other. Each signer types their name, says they mean it, and signs the hash of the exact text. `Check the seals` recomputes everything and compares it with the ledger. This is a simple electronic signature, not a qualified one.
+See `docs/SECURITY.md` for what each one guarantees.
 ## Enterprise deployment
 
 Meenoe 1.0 is a multi-tenant SaaS: organizations with owners, admins, members and auditors; single sign-on through
@@ -150,7 +172,9 @@ The Playwright run needs `npx playwright install chromium` once, uses its own da
 - Key-encryption keys come from configuration; a cloud KMS integration is not included.
 - Decision content written by agents and option details stay readable in ledgers after a person is erased (only
   the person's own free text is crypto-shredded).
-- Formats beyond decisions (brainstorm, status, prioritization, alignment, retro, conversation prep, incident)
+- Learning, polls and signatures: written answers are graded by people (the model only suggests), nobody is certified by
+  software alone, and a signature is a simple electronic one. Courses are text lessons: no video or file hosting.
+- Formats beyond decisions (brainstorm, status, prioritization, alignment, learning, retro, conversation prep, incident)
   run on the same agents; their outcomes need a human's approval.
 - Governance: single decider, majority, supermajority, unanimous, named approvers and consent rules with quorum
   and veto. Only people vote; agents recommend.

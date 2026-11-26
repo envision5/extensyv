@@ -1,0 +1,16 @@
+{
+  "title": "Ejecución en la sombra",
+  "lead": "Este Meenoe corre junto a una reunión real o una decisión pasada. Nada de lo que produce se ejecuta: ni seguimiento, ni avisos a otros sistemas, ni tiempo devuelto. Se compara con lo que decidió la reunión real.",
+  "state": { "unrecorded": "Resultado real sin anotar", "waiting": "Esperando la tarjeta", "no_advice": "Tarjeta dividida, nada que comparar", "matched": "La tarjeta coincidió", "differed": "La tarjeta difirió" },
+  "pick": "¿Qué decidió la reunión real?",
+  "pickLabel": "Lo que decidió la reunión real sobre {{title}}",
+  "noneOfThem": "Ninguna de estas opciones",
+  "record": "Anotar",
+  "once": "Solo puedes anotarlo una vez. Queda en el registro y no se puede cambiar.",
+  "waitingOwner": "El propietario o el decisor anota lo que decidió la reunión real.",
+  "realDecided": "La reunión real decidió: {{option}}.",
+  "beforeCard": "Anotado antes de que existiera la tarjeta.",
+  "afterCard": "Anotado después de que existiera la tarjeta, así que la tarjeta pudo influir.",
+  "cardRecommended": "La tarjeta recomendó: {{option}}.",
+  "cardSplit": "La tarjeta estaba dividida y no recomendó nada."
+}

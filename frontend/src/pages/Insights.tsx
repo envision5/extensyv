@@ -1,3 +1,5 @@
+import { FlowInsightsPanel } from '../components/flows/Flows'
+import { TypeInsightsPanel } from '../components/measure/TypeInsights'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -185,6 +187,8 @@ function Org() {
             <DataTable caption={t('trust.byPerson')} columns={cols} rows={d.users} rowKey={(r) => r.user_id} initialSort={{ id: 'name', dir: 'asc' }}
               empty={<EmptyState compact icon={Users} title={t('trust.noRatings')}>{t('trust.noRatingsBody')}</EmptyState>} />
           </Panel>
+          <TypeInsightsPanel />
+          <FlowInsightsPanel />
         </>
       )}
     </div>

@@ -1,14 +1,22 @@
 {
   "fallbackTitle": "Meenoe",
   "loadFailed": "This Meenoe did not load",
+  "ghost": {
+    "setup": "Nobody has to sit in a room for this one. The agents are waiting for mandates.",
+    "locked": "Mandates are sealed. The agents take it from here.",
+    "running": "The agents are arguing it out. You are needed only when there is something to decide.",
+    "closed": "Settled. The record stays in the ledger, and you can check it whenever you like."
+  },
   "tabsLabel": "Meenoe",
   "tab": {
     "overview": "Overview",
     "outcome": "Outcome",
     "room": "Room",
     "actions": "Action items",
+    "flow": "Flow",
     "documents": "Documents",
-    "ledger": "Ledger"
+    "ledger": "Ledger",
+    "followups": "Activities"
   },
   "toast": {
     "locked": "All mandates are locked.",

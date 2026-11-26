@@ -123,6 +123,21 @@ class Orchestrator:
         except Exception:  # noqa: BLE001
             log.exception("deliver_late_answers failed")
         try:
+            from ..flows import engine as flow_engine
+            await flow_engine.tick(self.rt)
+        except Exception:  # noqa: BLE001 - flows must never stop the scheduler
+            log.exception("flow tick failed")
+        try:
+            from ..pings import engine as ping_engine
+            await ping_engine.advance(self.rt)
+        except Exception:  # noqa: BLE001 - pings must never stop the scheduler
+            log.exception("ping advance failed")
+        try:
+            from ..assistant import series as series_service
+            await series_service.tick(self.rt)
+        except Exception:  # noqa: BLE001 - recurring Meenoes must never stop the scheduler
+            log.exception("series tick failed")
+        try:
             from ..integrations import jobs as integration_jobs
             deliver = integration_jobs.deliver_pending
         except (ImportError, AttributeError):

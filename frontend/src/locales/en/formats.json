@@ -8,7 +8,8 @@
     "prioritization": "Prioritization",
     "alignment": "Alignment",
     "retro": "Retrospective",
-    "conversation_prep": "Conversation prep"
+    "conversation_prep": "Conversation prep",
+    "learning": "Learning"
   },
   "produces": {
     "decision": "One decision card for the decider, with the strongest objection.",
@@ -19,7 +20,8 @@
     "prioritization": "A ranked list and the items funded within the budget.",
     "alignment": "Questions answered and everyone's acknowledgment of a briefing.",
     "retro": "Themes for what went well, badly and what to change, plus actions.",
-    "conversation_prep": "A neutral shared agenda for a short live conversation."
+    "conversation_prep": "A neutral shared agenda for a short live conversation.",
+    "learning": "Lessons and an optional quiz. People learn and are graded by people; you approve the results."
   },
   "kind": {
     "shortlist": "Shortlist",
@@ -27,7 +29,8 @@
     "ranking": "Ranking",
     "alignment": "Alignment",
     "retro": "Retrospective",
-    "agenda": "Agenda"
+    "agenda": "Agenda",
+    "learning": "Learning results"
   },
   "state": {
     "waiting": "Waiting to start",
@@ -43,7 +46,8 @@
     "POST__outcome_approve": "the decider approves",
     "POST__answers": "the owner answers",
     "POST__acknowledge": "everyone acknowledges",
-    "POST__notes": "notes afterwards"
+    "POST__notes": "notes afterwards",
+    "POST__courses": "you publish the course"
   },
   "picker": {
     "label": "Meeting format",
@@ -90,7 +94,19 @@
     "budgetHint": "Items are funded by score per dollar until the budget runs out.",
     "decider": "Decider",
     "deciderHint": "Approves the ranking; their scores count double.",
-    "deciderOwner": "The owner (you)"
+    "deciderOwner": "The owner (you)",
+    "modules": "Lessons",
+    "modulesHint": "What people will learn, in the order they read it. Quiz questions come later, in the course, so agents never see them.",
+    "moduleTitleN": "Lesson {{n}} title",
+    "removeModule": "Remove lesson {{n}}",
+    "moduleBodyN": "Lesson {{n}} text",
+    "moduleBody": "The lesson text",
+    "addModule": "Add a lesson",
+    "passPercent": "Pass mark (%)",
+    "maxAttempts": "Attempts",
+    "maxAttemptsHint": "0 for no limit.",
+    "draftQuiz": "Have an agent draft quiz questions",
+    "draftQuizHint": "From the lessons only. You read and accept each one."
   },
   "shortlist": {
     "problem": "Problem:",
@@ -265,5 +281,17 @@
   },
   "noOutcomeForDecision": "Decision formats have no outcome tab",
   "noOutcomeForDecisionBody": "Each decision gets its own card in the Inbox.",
-  "unknownKind": "This server sent an outcome of kind {{kind}}, which this version cannot show."
+  "unknownKind": "This server sent an outcome of kind {{kind}}, which this version cannot show.",
+  "learning": {
+    "noCourse": "No course was created for this Meenoe.",
+    "draft": "The course is a draft: {{questions}} questions, and {{suggested}} drafted by an agent are waiting for you. Publish it to start.",
+    "finished": "Every learner has finished. You can approve the results.",
+    "running": "{{done}} of {{total}} learners have finished.",
+    "course": "The course",
+    "shape": "{{modules}} lessons · {{questions}} questions · pass mark {{percent}}% · {{learners}} learners",
+    "open": "Open the course",
+    "results": "Results",
+    "summary": "{{passed}} passed · {{failed}} not passed · {{expired}} ran out of time · {{awaiting}} waiting for a grade",
+    "noQuestions": "The agents had no questions about the lessons."
+  }
 }

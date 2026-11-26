@@ -549,7 +549,67 @@ export function AgendaView({ o, ctx }: { o: Outcome; ctx: OutcomeCtx }) {
 
 /* ---------------------------------------------------------------- the dispatcher */
 
-const VIEWS = { shortlist: ShortlistView, digest: DigestView, ranking: RankingView, alignment: AlignmentView, retro: RetroView, agenda: AgendaView }
+/* ---------------------------------------------------------------- learning */
+interface LearnRow { user_id: string; name: string; status: string; modules_done: string[]; best_percent: number | null; attempts_used: number }
+export function LearningView({ o, ctx }: { o: Outcome; ctx: OutcomeCtx }) {
+  const { t } = useTranslation()
+  const p = o.payload
+  const qa: QA[] = p.qa ?? []
+  const course = p.course as { id: string; status: string; title: string; pass_percent: number; has_quiz: boolean; questions: number; suggested: number; modules: number; learners: number } | null
+  const progress = p.progress as { learners: number; passed: number; failed: number; expired: number; awaiting_grade: number; resolved: number; average_percent: number | null; pass_rate: number | null } | null
+  const roster: LearnRow[] = p.roster ?? []
+  return (
+    <div className="space-y-6" data-testid="outcome-learning">
+      <Notice tone={p.finished ? 'success' : 'warning'}>
+        {!course ? t('formats.learning.noCourse') : course.status === 'draft' ? t('formats.learning.draft', { questions: course.questions, suggested: course.suggested })
+          : p.finished ? t('formats.learning.finished') : t('formats.learning.running', { done: progress?.resolved ?? 0, total: progress?.learners ?? 0 })}
+      </Notice>
+      {course && (
+        <Block title={t('formats.learning.course')}>
+          <p className="text-base text-fg">{course.title} <Badge dot={false}>{t(`followups.course.status.${course.status}`)}</Badge></p>
+          <p className="mt-1 text-sm text-muted">{t('formats.learning.shape', { modules: course.modules, questions: course.questions, percent: course.pass_percent, learners: course.learners })}</p>
+          <Link className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-fg underline underline-offset-2" to={`/meenoes/${ctx.meenoeId}/followups`} data-testid="open-course">{t('formats.learning.open')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></Link>
+        </Block>
+      )}
+      {progress && (
+        <Block title={t('formats.learning.results')}>
+          <p className="text-sm text-muted tabular-nums" data-testid="learning-progress">
+            {t('formats.learning.summary', { passed: progress.passed, failed: progress.failed, expired: progress.expired, awaiting: progress.awaiting_grade })}
+            {progress.average_percent != null && ` · ${t('followups.course.average', { percent: num(progress.average_percent, { maximumFractionDigits: 1 }) })}`}
+          </p>
+          <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
+            {roster.map((r) => (
+              <li key={r.user_id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
+                <Avatar name={r.name} size="sm" /><span className="flex-1 text-fg">{r.name}</span>
+                {r.best_percent != null && <span className="text-muted tabular-nums">{num(r.best_percent, { maximumFractionDigits: 1 })}%</span>}
+                <Badge tone={r.status === 'passed' ? 'success' : r.status === 'failed' ? 'danger' : r.status === 'expired' ? 'warning' : 'neutral'}>{t(`followups.course.enrollment.${r.status}`)}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Block>
+      )}
+      <Block title={t('formats.alignment.qa')} count={qa.length}>
+        {qa.length ? (
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {qa.map((q) => (
+              <li key={q.question_id} className="px-4 py-3" data-testid="qa-item">
+                <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                  <Badge tone={q.type === 'concern' ? 'warning' : 'info'} icon={q.type === 'concern' ? CircleAlert : CircleHelp}>{t(`formats.alignment.${q.type}`)}</Badge>
+                  <span className="inline-flex items-center gap-1.5"><Avatar name={q.raised_by_name} agent userId={q.raised_by} size="xs" />{t('formats.alignment.agentOf', { name: q.raised_by_name })}</span>
+                </p>
+                <p className="mt-1.5 text-base text-fg">{q.text}</p>
+                {q.answer
+                  ? <p className="mt-2 rounded-md bg-subtle px-3 py-2 text-base text-fg"><span className="text-muted">{t('formats.alignment.ownerAnswered')} </span>{q.answer}</p>
+                  : ctx.isOwner && ctx.open ? <AnswerForm q={q} ctx={ctx} /> : <p className="mt-1.5 text-sm text-muted">{t('formats.alignment.awaitingAnswer')}</p>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-muted">{t('formats.learning.noQuestions')}</p>}
+      </Block>
+    </div>
+  )
+}
+const VIEWS = { shortlist: ShortlistView, digest: DigestView, ranking: RankingView, alignment: AlignmentView, retro: RetroView, agenda: AgendaView, learning: LearningView }
 
 /** Renders an outcome by its kind. */
 export function OutcomeBody({ o, ctx }: { o: Outcome; ctx: OutcomeCtx }) {

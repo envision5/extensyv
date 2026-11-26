@@ -27,7 +27,7 @@
   "noMatch": "No Meenoe matches “{{q}}”",
   "noMatchBody": "Search looks at titles and objectives.",
   "clearSearch": "Clear the search",
-  "needsEmpty": "Nothing waits on you",
+  "needsEmpty": "Nothing waits on you. Enjoy the quiet.",
   "needsEmptyBody": "Meenoes appear here when a card, a mandate or a start needs you.",
   "empty": {
     "all": "No Meenoes yet",

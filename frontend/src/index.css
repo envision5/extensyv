@@ -218,6 +218,11 @@
   from { opacity: 0; transform: translateY(2px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes float {
+  from { transform: translateY(1.5px); }
+  to { transform: translateY(-1.5px); }
+}
+.animate-float { animation: float 2.4s ease-in-out infinite alternate; }
 .animate-shimmer { animation: shimmer 1.1s ease-in-out infinite alternate; }
 .animate-pulse-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
 .animate-fade-in { animation: fade-in 120ms ease-out; }

@@ -128,7 +128,9 @@ Chip labels stay in `fg`. Only the icon carries the tone, so the chip text alway
 
 - Skeletons mirror the content they replace and wait 200ms before showing.
 - Empty states are an icon, one sentence and the primary next step.
-- Errors say what failed and offer "Try again".
+- Errors say what failed and offer "Try again". The line under the message depends on the kind of failure (`lib/errors.ts`).
+- The ghost is the only mischief: empty states where nothing is due (`EmptyState ghost`), the 404, and the crash screen. It never replaces the message, the next step or the retry.
+- Unknown addresses show a 404 page inside the shell. A render crash shows a full-page fallback (`ErrorBoundary`).
 - Endpoints a server does not have yet (404) hide their block instead of erroring.
 - Toasts and new Room messages are announced through `aria-live`.
 - `prefers-reduced-motion` turns animation off.

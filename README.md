@@ -89,6 +89,18 @@ Also try: *Freeze* an agent in the Room, post guidance in the composer mid-run, 
 
 The **three-minute video** for the submission is a different cut of the same thing: the state is prepared first and then filmed, so nothing waits on screen. Shot list, on-screen text and the preparation steps are in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md).
 
+## The ghost
+Meenoe has one ghost and it speaks in short, dry lines where nothing is wrong or something small went wrong. It never replaces the useful part: an error still shows the real message and a *Try again* button, and an empty state still names the next step.
+
+| Where | What you see |
+|---|---|
+| Home, Inbox, "Needs me" with nothing due | A ghost bobbing in the icon slot and a line such as *All quiet. Suspiciously quiet.* (the bob stops under `prefers-reduced-motion`) |
+| An address that does not exist | A 404 inside the app, with the sidebar: *Nothing here but a ghost*, the path you asked for, and links to Home and Meenoes |
+| The server cannot be reached | *Meenoe could not reach the server. It may have wandered off.* plus a hint chosen by the kind of failure: no network, not allowed (403), gone (404), server fault (5xx) |
+| A screen crashes | *Something went bump*: a full-page fallback that keeps the technical message in a collapsible block, with Reload and Go to Home. Recorded decisions and the ledger live on the server and are untouched |
+
+The strings are in `frontend/src/locales/{en,es}/common.json`; the classification of failures is `frontend/src/lib/errors.ts`, with tests in `lib/errors.test.ts` and `components/Ghosts.test.tsx`.
+
 ## How it maps to the guide
 
 ```

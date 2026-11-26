@@ -21,6 +21,26 @@
   "loading": "Loading…",
   "didNotLoad": "This did not load",
   "didNotLoadHint": "Nothing was lost. Something in the plumbing gave up.",
+  "unreachable": "Meenoe could not reach the server. It may have wandered off. Check your connection and try again.",
+  "errorHint": {
+    "network": "The server is not answering. Check your connection, then try again.",
+    "forbidden": "You are not on the guest list for this one. Ask an owner of the organization if you need in.",
+    "missing": "It is not where it used to be. It may have been removed, or the link is old.",
+    "server": "Something in the plumbing gave up on the server side. Wait a moment, then try again."
+  },
+  "notFound": {
+    "title": "Nothing here but a ghost",
+    "body": "There is no page at {{path}}. The link may be old, or the page may have moved. Your Meenoes are where you left them.",
+    "home": "Go to Home",
+    "meenoes": "Browse Meenoes"
+  },
+  "crash": {
+    "title": "Something went bump",
+    "body": "This screen crashed. Decisions and the ledger are stored on the server, so whatever was already recorded is untouched. Reload to try again.",
+    "reload": "Reload",
+    "home": "Go to Home",
+    "details": "Technical details"
+  },
   "noEarlier": "No earlier data",
   "vsLastMonth": "vs last month"
 }

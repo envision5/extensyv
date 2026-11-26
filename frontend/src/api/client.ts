@@ -55,9 +55,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken
+  // fetch rejects (with a bare "Failed to fetch") when the server cannot be reached at all
   const res = await fetch(path, {
     method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  }).catch(() => { throw new ApiError(0, i18n.t('common.unreachable')) })
   if (!res.ok) {
     let detail = res.statusText
     let violations: Violation[] = []

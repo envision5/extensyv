@@ -235,7 +235,7 @@ export default function Inbox() {
             {pending.error && !pending.data && <ErrorState error={pending.error} onRetry={() => pending.refetch()} />}
             {!loading && list.length === 0 && (
               filter === 'pending'
-                ? <EmptyState compact icon={InboxIcon} title={t('inbox.emptyTitle')} action={<Button size="sm" onClick={() => setFilter('answered')}>{t('inbox.seeAnswered')}</Button>}>{t('inbox.emptyBody')}</EmptyState>
+                ? <EmptyState compact ghost title={t('inbox.emptyTitle')} action={<Button size="sm" onClick={() => setFilter('answered')}>{t('inbox.seeAnswered')}</Button>}>{t('inbox.emptyBody')}</EmptyState>
                 : <EmptyState compact icon={InboxIcon} title={t('inbox.noAnswered')}>{t('inbox.noAnsweredBody')}</EmptyState>
             )}
             {list.length > 0 && (

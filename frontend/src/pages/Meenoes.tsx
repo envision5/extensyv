@@ -90,7 +90,7 @@ export default function Meenoes() {
   const canCreate = canCreateRole(me.membership.role)
   const emptyFor = (tab: string) => {
     if (q) return <EmptyState compact icon={Search} title={t('meenoes.noMatch', { q })} action={<ButtonLink size="sm" to="/meenoes">{t('meenoes.clearSearch')}</ButtonLink>}>{t('meenoes.noMatchBody')}</EmptyState>
-    if (tab === 'needs') return <EmptyState compact icon={LayoutList} title={t('meenoes.needsEmpty')}>{t('meenoes.needsEmptyBody')}</EmptyState>
+    if (tab === 'needs') return <EmptyState compact ghost title={t('meenoes.needsEmpty')}>{t('meenoes.needsEmptyBody')}</EmptyState>
     return (
       <EmptyState
         compact icon={LayoutList} title={t(`meenoes.empty.${tab}`)}

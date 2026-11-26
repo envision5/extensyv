@@ -12,7 +12,7 @@
   "keysMove": "Muévete con",
   "keysAnswer": "responde con",
   "keysAria": "Teclado: J y K mueven, A aprueba, O objeta, T toma el control",
-  "emptyTitle": "Nada que decidir",
+  "emptyTitle": "Sin tarjetas. Los agentes se portan bien.",
   "emptyBody": "Cuando los agentes convergen, o no lo consiguen, la tarjeta de tu decisión llega aquí.",
   "seeAnswered": "Ver las respondidas",
   "noAnswered": "Aún no hay tarjetas respondidas",

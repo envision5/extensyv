@@ -12,7 +12,7 @@
   "keysMove": "Move with",
   "keysAnswer": "answer with",
   "keysAria": "Keyboard: J and K move, A approves, O objects, T takes over",
-  "emptyTitle": "Nothing to decide",
+  "emptyTitle": "No cards. The agents are behaving.",
   "emptyBody": "When the agents converge, or cannot, the card for your decision lands here.",
   "seeAnswered": "See answered cards",
   "noAnswered": "No answered cards yet",

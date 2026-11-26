@@ -69,6 +69,7 @@ Each has a test or a command that shows it working.
 | Demo seed starts 10 hours out so Bob's mandate is not auto-locked while filming | `app/cli.py`, README demo section |
 | `LICENSE` (MIT), `.gitmodules` for SwarmChat, `.kiro/` no longer ignored | repository root |
 | README corrected: live-model claim, demo script, submodule clone | `README.md` |
+| Ghost empty states, a 404 inside the app, an unreachable-server message, error hints by kind of failure, and a crash screen | `lib/errors.test.ts`, `components/Ghosts.test.tsx`, `api/client.test.ts`, both locales |
 
 ## Changes made to replace any kind of meeting
 Spec: `.kiro/specs/meeting-replacement`. Seven phases, each with tests, a migration where it adds tables, and strings in English and Spanish.

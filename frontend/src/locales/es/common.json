@@ -21,6 +21,26 @@
   "loading": "Cargando…",
   "didNotLoad": "No se pudo cargar",
   "didNotLoadHint": "No se perdió nada. Algo falló por el camino.",
+  "unreachable": "Meenoe no pudo conectar con el servidor. Puede que se haya ido a rondar por ahí. Revisa tu conexión e inténtalo de nuevo.",
+  "errorHint": {
+    "network": "El servidor no responde. Revisa tu conexión e inténtalo de nuevo.",
+    "forbidden": "No estás en la lista de invitados de este. Pide acceso a un propietario de la organización.",
+    "missing": "Ya no está donde estaba. Puede que lo hayan eliminado o que el enlace sea antiguo.",
+    "server": "Algo falló en las tuberías del servidor. Espera un momento e inténtalo de nuevo."
+  },
+  "notFound": {
+    "title": "Aquí solo hay un fantasma",
+    "body": "No hay ninguna página en {{path}}. Puede que el enlace sea antiguo o que la página se haya movido. Tus Meenoes siguen donde los dejaste.",
+    "home": "Ir al inicio",
+    "meenoes": "Ver los Meenoes"
+  },
+  "crash": {
+    "title": "Algo ha hecho ¡pum!",
+    "body": "Esta pantalla ha fallado. Las decisiones y el registro están guardados en el servidor, así que lo que ya estaba registrado sigue intacto. Recarga para intentarlo de nuevo.",
+    "reload": "Recargar",
+    "home": "Ir al inicio",
+    "details": "Detalles técnicos"
+  },
   "noEarlier": "Sin datos anteriores",
   "vsLastMonth": "frente al mes pasado"
 }

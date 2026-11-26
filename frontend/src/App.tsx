@@ -17,6 +17,7 @@ import People from './pages/People'
 import Documents from './pages/Documents'
 import Insights from './pages/Insights'
 import MeenoeOutcome from './pages/MeenoeOutcome'
+import NotFound from './pages/NotFound'
 import { MeenoeActions, MeenoeDocuments, MeenoeFlow, MeenoeFollowUpsTab } from './pages/MeenoeTabs'
 
 /** Guests only see the Meenoes they were invited to and their Inbox. */
@@ -52,7 +53,7 @@ export default function App() {
         <Route path="/insights" element={<Insights />} />
         <Route path="/account" element={<Account />} />
         <Route path="/admin/*" element={<Admin />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   )

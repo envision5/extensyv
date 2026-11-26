@@ -230,7 +230,7 @@ export default function Home() {
         {!loading && meenoes.error && <ErrorState error={meenoes.error} onRetry={() => meenoes.refetch()} />}
         {!loading && !meenoes.error && count === 0 && (
           <EmptyState
-            compact icon={CircleCheck} title={t('home.clear')}
+            compact ghost title={t('home.clear')}
             action={<ButtonLink to="/meenoes" size="sm">{t('home.browse')}</ButtonLink>}
           >
             {t('home.clearBody')}

@@ -28,6 +28,13 @@ describe('api client', () => {
     vi.restoreAllMocks()
   })
 
+  it('turns an unreachable server into an ApiError with status 0 and a readable message', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const err = await api.meenoes().catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err.status).toBe(0)
+    expect(err.message).toMatch(/could not reach the server/i)
+  })
   it('sends the CSRF token from /api/me on POST, with same-origin credentials', async () => {
     fetchMock.mockResolvedValueOnce(json(200, ME)).mockResolvedValueOnce(json(200, { id: 'm1' }))
     await api.me()

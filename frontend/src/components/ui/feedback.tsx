@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { CircleAlert, CircleCheck, Ghost as GhostIcon, Info, LoaderCircle, RotateCcw, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Tone } from '../../lib/format'
+import { errorKind } from '../../lib/errors'
 import { cn } from './cn'
 import { Button } from './Button'
 import { TONE_TEXT } from './Badge'
@@ -108,14 +109,16 @@ export function SkeletonList({ rows = 4, className }: { rows?: number; className
 
 /* ---------------------------------------------------------------- empty & error states */
 
-/** No data: an icon, one sentence, and the primary next step. */
-export function EmptyState({ icon: Icon = Info, title, children, action, className, compact }: {
-  icon?: LucideIcon; title: ReactNode; children?: ReactNode; action?: ReactNode; className?: string; compact?: boolean
+/** No data: an icon, one sentence, and the primary next step. `ghost` swaps the icon for Meenoe's ghost, which
+ *  bobs gently (and holds still under prefers-reduced-motion). Use it where nothing is wrong and nothing is due. */
+export function EmptyState({ icon, ghost, title, children, action, className, compact }: {
+  icon?: LucideIcon; ghost?: boolean; title: ReactNode; children?: ReactNode; action?: ReactNode; className?: string; compact?: boolean
 }) {
+  const Icon = ghost ? GhostIcon : icon ?? Info
   return (
     <div className={cn('flex flex-col items-center px-6 text-center', compact ? 'py-8' : 'py-14', className)}>
       <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-panel text-muted shadow-panel">
-        <Icon aria-hidden className="h-4 w-4" strokeWidth={1.5} />
+        <Icon aria-hidden data-ghost={ghost ? '' : undefined} className={cn('h-4 w-4', ghost && 'motion-safe:animate-float')} strokeWidth={1.5} />
       </span>
       <p className="text-base font-medium text-fg">{title}</p>
       {children && <div className="mt-1 max-w-[52ch] text-sm text-muted">{children}</div>}
@@ -135,12 +138,14 @@ export function Ghost({ children, className }: { children?: ReactNode; className
   )
 }
 
-/** A failed load: what happened and the way out. */
+/** A failed load: what happened (the real message, always) and the way out. The line under it depends on the
+ *  kind of failure, so a dead network, a missing page and a server fault do not all read the same. */
 export function ErrorState({ error, onRetry, title, className }: {
   error: unknown; onRetry?: () => void; title?: ReactNode; className?: string
 }) {
   const { t } = useTranslation()
   const message = (error as { message?: string })?.message ?? String(error)
+  const kind = errorKind(error)
   return (
     <div role="alert" className={cn('flex flex-col items-center px-6 py-12 text-center', className)}>
       <span className="mb-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-danger-subtle text-danger">
@@ -148,7 +153,7 @@ export function ErrorState({ error, onRetry, title, className }: {
       </span>
       <p className="text-base font-medium text-fg">{title ?? t('common.didNotLoad')}</p>
       <p className="mt-1 max-w-[52ch] text-sm text-muted">{message}</p>
-      <p className="mt-1 max-w-[52ch] text-sm text-faint">{t('common.didNotLoadHint')}</p>
+      <p className="mt-1 max-w-[52ch] text-sm text-faint">{kind === 'other' ? t('common.didNotLoadHint') : t(`common.errorHint.${kind}`)}</p>
       {onRetry && <Button className="mt-4" size="sm" onClick={onRetry}><RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('common.tryAgain')}</Button>}
     </div>
   )

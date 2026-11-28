@@ -3,6 +3,7 @@
     python -m app.cli create-org --name "Globex" --slug globex --external-id globex --owner-email ceo@globex.com
     python -m app.cli add-member --org globex --email jane@globex.com --role admin [--functional legal]
     python -m app.cli seed-demo            # development only: Acme Corp, Alice/Bob/Carol/Dana, the demo Meenoe
+    python -m app.cli seed-activities      # development only: the demo polls, course and signature request
     python -m app.cli verify-ledgers       # recompute every hash chain; non-zero exit if any is broken
 """
 from __future__ import annotations
@@ -74,6 +75,36 @@ def seed_demo(a: argparse.Namespace) -> None:
             s.commit()  # release the write lock before the ledger opens its own transaction
             ledger.record(m.id, "mandate_locked", uid, {"configured": True})
         print(f"Seeded '{m.title}' ({m.id}) in {org.name}. Sign in as alice@acme.example, bob@, carol@, dana@ (acme.example)")
+        print("When the Meenoe has started, add the demo polls, course and signature request:")
+        print(f"    python -m app.cli seed-activities --meenoe {m.id}")
+
+
+def seed_activities(a: argparse.Namespace) -> None:
+    """Add the demo follow-ups to a Meenoe that has started: a poll with a result, a poll still waiting,
+    a course one learner has passed, and a document one person has signed. Everything goes through the
+    real services, so the ledger holds the same events it would in production."""
+    from .demo_activities import add
+    from .models import Course, Meenoe, Poll, SignatureRequest
+
+    with session_scope() as s:
+        m = s.get(Meenoe, a.meenoe) if a.meenoe else s.exec(
+            select(Meenoe).where(Meenoe.owner_id == a.actor).order_by(Meenoe.created_at.desc())).first()
+        if m is None:
+            sys.exit("No Meenoe found. Run 'python -m app.cli seed-demo' first.")
+        title, status = m.title, m.status
+        if status not in ("running", "closed"):
+            sys.exit(f"'{title}' is {status}. Start it first (open it as {a.actor} and press 'Start now'), "
+                     f"then run this again.")
+        already = sum(len(s.exec(select(t.id).where(t.meenoe_id == m.id)).all()) for t in (Poll, Course, SignatureRequest))
+        if already:
+            print(f"'{title}' already carries {already} activit{'y' if already == 1 else 'ies'}. Nothing was added.")
+            return
+        made = add(s, m.id, a.actor)
+    print(f"Added the demo activities to '{title}':")
+    print(f"  poll     {made['poll_closed']}  (closed, with a result)")
+    print(f"  poll     {made['poll_open']}  (open, waiting for a vote)")
+    print(f"  course   {made['course']}  (published, one learner passed)")
+    print(f"  signature {made['signature']}  (one signed, one to sign)")
 
 
 def verify_ledgers(_: argparse.Namespace) -> None:
@@ -229,6 +260,11 @@ def main() -> None:
     d.add_argument("--start-in-minutes", type=int, default=600)
     d.add_argument("--people-only", action="store_true")
     d.set_defaults(fn=seed_demo)
+    ac = sub.add_parser("seed-activities",
+                         help="add the demo polls, course and signature request to a Meenoe that has started")
+    ac.add_argument("--meenoe", help="the Meenoe to add them to (default: the newest one of the actor)")
+    ac.add_argument("--actor", default="alice", help="the owner of the Meenoe (default: alice)")
+    ac.set_defaults(fn=seed_activities)
     v = sub.add_parser("verify-ledgers")
     v.set_defaults(fn=verify_ledgers)
     a = sub.add_parser("anchor-chains", help="record a head for chains that have events but none (trust on first use)")

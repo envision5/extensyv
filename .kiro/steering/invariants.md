@@ -82,6 +82,10 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
   `test_signatures.py`, `test_followup_flows.py`). `cast`, `submit`, `sign` and `decline` take the person's own id and nothing else,
   and a test fails if anything under `agents/`, `orchestrator/` or `llm/` imports those services. A poll is advisory and never
   closes a decision. A tie is reported as a tie.
+- Demo content is content: the seeded poll, course and signature request are created through the same services as the
+  product's, never by inserting rows (`app/demo_activities.py`, `python -m app.cli seed-activities`), so the demo ledger
+  holds the same events a real one does. A Meenoe that has not started refuses them like any other follow-up
+  (`tests/test_demo_activities.py`).
 - The answer key never goes in `format_config`, an agent's context, the ledger or a flow screen (`step_out` drops `questions`). An
   agent may draft questions and suggest points; both are stored apart and count for nothing until a person accepts or grades.
   Nobody grades their own attempt. Published course content is frozen and hashed.

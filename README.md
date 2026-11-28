@@ -84,10 +84,11 @@ Each station asks the model for JSON matching a pydantic schema, validates it, a
 6. **Carol → Room**: **Sign off as legal**.
 7. **Alice → Inbox → Object**: "12 months or walk." The agents deliberate again and a revised card comes back. **Approve.**
 8. **Ledger → Decision made**: the card exactly as Alice saw it, her note, the sign-off. **Verify chain** proves nothing was edited.
+9. **Activities**: the polls, the course and the document to sign. `python -m app.cli seed-activities` (in `backend/`, once the Meenoe has started) fills the tab with a closed poll — *Price won · 66.7%* — a poll still waiting for a vote, a course Bob has passed with a certificate, and a redline summary Bob has signed and Carol has not. A poll never closes the decision: it tells the room what people believe before the agents write the card.
 
 Also try: *Freeze* an agent in the Room, post guidance in the composer mid-run, or open the SwarmChat viewer to see the same thread there. Set `STEP_DELAY_SECONDS=2` in `backend/.env` for a slower, more watchable run.
 
-The **three-minute video** for the submission is a different cut of the same thing: the state is prepared first and then filmed, so nothing waits on screen. Shot list, on-screen text and the preparation steps are in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md).
+The **three-minute video** for the submission is a different cut of the same thing: the state is prepared first and then filmed, so nothing waits on screen. Shot list, on-screen text and the preparation steps are in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md). The **blog post** for the submission is drafted in [docs/BLOG_POST.md](docs/BLOG_POST.md): title, body and tags, ready to paste. The **paste-ready submission text** and the pre-submit checklist are in [docs/SUBMISSION.md](docs/SUBMISSION.md).
 
 ## The ghost
 Meenoe has one ghost and it speaks in short, dry lines where nothing is wrong or something small went wrong. It never replaces the useful part: an error still shows the real message and a *Try again* button, and an empty state still names the next step.

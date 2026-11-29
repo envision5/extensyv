@@ -106,7 +106,9 @@ export default function AppShell() {
           me={me.data} rail={rail} onToggleRail={() => setRail(!railPref)} navOpen={drawer}
           onOpenNav={() => setDrawer(true)} onSearch={() => setPalette(true)}
         />
-        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">
+        {/* relative: the scroll area must contain absolutely positioned children (every sr-only label is one), or they
+          sit outside it, stretch the document, and add a second scrollbar with dead space under the app */}
+      <main id="main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-y-auto outline-none">
           <div className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-16 sm:px-6 lg:px-8 lg:pt-6">
             <Outlet />
           </div>

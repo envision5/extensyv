@@ -155,6 +155,8 @@ export const api = {
     post<Meenoe>(`/api/meenoes/${id}/invite`, { user_id, authority_level }),
   lockAll: (id: string) => post<Meenoe>(`/api/meenoes/${id}/lock`),
   start: (id: string) => post<Meenoe>(`/api/meenoes/${id}/start`),
+  requestLive: (id: string, decisionId: string | null, reason: string) =>
+    post<{ suggested_minutes: number; attendee_ids: string[] }>(`/api/meenoes/${id}/live`, { decision_id: decisionId, reason }),
   freeze: (id: string, userId: string) => post<Meenoe>(`/api/meenoes/${id}/agents/${userId}/freeze`),
   unfreeze: (id: string, userId: string) => post<Meenoe>(`/api/meenoes/${id}/agents/${userId}/unfreeze`),
   myMandate: (id: string) => get<Participant>(`/api/meenoes/${id}/mandates/me`),

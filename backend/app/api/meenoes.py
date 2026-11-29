@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from ..db import get_session
 from ..models import Mandate, Meenoe, User
+from ..orchestrator import live
 from ..orchestrator.authority import AuthorityError
 from ..schemas.api import InviteIn, MeenoeCreate
 from ..services import decisions as decisions_svc
@@ -63,6 +65,19 @@ async def lock_all(meenoe_id: str, auth: Auth = Depends(auth_context), rt: Runti
     await svc.lock_all(rt, meenoe_id, auth.user.id)
     s.expire_all()
     return svc.meenoe_out(s, s.get(Meenoe, meenoe_id), auth.user.id)
+
+
+class LiveRequestIn(BaseModel):
+    decision_id: str | None = None
+    reason: str = Field(max_length=live.MAX_REASON * 2)  # the service trims and enforces the real limit with a clear message
+
+
+@router.post("/{meenoe_id}/live", status_code=201)
+async def ask_for_live_conversation(meenoe_id: str, body: LiveRequestIn, auth: Auth = Depends(auth_context),
+                                    rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
+    """A participant asks for a live conversation, with a reason. Recorded with the person as the actor."""
+    _visible(s, meenoe_id, auth)
+    return await live.request_by_person(rt, meenoe_id, body.decision_id, auth.user.id, body.reason)
 
 
 @router.post("/{meenoe_id}/start")

@@ -4,6 +4,7 @@ import { Check, Flag, Hand, Hourglass, MessageSquareQuote, TriangleAlert, Users 
 import type { CardPayload, CardView } from '../types'
 import { fullDate, money, pct, when } from '../lib/format'
 import { Badge, Button, Kbd, Textarea, cn } from './ui'
+import { Assurance, LiveRequest } from './CardProof'
 
 interface Props {
   card: CardView
@@ -17,6 +18,10 @@ interface Props {
   to?: string
   /** replaces the response toolbar (vote cards answer with the vote panel) */
   actions?: ReactNode
+  /** show what was checked for this card, with a button that verifies the record (needs a signed-in session) */
+  assurance?: boolean
+  /** let the person ask for a live conversation instead of answering (needs a signed-in session) */
+  live?: boolean
 }
 
 /** One line of the To / From / Re header, labels set like small caps. */
@@ -62,7 +67,7 @@ function Fact({ k, children, title }: { k: string; children: ReactNode; title?: 
 
 /** The decision card, set as a memo: who it is for, the recommendation as the lead, the options as a tight table,
  * and the strongest case against it in the margin, ruled in vermilion, where it cannot be missed. */
-export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, actions }: Props) {
+export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, actions, assurance, live }: Props) {
   const { t } = useTranslation()
   const p = card.payload
   const noteId = useId()
@@ -217,6 +222,7 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
         </div>
       </div>
 
+      {assurance && card.meenoe_id && <Assurance meenoeId={card.meenoe_id} />}
       {actions}
       {pending && (
         <footer className="rounded-b-lg border-t border-border bg-subtle/50 px-5 py-3 @xl:px-6">
@@ -285,6 +291,7 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
               </div>
             </div>
           )}
+          {live && mode === 'idle' && <LiveRequest meenoeId={card.meenoe_id} decisionId={card.decision_id} disabled={busy} />}
         </footer>
       )}
       {!pending && !actions && card.status === 'pending' && (

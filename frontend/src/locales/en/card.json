@@ -28,6 +28,23 @@
     "ranking": "The agents agree on the first choice but not on the order behind it, so it is not a recommendation. The choice is yours."
   },
   "recommendLead": "We recommend ",
+  "assurance": {
+    "title": "What was checked before this reached you",
+    "limits": "The owner's limits (amount, term, approvals, sign-offs) are checked in code before an option is admitted and again when you decide. A prompt cannot loosen them.",
+    "locked": "Every mandate was locked before the agents started.",
+    "objection": "The strongest objection comes from a separate review of the leading option. The summary cannot remove or soften it.",
+    "person": "Only a person closes this decision. The agents recommend.",
+    "record": "This card is kept in the ledger exactly as you see it.",
+    "verify": "Check the record now"
+  },
+  "live": {
+    "ask": "I would rather talk",
+    "prompt": "Why does this need a live conversation?",
+    "placeholder": "e.g. Carol and I keep talking past each other about the exit clause.",
+    "hint": "The people invited, and the calendar if one is connected, will see your reason. The room is told that you asked, not why.",
+    "send": "Ask for a conversation",
+    "sent": "Asked. The people invited have been told, and the request is in the record."
+  },
   "agreement": "Agent agreement",
   "agreementNote": "How alike the agents' rankings are. It is not the chance that the option is right.",
   "basis": {

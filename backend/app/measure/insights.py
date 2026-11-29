@@ -44,6 +44,23 @@ def _mandate_basis(s: Session, decision_ids: list[str]) -> dict[str, Any]:
     known = [c.payload["basis"] for c in last.values() if isinstance(c.payload, dict) and c.payload.get("basis")]
     full = sum(1 for b in known if b.get("all_written"))
     return {"decisions": len(decision_ids), "recorded": len(known), "all_written": full, "share": _rate(full, len(known))}
+def _live_events(s: Session, org_id: str, meenoe_ids: set[str]) -> list[tuple[str, bool]]:
+    """(Meenoe id, asked by a person) for every request for a live conversation. The agents' request is recorded with the
+    actor "system"; a person's with their own id. The two are never added together: one moves when the agents improve, the
+    other when people lose patience."""
+    from ..models import LedgerEvent
+    if not meenoe_ids:
+        return []
+    rows = s.exec(select(LedgerEvent.meenoe_id, LedgerEvent.actor_id).where(
+        LedgerEvent.org_id == org_id, LedgerEvent.event_type == "live_meeting_requested",
+        LedgerEvent.meenoe_id.in_(meenoe_ids))).all()
+    return [(m, a != "system") for m, a in rows]
+def _live_requests(events: list[tuple[str, bool]], meenoe_ids: set[str]) -> dict[str, int]:
+    """On how many of these Meenoes agents recommended a live conversation, and on how many a person asked for one. This counts
+    only people who told Meenoe: a low figure does not mean no meeting was held elsewhere."""
+    return {"meenoes": len(meenoe_ids),
+            "by_agents": len({m for m, person in events if m in meenoe_ids and not person}),
+            "by_people": len({m for m, person in events if m in meenoe_ids and person})}
 def by_type(s: Session, org_id: str) -> dict[str, Any]:
     need = app_settings.for_org(org_id, "insights_min_evidence")
     need_pings = app_settings.for_org(org_id, "insights_min_pings")
@@ -54,6 +71,7 @@ def by_type(s: Session, org_id: str) -> dict[str, Any]:
     flows = [f for f in s.exec(select(Flow).where(Flow.org_id == org_id)).all() if f.meenoe_id in real and f.status != "proposing"]
     shadow_rows = [r for r in s.exec(select(ShadowComparison).where(ShadowComparison.org_id == org_id)).all() if r.meenoe_id in shadow]
     pings = _ping_rows(s, org_id, {m.id: m.format for m in real.values()})
+    live_events = _live_events(s, org_id, set(real))
     from ..measure import shadow as shadow_mod
     from ..models import Decision
     types = []
@@ -71,6 +89,7 @@ def by_type(s: Session, org_id: str) -> dict[str, Any]:
                 "agreement_rate": _rate(sum(1 for o in with_rec if o.matched_recommendation), len(with_rec)),
                 "recommendation_share": _rate(len(with_rec), len(decided)),  # the rest ended in a split card
                 "mandates": _mandate_basis(s, [o.decision_id for o in decided]),
+                "live": _live_requests(live_events, {m.id for m in mine}),
                 "minutes_returned": round(sum(o.minutes_returned for o in outs), 2),
                 "flows": {"started": len(started), "done": sum(1 for f in started if f.status == "done"),
                           "completion_rate": _rate(sum(1 for f in started if f.status == "done"), len(started))},

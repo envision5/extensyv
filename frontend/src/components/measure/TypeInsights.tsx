@@ -53,6 +53,11 @@ export function TypeInsightsPanel() {
                 {r.mandates.recorded < r.mandates.decisions && <> {t('measure.mandatesOlder', { count: r.mandates.decisions - r.mandates.recorded })}</>}
               </p>
             )}
+            {r.measured && r.live && r.live.meenoes > 0 && (
+              <p className="mt-2 text-sm text-muted" data-testid={`live-${r.format}`}>
+                {t('measure.live', { agents: r.live.by_agents, people: r.live.by_people, total: r.live.meenoes })} {t('measure.liveCaveat')}
+              </p>
+            )}
             {r.shadow.meenoes > 0 && (
               <p className="mt-2 text-sm text-muted" data-testid={`shadow-${r.format}`}>
                 {r.shadow.measured

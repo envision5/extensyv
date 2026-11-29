@@ -6,6 +6,8 @@
   "evidence": { "decisions": "decisiones", "meenoes": "Meenoes" },
   "agreement": "El decisor siguió la recomendación",
   "split": "{{percent}}% terminó en una tarjeta dividida",
+  "live": "Los agentes recomendaron una conversación en directo en {{agents}} de {{total}} Meenoes, y una persona la pidió en {{people}}.",
+  "liveCaveat": "Solo cuentan las personas que se lo dijeron a Meenoe. Una cifra baja no significa que no se celebrara ninguna reunión en otro sitio.",
   "mandates": "{{full}} de {{recorded}} decisiones se apoyaron en mandatos que escribió cada participante. Una proporción baja significa que el acuerdo que muestran las tarjetas es sobre todo valores por defecto coincidiendo.",
   "mandatesOlder_one": "{{count}} decisión anterior no registró esto y no se cuenta.",
   "mandatesOlder_other": "{{count}} decisiones anteriores no registraron esto y no se cuentan.",

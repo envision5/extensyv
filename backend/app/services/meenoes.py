@@ -276,7 +276,9 @@ async def lock_mandate(rt: "Runtime", meenoe_id: str, user_id: str) -> Mandate:
         # do. The Meenoe stays in setup, and the owner's next "lock all" (or start) completes it.
         agenda_ready = has_agenda(s, meenoe)
     if newly:
-        ledger.record(meenoe_id, "mandate_locked", user_id, {**mandate_basis.lock_fields(m), **({"agent_model": model} if model else {})})
+        # the same shape as a lock pressed by the owner: whose mandate, whether someone else locked it, what it was
+        ledger.record(meenoe_id, "mandate_locked", user_id, {"user_id": user_id, "forced": False, **mandate_basis.lock_fields(m),
+                                                             **({"agent_model": model} if model else {})})
         hub.publish({"type": "meenoe_updated"}, meenoe_id)
     if all_locked and agenda_ready:
         await _lock_meenoe(rt, meenoe_id, "system")

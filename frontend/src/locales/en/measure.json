@@ -6,6 +6,8 @@
   "evidence": { "decisions": "decisions", "meenoes": "Meenoes" },
   "agreement": "Decider followed the recommendation",
   "split": "{{percent}}% ended in a split card",
+  "live": "A live conversation was recommended by the agents on {{agents}} of {{total}} Meenoes, and asked for by a person on {{people}}.",
+  "liveCaveat": "These count only the people who told Meenoe. A low number does not mean no meeting was held elsewhere.",
   "mandates": "{{full}} of {{recorded}} decisions rested on mandates every participant wrote. A low share means the agreement figure on the cards is mostly defaults agreeing.",
   "mandatesOlder_one": "{{count}} older decision did not record this and is not counted.",
   "mandatesOlder_other": "{{count}} older decisions did not record this and are not counted.",

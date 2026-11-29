@@ -91,3 +91,56 @@ async def maybe_recommend(rt: "Runtime", ctx: DeliberationContext, conv: Converg
     request(ctx.meenoe_id, ctx.decision_id, rec["reason"], rec["suggested_minutes"], rec["attendee_ids"],
             rec["agenda"])
     return rec
+
+MAX_REASON = 500
+
+
+async def request_by_person(rt: "Runtime", meenoe_id: str, decision_id: str | None, user_id: str, reason: str) -> dict[str, Any]:
+    """A participant asks for a live conversation. It is recorded like the agents' request, with the person as the actor, so
+    the two can be told apart. The reason is the person's own words: sealed in the ledger with their key, and not repeated in
+    the room. The hook carries it to the people invited and to the calendar, as the agents' reason does.
+    An informed participant may ask too: wanting to talk is not a deliberation role."""
+    from sqlmodel import select
+    from .. import crypto
+    from ..db import session_scope
+    from ..models import Decision, LedgerEvent, Mandate, Meenoe, User
+    from ..services import messages
+    from ..services.errors import Conflict, Invalid, NotFound
+    reason = (reason or "").strip()
+    if not reason:
+        raise Invalid("Say why a live conversation is needed. The people invited will see it.")
+    if len(reason) > MAX_REASON:
+        raise Invalid(f"Keep the reason under {MAX_REASON} characters.")
+    with session_scope() as s:
+        meenoe = s.get(Meenoe, meenoe_id)
+        mandates = list(s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all()) if meenoe else []
+        if meenoe is None or user_id not in {m.user_id for m in mandates}:
+            raise NotFound("Meenoe not found")
+        if meenoe.status == "closed":
+            raise Conflict("This Meenoe is closed. Start a new one, or arrange the conversation yourselves.")
+        decision = s.get(Decision, decision_id) if decision_id else None
+        if decision_id and (decision is None or decision.meenoe_id != meenoe_id):
+            raise NotFound("Decision not found")
+        again = s.exec(select(LedgerEvent.id).where(
+            LedgerEvent.meenoe_id == meenoe_id, LedgerEvent.event_type == "live_meeting_requested",
+            LedgerEvent.actor_id == user_id,
+            (LedgerEvent.decision_id == decision_id) if decision_id else LedgerEvent.decision_id.is_(None))).first()
+        if again:
+            raise Conflict("You have already asked for a live conversation about this. The people invited have the request.")
+        attendees = [user_id] + [m.user_id for m in mandates if m.authority_level != "informed" and m.user_id != user_id]
+        who = s.get(User, user_id)
+        name = who.name if who else user_id
+        title = decision.title if decision else meenoe.title
+    minutes = suggested_minutes(len(attendees))
+    agenda = [f"Requested by {name}", f"Decide: {title}", "Agree the outcome and who records it in Meenoe"]
+    ledger.record(meenoe_id, "live_meeting_requested", user_id,
+                  {"reason": crypto.seal(user_id, reason), "suggested_minutes": minutes, "attendee_ids": attendees,
+                   "agenda": agenda}, decision_id)
+    hub.publish({"type": "live_conversation_recommended", "decision_id": decision_id, "suggested_minutes": minutes,
+                 "attendee_ids": attendees, "agenda": agenda, "requested_by": user_id}, meenoe_id)
+    hooks.emit("live_meeting_requested", meenoe_id=meenoe_id, decision_id=decision_id, reason=reason,
+               suggested_minutes=minutes, attendee_ids=attendees, agenda=agenda)
+    if decision_id:
+        await messages.post_system(rt, decision_id, f"{name} asked for a {minutes}-minute live conversation. "
+                                   "The people invited have been told why.", {"live_conversation_by": user_id})
+    return {"suggested_minutes": minutes, "attendee_ids": attendees}

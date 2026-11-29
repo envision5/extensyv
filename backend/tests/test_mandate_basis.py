@@ -28,6 +28,31 @@ def test_the_three_states_are_checkable_facts_not_a_judgement_of_quality():
     assert mandate_basis.state(_m(configured=True, preferences={"notes": "optionality matters"})) == "written"
 
 
+def test_only_agents_that_argued_are_counted(client, demo):
+    """An informed participant is silent and a frozen agent does not run: neither had a position the card rested on."""
+    from types import SimpleNamespace as V
+    views = {"alice": V(name="Alice", authority="decider", agent_state="active"),
+             "bob": V(name="Bob", authority="consulted", agent_state="frozen"),
+             "carol": V(name="Carol", authority="informed", agent_state="active")}
+    with session_scope() as s:
+        basis = mandate_basis.for_decision(s, demo["id"], views)
+    assert [p["user_id"] for p in basis["people"]] == ["alice"] and basis["total"] == 1 and basis["all_written"] is True
+    assert mandate_basis.caveat(basis) == ""
+
+
+def test_every_lock_event_has_the_same_shape_whoever_pressed_the_button(client, demo):
+    mid = demo["id"]
+    assert client.post(f"/api/meenoes/{mid}/mandates/me/lock", headers=h("bob")).status_code == 200  # a person locks their own
+    assert client.post(f"/api/meenoes/{mid}/lock", headers=h("alice")).status_code == 200  # the owner locks the rest
+    events = _events(mid, "mandate_locked")
+    assert len(events) == 3
+    for e in events:
+        assert {"user_id", "forced", "configured", "has_content"} <= set(e.payload)
+    by_user = {e.payload["user_id"]: e.payload for e in events}
+    assert by_user["bob"]["forced"] is False  # pressed by Bob
+    assert by_user["alice"]["forced"] is False and by_user["carol"]["forced"] is True  # Alice pressed lock-all, Carol did not
+
+
 def _events(meenoe_id: str, kind: str) -> list[LedgerEvent]:
     with session_scope() as s:
         return list(s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == meenoe_id, LedgerEvent.event_type == kind)

@@ -258,7 +258,7 @@ export default function Inbox() {
           {selected?.card && (
             <div className="space-y-2" aria-live="polite">
               <Card
-                key={selected.card.id} card={selected.card} busy={respond.isPending} shortcuts={!selected.card.payload.vote}
+                key={selected.card.id} card={selected.card} busy={respond.isPending} shortcuts={!selected.card.payload.vote} assurance live
                 actions={selected.card.payload.vote && selected.card.status === 'pending' ? <VotePanel card={selected.card} /> : undefined}
                 onRespond={(response, option, note) => respond.mutate({ id: selected.card!.id, response, option, note })}
               />

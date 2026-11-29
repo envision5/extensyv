@@ -1076,6 +1076,7 @@ export interface TypeInsight {
   agreement_rate?: number | null
   recommendation_share?: number | null
   mandates?: { decisions: number; recorded: number; all_written: number; share: number | null }
+  live?: { meenoes: number; by_agents: number; by_people: number }
   minutes_returned?: number
   flows?: { started: number; done: number; completion_rate: number | null }
   ping_response?: { channel: string; answered: number; median_minutes: number | null }[]

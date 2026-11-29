@@ -28,6 +28,23 @@
     "ranking": "Los agentes coinciden en la primera opción pero no en el orden que hay detrás, así que no es una recomendación. La decisión es tuya."
   },
   "recommendLead": "Recomendamos ",
+  "assurance": {
+    "title": "Qué se comprobó antes de que esto llegara a ti",
+    "limits": "Los límites del propietario (importe, plazo, aprobaciones, visados) se comprueban en código antes de admitir una opción y otra vez cuando decides. Un prompt no puede relajarlos.",
+    "locked": "Todos los mandatos estaban bloqueados antes de que empezaran los agentes.",
+    "objection": "La objeción más fuerte sale de una revisión aparte de la opción líder. El resumen no puede quitarla ni suavizarla.",
+    "person": "Solo una persona cierra esta decisión. Los agentes recomiendan.",
+    "record": "Esta tarjeta queda en el libro de decisiones exactamente como la ves.",
+    "verify": "Comprobar el registro ahora"
+  },
+  "live": {
+    "ask": "Prefiero hablarlo",
+    "prompt": "¿Por qué hace falta una conversación en directo?",
+    "placeholder": "p. ej. Carol y yo no nos entendemos con la cláusula de salida.",
+    "hint": "Las personas invitadas, y el calendario si hay uno conectado, verán tu motivo. A la sala se le dice que lo has pedido, no por qué.",
+    "send": "Pedir una conversación",
+    "sent": "Pedido. Las personas invitadas lo saben y la petición queda en el registro."
+  },
   "agreement": "Acuerdo entre agentes",
   "agreementNote": "Cuánto se parecen las clasificaciones de los agentes. No es la probabilidad de que la opción sea la correcta.",
   "basis": {

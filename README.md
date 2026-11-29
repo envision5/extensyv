@@ -17,7 +17,7 @@ Built in **Kiro IDE** for Kiroween 2026. The Kiro features this project used, an
 | Kiro feature | Where it is | What it did here |
 |---|---|---|
 | **Steering** (`.kiro/steering/`) | `product.md`, `tech.md`, `structure.md`, `invariants.md` | The rules the product depends on, each tied to the test that enforces it |
-| **Spec-driven development** (`.kiro/specs/`) | `ledger-head-anchoring`, `meeting-replacement` | Acceptance criteria written before the code, for the ledger's head anchoring and for the whole "replace a meeting" programme |
+| **Spec-driven development** (`.kiro/specs/`) | `ledger-head-anchoring`, `meeting-replacement`, `mandate-basis` | Acceptance criteria written before the code, for the ledger's head anchoring and for the whole "replace a meeting" programme |
 | **Agent hooks** (`.kiro/hooks/`) | `chain-guard`, `prompt-guard`, `frontend-typecheck` | Three `PostFileSave` hooks that run the fastest test guarding the file that was just saved |
 | **Property-based testing** | `backend/tests/test_chain_heads.py` | Hypothesis: for any chain length and any number of removed events, tampering must be detected |
 

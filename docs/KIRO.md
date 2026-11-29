@@ -12,6 +12,7 @@ against the Kiro session store on the author's machine (`~/.kiro/sessions/`) and
 | Production Readiness Audit For Meenoe | 24 Nov 01:42 to 25 Nov 14:04 | Claude Opus 5.5 | Enterprise work: OIDC, organizations, SCIM, Postgres and Alembic, row-level security, crypto-shredding, full-agent engine, formats, governance, knowledge, people, integrations, UI redesign |
 | Understand Meenoe Architecture And Purpose, then the compliance and gap-closing work | 25 Nov 12:59 onward | Claude Sonnet 5.5, Opus 5.5 | Architecture review, the hackathon compliance pass, the fixes listed below |
 
+| Hackathon polish (session `sess_7d1029c3-6e1a-4cb4-8cda-3e417ce77915`) | 26 Nov to 29 Nov (local time, from the commits) | Claude Sonnet 5.5 | Committed the earlier work, the ghost states, a layout fix, the testing guide, the mandate basis on cards, and the two parts after it. See "Changes made in the 26 to 29 Nov session" |
 The session store also holds one older session ("New Session", 13 Nov, workspace `AI billing`). It belongs to a different
 project and did not touch this repository.
 
@@ -28,7 +29,8 @@ review that found the one real hole in the ledger: deleting its newest events st
 criteria first (for example "`verify` returns `truncated`, `head_mismatch` or `anchor_invalid`") fixed the response
 shape, the migration's backfill rule and the test list before any code. The earlier, larger body of work (v0.1 and the
 enterprise layer) was built by conversation, without specs. Meenoe's own guide, the document the first session worked
-from, played that role.
+from, played that role. Two more specs sit beside it: `meeting-replacement` (seven phases, requirements first, then the
+work) and `mandate-basis` (what a card rested on, an assurance block, and people asking for a live conversation).
 
 **Steering.** `.kiro/steering/` has four files: `product.md`, `tech.md` and `structure.md` (always included) and
 `invariants.md` (included when backend files are open). They were written on 25 Nov from the finished code, so they steer
@@ -105,7 +107,33 @@ The suite is green on both databases: 581 passed and 20 skipped on SQLite (the 2
 passed and none skipped on PostgreSQL. The Alembic cycle (`upgrade` → `downgrade base` → `upgrade head` → `alembic
 check`) is clean on both.
 
+## Changes made in the 26 to 29 Nov session
+Third spec: `.kiro/specs/mandate-basis`. It was written by hand in a vibe-mode session, after the first part was built
+and before the other two, and its task list says which. Each change below has a test or a measurement.
+| Change | Evidence |
+|---|---|
+| Committed the meeting-replacement work as one baseline (backend suite and 210 frontend tests green first) | `5ece0a0` |
+| Ghost empty states, a 404 inside the app, an unreachable-server message, error hints by kind of failure, a crash screen | `lib/errors.test.ts`, `components/Ghosts.test.tsx`, `api/client.test.ts`, both locales, `2c833b5` |
+| Two scroll areas and dead space under the app: visually hidden labels are absolutely positioned and escaped the scroll column, stretching the page (measured 1612 px of document in a 732 px window). One class on `<main>`. | `frontend/e2e/layout.spec.ts`, which fails without the class (document 1001 px in a 720 px window), `da36b1a` |
+| Testing guide: how to walk the system and test each of the ten meeting kinds | `docs/TESTING_GUIDE.md` |
+| The agreement figure on a card is how alike the agents' rankings are, so a room of defaults looks like consensus. Cards now say how many agents argued from a mandate their person wrote (`written`, `empty`, `default`), show the computed score under the label "Agent agreement", and add a sentence to the explanation when any position was not written. | `tests/test_mandate_basis.py`, `Card.test.tsx`, `12294dd` |
+| `mandate_locked` now records `configured` and `has_content` on both lock paths, and `forced` means someone other than the person locked it (before, "Lock all" marked every mandate forced) | `tests/test_mandate_basis.py` |
+| Insights: how often decisions rested on written mandates, with older cards counted apart | `tests/test_mandate_basis.py` |
+| "What was checked" on the card, with a button that verifies the record and prints the server's answer, failure included | `components/CardProof.test.tsx` |
+| A person can ask for a live conversation with a reason: recorded with them as the actor, the reason sealed, the room told without it, and Insights counts people's requests and the agents' apart, with a caveat that it counts only people who told Meenoe | `tests/test_live_request.py`, `CardProof.test.tsx` |
+| Steering: `invariants.md` gained the rules for the basis, the lock event and live requests | `.kiro/steering/invariants.md` |
+Things that did not work the first time, kept here because they are the reason for the rules above: the plan for the basis
+proposed capping the displayed confidence, and a review of it against the code showed that a capped number is a figure
+nobody computed, so the card and the ledger payload would hold two values for one decision. It was dropped. The same review
+found that `forced` did not mean what the plan said it did.
 ## After the Kiro sessions
+Work by another coding assistant on the same checkout, which is why it is listed here and not above. A separate tool
+(WorkBuddy) ran a QA pass against the live stack on 28 Nov and fixed what it found: a dialog that overflowed the viewport, a
+status update dropped during a recompile, a Meenoe that could be locked with no decisions, the wording of a no-consensus
+card, a format that stayed "Running", an empty station that said nothing, uploads to a closed Meenoe, and Spanish compact
+money. On 29 Nov it added mandate carry-over (offer a person their last mandate as a starting point) and an autouse
+rate-limit reset that stopped the backend suite failing at random. Its work was committed together with the mandate basis
+in `12294dd`, so that commit holds both; the commit message says so. Its working notes are kept out of the repository.
 
 The learning, polling and signing workstream, and the PostgreSQL verification above, were done after the last Kiro
 session, in a different assistant (MiniMax Code) — the Kiro transcripts cover the earlier build, not this part. The

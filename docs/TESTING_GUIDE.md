@@ -103,6 +103,11 @@ adds a demo poll, course and signature request. The Q4 Meenoe's id is in the pag
       readback, check it against the sample cases, lock it yourself. Only you can see that conversation; others see that
       you prepared.
 - [ ] Untick one of the "What the assistant read" sources and check it is not used.
+- [ ] **Your last mandate carries forward**: open a Meenoe where you have not written your mandate yet. The page offers
+      your previous one — where it came from, what it would fill — and **Use as a starting point** fills the form. It
+      does not save or lock anything: you still read it, edit it, and lock it. The offer is gone once this Meenoe has a
+      mandate of its own, and it is never someone else's. The ping you receive says "Confirm your mandate" rather than
+      "Set your mandate" when there is one waiting.
 
 ## 5. After the decision: does the work actually happen?
 
@@ -121,9 +126,18 @@ adds a demo poll, course and signature request. The Q4 Meenoe's id is in the pag
 
 ## 7. The proofs that matter if a meeting is replaced
 
-**Constraints are code, not prompt.** On the Q4 Meenoe the limit is "no term over 24 months". Take over a card and write
-"Push for 36 months." The amended option should be rejected before it is admitted, and the rejection should appear in the
-ledger and the Room. (Do not test with the $50k limit: that one asks for Alice's approval, and Alice is the decider.)
+**Constraints are code, not prompt.** On the Q4 Meenoe the limit is "no term over 24 months". There are two places
+to see it, and they are different mechanisms:
+
+- **When a decision is written.** As Alice, add a decision with an option of `term_months: 36`. The request comes back
+  409 with `violations[0].kind == "max_term_months"` and nothing is created. (Do not test with the $50k limit: that
+  one asks for Alice's approval, and Alice is the decider, so it is refused for a different reason.)
+- **When an agent amends an option mid-deliberation.** The decider's agent may amend an option during synthesis; an
+  amendment that breaks a constraint is dropped before it is admitted. The Room shows "Rejected before admission" and
+  the ledger records `constraint_rejected`. The decision keeps the options it had.
+
+A human takeover is not an amendment: it pauses the agents (`takeover_started`, then `handback` when you resume), so
+do not expect a `constraint_rejected` event from it.
 
 **Only people decide.** As Carol (consulted), try to close a decision: you cannot. As an informed participant, your
 agent stays silent.
@@ -143,7 +157,8 @@ Then on the Meenoe's **Ledger** page, **Verify chain** should say the chain is b
 Do this on a throwaway run: it breaks that Meenoe's record for good.
 
 **An agent that cannot answer abstains and the room is told.** With the real model, if a call fails you should see an
-abstention in the Room, not a silent fallback.
+abstention in the Room, not a silent fallback. An agent that answers cleanly with nothing also says so ("had nothing
+to add"), so a gap in the feed is never ambiguous.
 
 ## 8. Does it pay for itself?
 

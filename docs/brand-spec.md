@@ -113,7 +113,7 @@ Chip labels stay in `fg`. Only the icon carries the tone, so the chip text alway
 
 **Decision memo card**
 - Header: To / From / Re / Due lines with small-caps labels.
-- The Newsreader title comes next, then the recommendation as the lead paragraph and a three-fact strip (confidence, stakes, reversibility).
+- The Newsreader title comes next, then the recommendation as the lead paragraph and a three-fact strip (agent agreement, stakes, reversibility), then one line saying how many of the agents argued from a mandate their person wrote.
 - Options are a tight table with tabular figures. The recommended row is checked.
 - The strongest objection sits in the right margin behind a 2px vermilion rule, labelled "Strongest objection". On narrow cards it stacks below the lead.
 - Blockers are listed with an hourglass icon.

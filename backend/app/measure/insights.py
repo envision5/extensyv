@@ -32,6 +32,18 @@ def _ping_rows(s: Session, org_id: str, meenoe_format: dict[str, str]) -> dict[s
         if minutes >= 0:
             out[meenoe_format[p.meenoe_id]][channel].append(minutes)
     return out
+def _mandate_basis(s: Session, decision_ids: list[str]) -> dict[str, Any]:
+    """Of these decisions, how many were decided on a card whose agents all argued from a written mandate. Cards made before the
+    basis was recorded are counted apart, never as written or as not written. If this share stays low, the basis line on the card
+    is a label and the mandate step is not working."""
+    from ..models import Card
+    last: dict[str, Card] = {}
+    if decision_ids:
+        for c in s.exec(select(Card).where(Card.decision_id.in_(decision_ids)).order_by(Card.shown_at)).all():
+            last[c.decision_id] = c  # the newest card is the one the decision rested on
+    known = [c.payload["basis"] for c in last.values() if isinstance(c.payload, dict) and c.payload.get("basis")]
+    full = sum(1 for b in known if b.get("all_written"))
+    return {"decisions": len(decision_ids), "recorded": len(known), "all_written": full, "share": _rate(full, len(known))}
 def by_type(s: Session, org_id: str) -> dict[str, Any]:
     need = app_settings.for_org(org_id, "insights_min_evidence")
     need_pings = app_settings.for_org(org_id, "insights_min_pings")
@@ -58,6 +70,7 @@ def by_type(s: Session, org_id: str) -> dict[str, Any]:
                 "decided": len(decided),
                 "agreement_rate": _rate(sum(1 for o in with_rec if o.matched_recommendation), len(with_rec)),
                 "recommendation_share": _rate(len(with_rec), len(decided)),  # the rest ended in a split card
+                "mandates": _mandate_basis(s, [o.decision_id for o in decided]),
                 "minutes_returned": round(sum(o.minutes_returned for o in outs), 2),
                 "flows": {"started": len(started), "done": sum(1 for f in started if f.status == "done"),
                           "completion_rate": _rate(sum(1 for f in started if f.status == "done"), len(started))},

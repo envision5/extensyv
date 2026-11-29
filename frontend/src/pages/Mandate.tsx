@@ -2,14 +2,14 @@ import { useEffect, useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { ArrowUp, EyeOff, Lock, ShieldCheck, X } from 'lucide-react'
-import { api } from '../api/client'
+import { api, optional } from '../api/client'
 import {
   Badge, Button, ButtonLink, ErrorNote, ErrorState, Field, IconButton, Input, Notice, PageHeader, Panel, PanelHeader, Section, Skeleton,
   SkeletonGroup, Textarea, useToast,
 } from '../components/ui'
 import { useBreadcrumbs } from '../components/shell/crumbs'
 import { RelTime } from '../components/ui'
-import type { MandateInput, TrustSuggestion } from '../types'
+import type { MandateInput, PreviousMandate, TrustSuggestion } from '../types'
 import { useTranslation } from 'react-i18next'
 import { dropSuggestion, useQueuedSuggestions } from '../lib/suggestions'
 import { PrepWizard } from '../components/prep/PrepWizard'
@@ -95,6 +95,50 @@ function AmendPanel({ id, current, seed, onDone }: {
   )
 }
 
+/** The person's last mandate, offered as a starting point. Nothing is copied until they press the button, and the
+ *  offer disappears as soon as this Meenoe has a mandate of its own. */
+function PreviousMandateOffer({ id, onApply }: { id: string; onApply: (s: PreviousMandate) => void }) {
+  const { t } = useTranslation()
+  const [dismissed, setDismissed] = useState(false)
+  const q = useQuery({ queryKey: ['mandate-previous', id], queryFn: () => api.previousMandate(id), ...optional })
+  const s = q.data
+  if (dismissed || !s?.available) return null
+  const bits = [...(s.preferences?.priorities ?? []), ...(s.preferences?.red_lines ?? []), ...(s.rules ?? [])]
+  return (
+    <Panel data-testid="previous-mandate">
+      <PanelHeader title={t('mandate.previous.title')} />
+      <div className="space-y-3 px-4 py-3">
+        <div>
+          <p className="text-base text-fg">{t('mandate.previous.from', { title: s.meenoe_title })}</p>
+          <p className="mt-0.5 text-sm text-muted">
+            {t('mandate.previous.written')} <RelTime iso={s.locked_at} />
+            {s.same_authority_level === false && <> · {t('mandate.previous.otherRole', { role: t(`authority.${s.authority_level}`) })}</>}
+          </p>
+        </div>
+        {bits.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {bits.slice(0, 8).map((b, i) => (
+              <li key={`${i}-${b}`} className="max-w-full truncate rounded-sm border border-border bg-subtle px-2 py-0.5 text-xs text-fg">{b}</li>
+            ))}
+            {bits.length > 8 && <li className="px-1 py-0.5 text-xs text-muted">{t('mandate.previous.more', { count: bits.length - 8 })}</li>}
+          </ul>
+        )}
+        {s.preferences?.notes && (
+          <p className="truncate text-sm text-muted" title={s.preferences.notes}>{t('mandate.previous.notes')} {s.preferences.notes}</p>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" size="sm" onClick={() => { onApply(s); setDismissed(true) }} data-testid="use-previous-mandate">
+            {t('mandate.previous.use')}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setDismissed(true)} data-testid="dismiss-previous-mandate">
+            {t('common.dismiss')}
+          </Button>
+        </div>
+      </div>
+    </Panel>
+  )
+}
+
 /** Suggestions queued from Insights ("Apply to my next mandate"), offered on the next mandate form. */
 function QueuedSuggestions({ onApply }: { onApply: (s: TrustSuggestion) => void }) {
   const { t } = useTranslation()
@@ -167,6 +211,8 @@ export default function Mandate() {
   }
   const locked = mine.data.locked
   const running = locked && meenoe.data.status === 'running'
+  // the same test the card's basis uses: a mandate that says nothing is "empty", whatever else was filled in
+  const empty = loaded && ![...priorities, ...redLines, ...rules].some((x) => x.trim()) && !notes.trim()
   const apply = (s: TrustSuggestion) => {
     if (running) {
       setSeed({ n: seed.n + 1, notes: s.kind === 'edit_notes' || s.kind === 'add_rule' ? s.text : undefined, redLine: s.kind === 'add_red_line' ? s.text : undefined, priority: s.kind === 'add_priority' ? s.text : undefined })
@@ -176,6 +222,16 @@ export default function Mandate() {
     else if (s.kind === 'add_priority') setPriorities((x) => [...x, s.text])
     else if (s.kind === 'add_red_line') setRedLines((x) => [...x, s.text])
     else setNotes((x) => (x ? `${x}\n${s.text}` : s.text))
+  }
+  // Filling the form from the last mandate is not saving it: the person still reads it, edits it and locks.
+  const applyPrevious = (s: PreviousMandate) => {
+    setPriorities(s.preferences?.priorities ?? [])
+    setRedLines(s.preferences?.red_lines ?? [])
+    setNotes(s.preferences?.notes ?? '')
+    setRules(s.rules ?? [])
+    setThreshold(s.escalation_thresholds?.stakes_above?.toString() ?? '')
+    if (s.agent_model_id) setAgentModel(s.agent_model_id)
+    toast(t('mandate.previous.applied'), 'success')
   }
   const me = meenoe.data.participants.find((p) => p.user_id === mine.data.user_id)
   return (
@@ -206,6 +262,13 @@ export default function Mandate() {
         <div className="min-w-0 space-y-4">
           {me && me.agent_state === 'frozen' && <Notice tone="warning">{t('mandate.frozen')}</Notice>}
           {(save.error || lock.error) && <Notice tone="danger" role="alert">{((save.error ?? lock.error) as Error).message}</Notice>}
+          {!locked && meenoe.data.status === 'setup' && (
+            <Notice tone={empty ? 'warning' : 'info'} data-testid="mandate-guide">
+              <p className="font-medium">{empty ? t('mandate.guide.emptyTitle') : t('mandate.guide.title')}</p>
+              <p className="mt-0.5 text-sm text-muted">{empty ? t('mandate.guide.emptyBody') : t('mandate.guide.body')}</p>
+            </Notice>
+          )}
+          {!locked && meenoe.data.status === 'setup' && !mine.data.configured && <PreviousMandateOffer id={id} onApply={applyPrevious} />}
           {!locked && meenoe.data.status === 'setup' && <PrepWizard meenoeId={id} onConfirmed={() => { done(); setLoaded(false) }} />}
           {(!locked || running) && <QueuedSuggestions onApply={apply} />}
           {running && <AmendPanel key={seed.n} id={id} current={{ priorities: mine.data.preferences?.priorities ?? [] }} seed={seed} onDone={done} />}

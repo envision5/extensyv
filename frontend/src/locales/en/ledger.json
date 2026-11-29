@@ -97,6 +97,7 @@
     "event": "Event",
     "actor": "Actor",
     "summary": "Summary",
+    "seqHint": "The position in the organization's ledger, not in this Meenoe. Numbers are not consecutive here because other Meenoes write between them; nothing is missing.",
     "hash": "Hash",
     "details": "Details"
   },

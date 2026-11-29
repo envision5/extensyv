@@ -1,0 +1,89 @@
+"""What a card says about the mandates behind it.
+
+Agents with nothing to defend rank alike, so a room of defaults looks like consensus. The card says how many positions
+a person wrote (`basis`), the lock events say what each mandate was when it was locked, and the explanation of the
+agreement figure says so when any position was not written. Only the state is exposed, never the content.
+"""
+from __future__ import annotations
+from datetime import datetime, timedelta, timezone
+from sqlmodel import select
+from app.db import session_scope
+from app.demo_data import MANDATES, meenoe_payload
+from app.measure import insights
+from app.models import LedgerEvent, Mandate
+from app.services import mandate_basis
+from tests.conftest import h, wait_card
+
+
+def _m(**kw) -> Mandate:
+    return Mandate(meenoe_id="m", user_id="u", **kw)
+
+
+def test_the_three_states_are_checkable_facts_not_a_judgement_of_quality():
+    assert mandate_basis.state(_m()) == "default"
+    assert mandate_basis.state(_m(configured=True)) == "empty"
+    assert mandate_basis.state(_m(configured=True, preferences={"priorities": ["  "], "red_lines": [""], "notes": " "})) == "empty"
+    assert mandate_basis.state(_m(configured=True, preferences={"red_lines": ["no auto-renewal"]})) == "written"
+    assert mandate_basis.state(_m(configured=True, rules=["ask me above 50k"])) == "written"
+    assert mandate_basis.state(_m(configured=True, preferences={"notes": "optionality matters"})) == "written"
+
+
+def _events(meenoe_id: str, kind: str) -> list[LedgerEvent]:
+    with session_scope() as s:
+        return list(s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == meenoe_id, LedgerEvent.event_type == kind)
+                           .order_by(LedgerEvent.seq)).all())
+
+
+def test_a_card_resting_on_written_mandates_says_all_were_written(client, demo):
+    mid = demo["id"]
+    for uid in ("alice", "bob", "carol"):
+        assert client.post(f"/api/meenoes/{mid}/mandates/me/lock", headers=h(uid)).status_code == 200
+    assert client.post(f"/api/meenoes/{mid}/start", headers=h("alice")).status_code == 200
+    card = wait_card(client, "alice", demo["decisions"]["Acme renewal"]["id"])
+    basis = card["payload"]["basis"]
+    assert basis["all_written"] is True and basis["written"] == basis["total"] == 3
+    assert {p["state"] for p in basis["people"]} == {"written"}
+    with session_scope() as s:
+        assert insights._mandate_basis(s, [card["decision_id"]]) == {"decisions": 1, "recorded": 1, "all_written": 1, "share": 1.0}
+    assert "without a written mandate" not in card["payload"]["convergence"]["reason"]
+    # only states and names: nothing from inside a mandate
+    assert set(basis["people"][0]) == {"user_id", "name", "state"}
+    for text in (m for uid in MANDATES for m in MANDATES[uid]["preferences"].get("red_lines", [])):
+        assert text not in str(card["payload"])
+
+
+def test_a_default_position_is_on_the_card_and_in_the_record_even_when_the_owner_locks_everyone(client, people):
+    """Lock all by the owner. Bob never wrote a mandate. Alice and Carol did, and Carol did not press the button."""
+    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    mid = client.post("/api/meenoes", json=meenoe_payload(start), headers=h("alice")).json()["id"]
+    for uid in ("alice", "carol"):
+        assert client.put(f"/api/meenoes/{mid}/mandates/me", json=MANDATES[uid], headers=h(uid)).status_code == 200
+    assert client.post(f"/api/meenoes/{mid}/lock", headers=h("alice")).status_code == 200
+    assert client.post(f"/api/meenoes/{mid}/start", headers=h("alice")).status_code == 200
+
+    # the record: every lock says what was locked, and "forced" means someone other than the person pressed it
+    locks = {e.payload.get("user_id", e.actor_id): e.payload for e in _events(mid, "mandate_locked")}
+    assert locks["bob"]["configured"] is False and locks["bob"]["has_content"] is False and locks["bob"]["forced"] is True
+    assert locks["carol"]["configured"] is True and locks["carol"]["has_content"] is True and locks["carol"]["forced"] is True
+    assert locks["alice"]["configured"] is True and locks["alice"]["has_content"] is True and locks["alice"]["forced"] is False
+
+    # the card
+    decision = client.get(f"/api/meenoes/{mid}/decisions", headers=h("alice")).json()[0]
+    card = wait_card(client, "alice", decision["id"])
+    basis = card["payload"]["basis"]
+    assert basis["all_written"] is False and basis["written"] == 2 and basis["total"] == 3
+    assert {p["user_id"]: p["state"] for p in basis["people"]} == {"alice": "written", "bob": "default", "carol": "written"}
+    reason = card["payload"]["convergence"]["reason"]
+    bob = next(p for p in basis["people"] if p["user_id"] == "bob")
+    assert bob["name"] in reason and "without a written mandate" in reason and "agreement between written positions" in reason
+    # the computed score is untouched: the caveat is added to the explanation, never to the number
+    assert 0.0 <= card["payload"]["convergence"]["score"] <= 1.0
+
+    # the ledger keeps exactly the basis the decider saw
+    shown = [e for e in _events(mid, "card_shown") if e.payload["card"]["decision_id"] == decision["id"]][-1]
+    assert shown.payload["card"]["basis"] == basis
+
+    # and Insights can say how often a decision rested on written mandates, apart from cards that never recorded it
+    with session_scope() as s:
+        share = insights._mandate_basis(s, [decision["id"], "a-decision-from-before-the-basis-existed"])
+    assert share == {"decisions": 2, "recorded": 1, "all_written": 0, "share": 0.0}

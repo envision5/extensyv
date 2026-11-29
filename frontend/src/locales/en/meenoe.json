@@ -3,6 +3,7 @@
   "loadFailed": "This Meenoe did not load",
   "ghost": {
     "setup": "Nobody has to sit in a room for this one. The agents are waiting for mandates.",
+    "setupEmpty": "Nothing on the agenda yet. Add a decision: a Meenoe with nothing to decide cannot be locked or started.",
     "locked": "Mandates are sealed. The agents take it from here.",
     "running": "The agents are arguing it out. You are needed only when there is something to decide.",
     "closed": "Settled. The record stays in the ledger, and you can check it whenever you like."
@@ -29,7 +30,18 @@
   "viewMandate": "View mandate",
   "editMandate": "Edit mandate",
   "writeMandate": "Write mandate",
-  "lockAll": "Lock all",
+  "lockAll": {
+    "title_one": "{{count}} person has not written a mandate",
+    "title_other": "{{count}} people have not written a mandate",
+    "body": "{{names}}. Their agents will run on the defaults, and a default agent is agreeable: the room ends up confident about something nobody actually argued for. Locking seals the mandates as they are.",
+    "confirm": "Lock anyway"
+  },
+  "lockEmpty": {
+    "title_one": "{{count}} person has not written a mandate",
+    "title_other": "{{count}} people have not written a mandate",
+    "body": "{{names}}. Their agents will run on the defaults, and a default agent is agreeable: the room ends up confident about something nobody actually argued for. Locking seals the mandates as they are.",
+    "confirm": "Lock anyway"
+  },
   "startNow": "Start now",
   "more": "More actions",
   "minutes": "Minutes",

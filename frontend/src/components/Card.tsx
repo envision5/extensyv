@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Flag, Hand, Hourglass, MessageSquareQuote, Users } from 'lucide-react'
-import type { CardView } from '../types'
+import { Check, Flag, Hand, Hourglass, MessageSquareQuote, TriangleAlert, Users } from 'lucide-react'
+import type { CardPayload, CardView } from '../types'
 import { fullDate, money, pct, when } from '../lib/format'
 import { Badge, Button, Kbd, Textarea, cn } from './ui'
 
@@ -29,6 +29,28 @@ function HeadLine({ k, children }: { k: string; children: ReactNode }) {
   )
 }
 
+/** What the agents' positions rested on. The agreement figure is how alike their rankings are, so it says nothing
+ *  about whether a person stated a position: this line does. Cards made before the basis was recorded say so. */
+function Basis({ basis }: { basis: CardPayload['basis'] }) {
+  const { t } = useTranslation()
+  const note = <span className="block text-xs text-faint">{t('card.agreementNote')}</span>
+  if (!basis) return <p data-testid="card-basis" className="mt-2 text-sm text-muted">{t('card.basis.unrecorded')}{note}</p>
+  const names = (state: string) => basis.people.filter((x) => x.state === state).map((x) => x.name).join(', ')
+  const none = names('default'), empty = names('empty')
+  return (
+    <div data-testid="card-basis" data-all-written={basis.all_written ? 'true' : 'false'} className="mt-2 text-sm">
+      <p className={cn('flex items-start gap-1.5', basis.all_written ? 'text-muted' : 'text-fg')}>
+        {!basis.all_written && <TriangleAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={1.75} />}
+        <span>
+          {basis.all_written ? t('card.basis.all', { total: basis.total }) : t('card.basis.some', { written: basis.written, total: basis.total })}
+          {none && <> {t('card.basis.default', { names: none })}</>}
+          {empty && <> {t('card.basis.empty', { names: empty })}</>}
+        </span>
+      </p>
+      {note}
+    </div>
+  )
+}
 function Fact({ k, children, title }: { k: string; children: ReactNode; title?: string }) {
   return (
     <div className="min-w-0" title={title}>
@@ -87,7 +109,7 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
           <h3 className="font-serif text-[22px] leading-[1.25] font-medium tracking-[-0.005em] text-fg" data-testid="card-summary">{p.summary}</h3>
           <p className="mt-3 text-md text-fg">
             {isSplit ? (
-              <strong className="font-semibold" data-testid="card-no-consensus">{t('card.noConsensus')}</strong>
+              <strong className="font-semibold" data-testid="card-no-consensus">{t(`card.noConsensus.${p.no_consensus ?? 'split'}`)}</strong>
             ) : (
               <>
                 <span className="text-muted">{t('card.recommendLead')}</span>
@@ -96,10 +118,11 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
             )}
           </p>
           <dl className="mt-4 grid grid-cols-3 gap-4 rounded-md border border-border px-3 py-2.5">
-            <Fact k={t('card.confidence')} title={p.convergence.reason}>{pct(p.confidence)}</Fact>
+            <Fact k={t('card.agreement')} title={p.convergence.reason}>{pct(p.convergence.score)}</Fact>
             <Fact k={t('card.stakes')}>{t(`card.stakesLevel.${p.stakes}`)}</Fact>
             <Fact k={t('card.reversibility')}>{p.reversible ? t('card.reversible') : t('card.hardToReverse')}</Fact>
           </dl>
+          <Basis basis={p.basis} />
         </div>
 
         {/* the strongest objection: in the right margin on wide cards, directly under the lead on narrow ones */}

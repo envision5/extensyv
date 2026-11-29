@@ -4,7 +4,8 @@ import type {
   ActionItem, CheckIn, LibraryDocument, TrustMe, TrustOrg, TrustPending,
   AuditEvent, AuthConfig, CardView, ChainCheck, Decision, DecisionInput, DevUser, DirectoryUser, LedgerEvent,
   LlmConfig, LlmConfigInput, MandateInput, Me, Meenoe, MeenoeCreateInput, Member, Message, NewScimToken, NewWebhook, Org,
-  OrgRole, OrgSettings, Participant, ScimToken, SessionInfo, SystemInfo, Usage, Violation, Authority, WebhookDelivery,
+  OrgRole, OrgSettings, Participant, PreviousMandate, ScimToken, SessionInfo, SystemInfo, Usage, Violation, Authority,
+  WebhookDelivery,
   WebhookInput, WebhookList, FormatSpec, FormatView, OutcomeView, PromoteInput, Promotion, ActionItemInput, ActionItemPatch,
   FormatEntry, VoteChoice, VotesView, Tally, DocumentPreview, SearchHit, MeenoeCheckins, MandateAmend, Guest, GuestInvite,
   TrustSuggestions, IntegrationsView, IntegrationSettings, IntegrationSettingsInput, IntegrationJob, ProviderConnection, ProviderId,
@@ -157,6 +158,7 @@ export const api = {
   freeze: (id: string, userId: string) => post<Meenoe>(`/api/meenoes/${id}/agents/${userId}/freeze`),
   unfreeze: (id: string, userId: string) => post<Meenoe>(`/api/meenoes/${id}/agents/${userId}/unfreeze`),
   myMandate: (id: string) => get<Participant>(`/api/meenoes/${id}/mandates/me`),
+  previousMandate: (id: string) => get<PreviousMandate>(`/api/meenoes/${id}/mandates/me/previous`),
   saveMandate: (id: string, m: MandateInput) => put<Participant>(`/api/meenoes/${id}/mandates/me`, m),
   lockMandate: (id: string) => post<Participant>(`/api/meenoes/${id}/mandates/me/lock`),
   decisions: (meenoeId: string) => get<Decision[]>(`/api/meenoes/${meenoeId}/decisions`),
@@ -197,7 +199,9 @@ export const api = {
   formatView: (id: string) => get<FormatView>(`/api/meenoes/${id}/format`),
   outcome: (id: string) => get<OutcomeView>(`/api/meenoes/${id}/outcome`),
   runFormat: (id: string) => post<{ state: string }>(`/api/meenoes/${id}/format/run`),
-  postUpdate: (id: string, text: string, blockers: string[] = []) => post<FormatEntry>(`/api/meenoes/${id}/updates`, { text, blockers }),
+  // `queued`: a pass was already running when this landed, so it will be folded in when that pass ends
+  postUpdate: (id: string, text: string, blockers: string[] = []) =>
+    post<FormatEntry & { queued?: boolean }>(`/api/meenoes/${id}/updates`, { text, blockers }),
   answerQuestion: (id: string, question_id: string, answer: string) => post<OutcomeView>(`/api/meenoes/${id}/answers`, { question_id, answer }),
   acknowledge: (id: string, status: 'understood' | 'disagree', note = '') => post<OutcomeView>(`/api/meenoes/${id}/acknowledge`, { status, note }),
   approveOutcome: (id: string, note = '') => post<OutcomeView>(`/api/meenoes/${id}/outcome/approve`, { note }),

@@ -49,6 +49,22 @@ def _with_trace(out, ctx: DeliberationContext, station: str, user_id: str) -> di
     return meta
 
 
+def _human_input_since(meenoe_id: str, since: datetime) -> bool:
+    """True when a person contributed to this Meenoe after `since`.
+
+    A pass of a format reads its input at the start and writes its artifact at the end, which takes minutes with a
+    real model. Anything a person posts in between is invisible to that pass, and without this check it stays
+    invisible: the digest that just went out still says "nobody has posted". The comparison is done in Python
+    because SQLite hands back naive datetimes and a SQL comparison against an aware bound parameter is not
+    reliable across both supported databases. A format Meenoe holds tens of entries, not thousands.
+    """
+    from ..models import FormatEntry
+    with session_scope() as s:
+        stamps = s.exec(select(FormatEntry.created_at).where(FormatEntry.meenoe_id == meenoe_id,
+                                                            FormatEntry.actor_kind == "human")).all()
+    return any(stamp is not None and to_utc(stamp) >= since for stamp in stamps)
+
+
 class Orchestrator:
     """Runs deliberation. Web processes only enqueue jobs; worker processes (RUN_WORKER=true) execute them.
 
@@ -192,6 +208,7 @@ class Orchestrator:
 
         async def run() -> None:
             ok, err = True, None
+            started = utcnow()
             try:
                 if kind == "format":
                     await self._guard_format(decision_id)
@@ -201,9 +218,16 @@ class Orchestrator:
                 raise
             except Exception as e:  # noqa: BLE001 - _guard already handles iteration errors
                 ok, err = False, str(e)[:500]
+            self._job_of.pop(decision_id, None)
+            self.tasks.pop(decision_id, None)  # from here spawn_format queues normally instead of returning early
             jobs.finish(job_id, ok, err)
             metrics.jobs_total.labels(kind if kind == "format" else "iteration", "ok" if ok else "error").inc()
-            self._job_of.pop(decision_id, None)
+            if kind == "format" and ok and _human_input_since(decision_id, started):
+                # Someone posted while the pass was running, so the artifact that just went out does not contain
+                # it. One more pass folds it in. Checked here, after the job is finished and this task is out of
+                # the way, so there is no moment in which a post finds a live task and a finished job at once.
+                jobs.enqueue_format(decision_id)
+                self._wake.set()
 
         self.tasks[decision_id] = asyncio.get_running_loop().create_task(run(), name=f"{kind}-{decision_id[:8]}")
 
@@ -216,6 +240,7 @@ class Orchestrator:
         self._wake.set()
 
     async def _guard_format(self, meenoe_id: str) -> None:
+        """Run one pass of a format. The caller re-runs once if a person wrote during the pass."""
         from ..llm.metering import current_org
         from .. import tenancy
         from ..services.formats import engine
@@ -270,8 +295,11 @@ class Orchestrator:
         """Lock mandates and start Meenoes whose start time has arrived; expire overdue decisions."""
         now = now or utcnow()
         with session_scope() as s:
+            # A decision Meenoe with an empty agenda is left alone: locking or starting it would freeze or close
+            # nothing, and retrying every tick would only repeat the same refusal. It stays in setup, where the
+            # owner can add a decision, and the page says so.
             due = [(m.id, m.status) for m in s.exec(select(Meenoe).where(Meenoe.status.in_(["setup", "locked"]))).all()
-                   if to_utc(m.start_time) <= now]
+                   if to_utc(m.start_time) <= now and meenoes.has_agenda(s, m)]
         for meenoe_id, status in due:
             try:
                 if status == "setup":

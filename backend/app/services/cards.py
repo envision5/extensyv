@@ -14,11 +14,11 @@ from ..models import Card, Decision, Meenoe, User
 from ..orchestrator import authority
 from ..orchestrator.authority import AuthorityError
 from ..orchestrator.context import load_context
-from ..orchestrator.deadlock import card_kind
+from ..orchestrator.deadlock import card_kind, no_consensus_reason
 from ..orchestrator.protocol import Halted
 from ..util import iso, utcnow
 from . import notify
-from . import decisions, ledger, messages
+from . import decisions, ledger, mandate_basis, messages
 from .errors import Conflict, Invalid, NotFound
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -46,6 +46,7 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
     """Red-team first (separate station call), then the synthesizer. The objection cannot be omitted."""
     with session_scope() as s:
         ctx = load_context(s, decision_id, rt.llm, rt.settings)
+        basis = mandate_basis.for_decision(s, ctx.meenoe_id, ctx.mandates)
     leader_id = conv.leading_option_id or ctx.options[0].id
     leader = ctx.option(leader_id)
     kind = card_kind(conv)
@@ -83,8 +84,15 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
                       "agents": [ctx.name(u) for u in f.user_ids],
                       "summary": summaries.get(f.option_id, "")} for f in conv.factions]
         if kind == "disagreement" else [],
+        # why there is no recommendation: a real split, a red line, or a disagreement about the order
+        "no_consensus": no_consensus_reason(conv) if kind == "disagreement" else None,
         "escalations": _escalations(ctx, leader),
-        "convergence": {"score": conv.score, "reason": conv.reason, "converged": conv.converged},
+        # how alike the agents' rankings are, computed in code. It is not a probability that the option is right.
+        # The reason says so when any position had no written mandate behind it, so "all agree" is never read as
+        # agreement between people's stated positions.
+        "convergence": {"score": conv.score, "reason": " ".join(x for x in (conv.reason, mandate_basis.caveat(basis)) if x),
+                        "converged": conv.converged},
+        "basis": basis,
         "iteration": ctx.iteration,
     }
     # the neutral rule judge looks at every option on the card; its violations show as blockers
@@ -114,10 +122,12 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
         meenoe_id, decider, title = d.meenoe_id, d.decider_id, d.title
         org_id = s.get(Meenoe, meenoe_id).org_id
     ledger.record(meenoe_id, "card_shown", decider, {"card_id": card.id, "card": payload}, decision_id)
+    why = {"split": "agents are split", "red_line": "a red line blocks the option everyone prefers",
+           "ranking": "agents agree on the option but not on the order behind it"}.get(payload.get("no_consensus"), "")
     await messages.post_system(
         rt, decision_id,
         "A card is waiting for " + ctx.name(decider) + (" (agents converged)." if kind == "recommendation"
-                                                          else " (agents are split)."),
+                                                          else f" ({why})."),
         {"card_id": card.id, "card_type": kind})
     hub.publish({"type": "card_created", "card_id": card.id, "decision_id": decision_id}, meenoe_id, {decider})
     hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)

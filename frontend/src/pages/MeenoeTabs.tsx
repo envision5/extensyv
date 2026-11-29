@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams, useSearchParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Plus, FileText } from 'lucide-react'
 import { api, isAdminRole, useMe, useMyId } from '../api/client'
 import { ActionItemDialog, ActionItemsTable, ACTION_STATUSES, isOverdue } from '../components/actions/ActionItems'
 import { DocSearch, DocumentsTable, DriveImport, Uploader, useFileProviders } from '../components/documents/Documents'
-import { Button, Panel, PanelHeader, Section, Select } from '../components/ui'
+import { Button, EmptyState, Panel, PanelHeader, Section, Select } from '../components/ui'
 import { MeenoeFlows } from '../components/flows/Flows'
 import { MeenoeFollowUps } from '../components/followups/FollowUps'
 import { useMeenoe } from './MeenoePage'
@@ -56,7 +56,10 @@ export function MeenoeDocuments() {
   const docs = useQuery({ queryKey: ['meenoe-documents', id], queryFn: () => api.meenoeDocuments(id) })
   const providers = useFileProviders()
   const participant = !!m?.participants.some((p) => p.user_id === me)
-  const canUpload = participant && role !== 'auditor'
+  const closed = m?.status === 'closed'
+  // Uploading to a closed Meenoe is refused by the server ("The Meenoe is closed"), so the control is not offered:
+  // a dropzone that fails after the fact wastes the upload and reads like a bug.
+  const canUpload = participant && role !== 'auditor' && !closed
   return (
     <div className="space-y-6">
       {canUpload && (
@@ -67,6 +70,9 @@ export function MeenoeDocuments() {
           </Section>
         </Panel>
       )}
+      {participant && closed && (
+        <Panel className="p-5"><p className="text-sm text-muted" data-testid="documents-closed">{t('documents.meenoe.closed')}</p></Panel>
+      )}
       <Panel className="p-5">
         <Section title={t('documents.search.title')} description={t('documents.search.meenoeHint')}>
           <DocSearch meenoeId={participant ? id : undefined} />
@@ -74,7 +80,8 @@ export function MeenoeDocuments() {
       </Panel>
       <Panel>
         <PanelHeader title={t('documents.meenoe.listTitle', { count: docs.data?.length ?? 0 })} />
-        <DocumentsTable rows={docs.data} loading={docs.isPending} error={docs.error} onRetry={() => docs.refetch()} me={me} isAdmin={isAdminRole(role)} queryKey={['meenoe-documents', id]} />
+        <DocumentsTable rows={docs.data} loading={docs.isPending} error={docs.error} onRetry={() => docs.refetch()} me={me} isAdmin={isAdminRole(role)} queryKey={['meenoe-documents', id]}
+          empty={closed ? <EmptyState compact icon={FileText} title={t('documents.emptyTitle')}>{t('documents.meenoe.emptyClosed')}</EmptyState> : undefined} />
       </Panel>
     </div>
   )

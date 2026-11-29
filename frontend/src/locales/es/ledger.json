@@ -97,6 +97,7 @@
     "event": "Evento",
     "actor": "Autor",
     "summary": "Resumen",
+    "seqHint": "La posición en el libro de la organización, no en esta reunión. Los números no son consecutivos aquí porque otras reuniones escriben entre ellos; no falta nada.",
     "hash": "Hash",
     "details": "Detalles"
   },

@@ -9,7 +9,7 @@ import { usePollWhenOffline } from '../api/live'
 import { useMeenoes } from '../api/queries'
 import Card from '../components/Card'
 import {
-  Avatar, Badge, Button, ButtonAnchor, EmptyState, ErrorState, PageHeader, Panel, Select, Skeleton, SkeletonGroup, cn,
+  Avatar, Badge, Button, ButtonAnchor, EmptyState, ErrorState, PageHeader, Panel, Select, Skeleton, SkeletonGroup, Tooltip, cn,
 } from '../components/ui'
 import { useBreadcrumbs } from '../components/shell/crumbs'
 import { fullDate, num, type Tone } from '../lib/format'
@@ -183,7 +183,11 @@ export default function Ledger() {
           <caption className="sr-only">{t('ledger.caption')}</caption>
           <thead>
             <tr>
-              <th scope="col" className={cn(TH, 'w-14 text-right')}>#</th>
+              {/* The number is the organization-wide position, so a single Meenoe's chain shows gaps where other
+                  Meenoes wrote. Saying so on the column stops the gaps from reading as deleted events. */}
+              <th scope="col" className={cn(TH, 'w-14 text-right')}>
+                <Tooltip content={t('ledger.col.seqHint')}><span className="underline decoration-dotted underline-offset-4">#</span></Tooltip>
+              </th>
               <th scope="col" className={cn(TH, 'w-36 max-md:hidden')}>{t('ledger.col.time')}</th>
               <th scope="col" className={cn(TH, 'w-40')}>{t('ledger.col.event')}</th>
               <th scope="col" className={cn(TH, 'w-44 max-lg:hidden')}>{t('ledger.col.actor')}</th>

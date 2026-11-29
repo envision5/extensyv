@@ -22,9 +22,21 @@
   "toVoter": "You, as a voter",
   "toYou": "You, as decider",
   "fromAgents": "The advocate agents",
-  "noConsensus": "No consensus. The agents split between the options below, and the choice is yours.",
+  "noConsensus": {
+    "split": "No consensus. The agents split between the options below, and the choice is yours.",
+    "red_line": "Everyone's first choice is the same option, but someone has a red line against it. The choice is yours.",
+    "ranking": "The agents agree on the first choice but not on the order behind it, so it is not a recommendation. The choice is yours."
+  },
   "recommendLead": "We recommend ",
-  "confidence": "Confidence",
+  "agreement": "Agent agreement",
+  "agreementNote": "How alike the agents' rankings are. It is not the chance that the option is right.",
+  "basis": {
+    "all": "All {{total}} agents argued from a mandate their own person wrote.",
+    "some": "{{written}} of {{total}} agents argued from a mandate their person wrote.",
+    "default": "No mandate was written for: {{names}}.",
+    "empty": "The mandate was left empty for: {{names}}.",
+    "unrecorded": "What the agents' positions rested on was not recorded for this card."
+  },
   "stakes": "Stakes",
   "stakesLevel": {
     "low": "Low",

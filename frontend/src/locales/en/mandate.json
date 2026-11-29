@@ -12,6 +12,22 @@
   "priorityPlaceholder": "e.g. optionality",
   "priorityNoun": "priority",
   "amendSave": "Amend mandate",
+  "guide": {
+    "title": "What a good mandate holds",
+    "body": "Two priorities, in order, and one red line. A minute of writing is enough. The assistant below can ask you the questions instead.",
+    "emptyTitle": "This mandate says nothing yet",
+    "emptyBody": "An agent with nothing to defend agrees with whoever is in the room, and the card will say that no mandate was written for you. Add two priorities and one red line, or let the assistant ask you."
+  },
+  "previous": {
+    "title": "Your last mandate",
+    "from": "Carried from {{title}}",
+    "written": "Last written",
+    "otherRole": "written for a different role: {{role}}",
+    "more": "+{{count}} more",
+    "notes": "Notes:",
+    "use": "Use as a starting point",
+    "applied": "Filled in. Check it still applies, then save or lock."
+  },
   "amended": "Mandate amended. Your agent reads it on its next turn.",
   "suggestionsTitle_one": "{{count}} suggestion from Insights",
   "suggestionsTitle_other": "{{count}} suggestions from Insights",

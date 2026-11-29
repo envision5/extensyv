@@ -47,6 +47,12 @@ export function TypeInsightsPanel() {
                   )}</dd></div>
               </dl>
             )}
+            {r.measured && r.mandates && r.mandates.recorded > 0 && (
+              <p className="mt-2 text-sm text-muted" data-testid={`mandates-${r.format}`}>
+                {t('measure.mandates', { full: r.mandates.all_written, recorded: r.mandates.recorded })}
+                {r.mandates.recorded < r.mandates.decisions && <> {t('measure.mandatesOlder', { count: r.mandates.decisions - r.mandates.recorded })}</>}
+              </p>
+            )}
             {r.shadow.meenoes > 0 && (
               <p className="mt-2 text-sm text-muted" data-testid={`shadow-${r.format}`}>
                 {r.shadow.measured

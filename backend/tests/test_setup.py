@@ -304,6 +304,52 @@ def test_a_failing_series_is_marked_and_retried_later_without_stopping_others(cl
     assert tick(due + timedelta(minutes=5))["failed"] == 0  # not retried at once
     assert tick(due + timedelta(minutes=20))["failed"] == 1  # retried later
     assert occurrences(first) == []
+# ----------------------------------------------------------------------------------------------- an empty agenda
+def empty_meenoe(client, **extra) -> str:
+    """A decision Meenoe created and then not filled in: nothing on the agenda."""
+    body = {"title": "Nothing to decide", "format": "decision", "format_config": {},
+            "invitees": [{"user_id": "bob", "authority_level": "consulted"}],
+            "start_time": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(), **extra}
+    r = client.post("/api/meenoes", json=body, headers=h("alice"))
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def status_of(client, mid: str) -> str:
+    return client.get(f"/api/meenoes/{mid}", headers=h("alice")).json()["status"]
+
+
+def test_a_decision_meenoe_with_an_empty_agenda_cannot_be_locked_or_started(client, people):
+    """Locking froze an empty agenda and disabled Start, so the Meenoe could never be started or edited again:
+    stuck in `locked` for good, with nothing in the ledger to say why."""
+    mid = empty_meenoe(client)
+    for action in ("lock", "start"):
+        r = client.post(f"/api/meenoes/{mid}/{action}", headers=h("alice"))
+        assert r.status_code == 409 and "at least one decision" in r.json()["detail"], r.text
+    assert status_of(client, mid) == "setup"  # still editable, which is the point: the owner can fix it
+    d = client.post(f"/api/meenoes/{mid}/decisions", headers=h("alice"), json={
+        "title": "Pick a vendor", "decision_type": "approval",
+        "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]})
+    assert d.status_code == 201, d.text
+    assert client.post(f"/api/meenoes/{mid}/lock", headers=h("alice")).status_code == 200
+    assert status_of(client, mid) == "locked"
+
+
+def test_the_last_person_to_lock_their_mandate_does_not_lock_an_empty_agenda(client, people):
+    """That person is usually not the owner, so failing their lock would ask them for something they cannot do."""
+    mid = empty_meenoe(client)
+    assert client.post(f"/api/meenoes/{mid}/mandates/me/lock", headers=h("alice")).status_code == 200
+    assert client.post(f"/api/meenoes/{mid}/mandates/me/lock", headers=h("bob")).status_code == 200
+    assert status_of(client, mid) == "setup"
+
+
+def test_the_scheduler_leaves_an_empty_agenda_alone_instead_of_closing_it_on_the_spot(client, people):
+    """Starting it would close it immediately with an empty outcome: a Meenoe that silently decided nothing."""
+    mid = empty_meenoe(client, start_time=(datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat())
+    asyncio.run(get_runtime().orchestrator.tick())
+    assert status_of(client, mid) == "setup"
+
+
 # ----------------------------------------------------------------------------------------------- invariants in the source
 def test_setup_code_never_writes_or_locks_a_mandate():
     for name in ("assistant/series.py", "assistant/templates.py", "assistant/draft.py", "api/setup_api.py"):

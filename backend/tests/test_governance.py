@@ -39,7 +39,8 @@ def make(client, constraints=None, options=None, start=True, **gov):
 
 @pytest.fixture(autouse=True)
 def _fresh_rate_limit():
-    """These tests poll a lot; keep them from using up the process-wide API rate limit other test files share."""
+    """These tests poll a lot; keep them from using up the process-wide API rate limit other test files share.
+    (The same reset now runs for every test in conftest; kept here so the intent is visible where it matters.)"""
     from app.main import app
     app.state.limiter._mem.clear()
     yield

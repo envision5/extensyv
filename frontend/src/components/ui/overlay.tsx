@@ -99,11 +99,14 @@ export function Dialog({ open, onClose, title, description, children, footer, si
         <DialogPrimitive.Content
           onOpenAutoFocus={initialFocus ? (e) => { const el = initialFocus(); if (el) { e.preventDefault(); el.focus() } } : undefined}
           className={cn(
-            'fixed top-[12vh] left-1/2 z-50 w-[calc(100vw-24px)] -translate-x-1/2 rounded-xl border border-border bg-raised text-fg shadow-pop animate-fade-in',
+            // A column with a ceiling: the body scrolls, the header and footer stay put. Without the ceiling a tall
+            // dialog (a poll, a signature request, a course) puts its primary button below the viewport while the
+            // page behind it is scroll-locked, so the action cannot be reached at all on a laptop.
+            'fixed top-[12vh] left-1/2 z-50 flex max-h-[calc(100vh-16vh)] w-[calc(100vw-24px)] -translate-x-1/2 flex-col rounded-xl border border-border bg-raised text-fg shadow-pop animate-fade-in',
             size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg',
           )}
         >
-          <div className="flex items-start justify-between gap-4 px-5 pt-4">
+          <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-4">
             <div className="min-w-0">
               <DialogPrimitive.Title className="text-md font-semibold">{title}</DialogPrimitive.Title>
               {description
@@ -114,8 +117,8 @@ export function Dialog({ open, onClose, title, description, children, footer, si
               <X aria-hidden className="h-4 w-4" strokeWidth={1.5} />
             </DialogPrimitive.Close>
           </div>
-          <div className="px-5 pt-3 pb-5 text-base">{children}</div>
-          {footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-xl border-t border-border bg-subtle/60 px-5 py-3">{footer}</div>}
+          <div className="min-h-0 overflow-y-auto px-5 pt-3 pb-5 text-base">{children}</div>
+          {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 rounded-b-xl border-t border-border bg-subtle/60 px-5 py-3">{footer}</div>}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

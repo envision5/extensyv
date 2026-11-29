@@ -76,6 +76,8 @@
   "meenoe": {
     "uploadTitle": "Add documents",
     "uploadBody": "Shared with this Meenoe's agents, or kept to your own agent.",
+    "closed": "This Meenoe is closed, so nothing can be added to it. The documents it used are still here.",
+    "emptyClosed": "Nothing was added to this Meenoe while it was open.",
     "listTitle_one": "{{count}} document",
     "listTitle_other": "{{count}} documents"
   },

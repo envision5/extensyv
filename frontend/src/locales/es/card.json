@@ -22,9 +22,21 @@
   "toVoter": "Tú, como votante",
   "toYou": "Tú, como quien decide",
   "fromAgents": "Los agentes representantes",
-  "noConsensus": "Sin consenso. Los agentes se dividen entre las opciones de abajo, y la decisión es tuya.",
+  "noConsensus": {
+    "split": "Sin consenso. Los agentes se dividen entre las opciones de abajo, y la decisión es tuya.",
+    "red_line": "La primera opción de todos es la misma, pero alguien tiene una línea roja contra ella. La decisión es tuya.",
+    "ranking": "Los agentes coinciden en la primera opción pero no en el orden que hay detrás, así que no es una recomendación. La decisión es tuya."
+  },
   "recommendLead": "Recomendamos ",
-  "confidence": "Confianza",
+  "agreement": "Acuerdo entre agentes",
+  "agreementNote": "Cuánto se parecen las clasificaciones de los agentes. No es la probabilidad de que la opción sea la correcta.",
+  "basis": {
+    "all": "Los {{total}} agentes argumentaron desde un mandato escrito por su propia persona.",
+    "some": "{{written}} de {{total}} agentes argumentaron desde un mandato escrito por su persona.",
+    "default": "No se escribió ningún mandato para: {{names}}.",
+    "empty": "El mandato quedó vacío para: {{names}}.",
+    "unrecorded": "No se registró en qué se basaban las posiciones de los agentes en esta tarjeta."
+  },
   "stakes": "Impacto",
   "stakesLevel": {
     "low": "Bajo",

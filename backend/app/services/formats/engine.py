@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Any
 
 from sqlmodel import Session, select
 
+from pydantic import BaseModel
+
 from ...agents.base import MandateView
 from ...agents.format_context import FormatContext
 from ...db import session_scope
@@ -32,6 +34,22 @@ def entry_out(e: FormatEntry, names: dict[str, str] | None = None) -> dict[str, 
             "name": "Meenoe" if e.actor_kind == "system" else names.get(e.user_id, e.user_id),
             "actor_kind": e.actor_kind, "round": e.round, "kind": e.kind, "content": e.content, "payload": e.payload,
             "visibility": e.visibility, "created_at": iso(e.created_at)}
+
+
+def has_content(out: Any) -> bool:
+    """Whether a station output says anything at all.
+
+    A station can come back clean and empty: a critique with no items, a retro with no themes. Only lists, dicts
+    and strings count as content, so a model whose fields are all empty carries nothing whatever its booleans and
+    numbers say.
+    """
+    if isinstance(out, BaseModel):
+        return any(has_content(getattr(out, f)) for f in type(out).model_fields)
+    if isinstance(out, (list, tuple, set, dict)):
+        return bool(out)
+    if isinstance(out, str):
+        return bool(out.strip())
+    return False
 
 
 def list_entries(s: Session, meenoe_id: str, viewer_id: str | None = None, kinds: tuple[str, ...] = ()) -> list[FormatEntry]:
@@ -165,7 +183,8 @@ class Engine:
 
     async def each(self, ctx: FormatContext, users: list[str],
                    make: Callable[[str], Awaitable[Any]]) -> dict[str, Any]:
-        """One station call per agent, concurrently. A failing agent abstains and the room is told."""
+        """One station call per agent, concurrently. A failing agent abstains and the room is told; so does one
+        that comes back with nothing, which is otherwise silence the room cannot read."""
         results = await asyncio.gather(*(make(u) for u in users), return_exceptions=True)
         out: dict[str, Any] = {}
         for u, r in zip(users, results):
@@ -174,8 +193,13 @@ class Engine:
             if isinstance(r, Exception):
                 log.warning("format station failed for %s: %s", u, r)
                 self.system(f"{ctx.name(u)}'s agent could not respond ({str(r)[:120]}) and abstains.", {"abstain": u})
-            else:
-                out[u] = r
+                continue
+            out[u] = r
+            if not has_content(r):
+                # A clean, empty answer is not a failure, but it is invisible: the caller writes no entry for it,
+                # so a room reading the feed sees nothing and cannot tell it from an agent that stopped working.
+                log.info("format station returned nothing for %s", u)
+                self.system(f"{ctx.name(u)}'s agent had nothing to add.", {"empty": u})
         return out
 
     async def pause(self) -> None:

@@ -58,11 +58,15 @@ def _state(s: Session, m: Meenoe) -> str:
         return "n/a"
     if m.status in ("setup", "locked"):
         return "waiting"
+    # The outcome outranks the job row. A job that is queued but not yet claimed, or one left behind by a worker
+    # that died, used to report "running" while a finished digest sat there unreachable: the page only offers the
+    # outcome on outcome_ready or approved, so the artifact was hidden by bookkeeping. A pass running over an
+    # existing draft is a refresh of something the reader can already open.
     o = outcomes.get(s, m.id)
-    if jobs.has_active_job(m.id):
-        return "running"
     if o is not None:
         return "approved" if o.status == "approved" else "outcome_ready"
+    if jobs.has_active_job(m.id):
+        return "running"
     last = s.exec(select(LedgerEvent.event_type).where(LedgerEvent.meenoe_id == m.id, LedgerEvent.event_type.in_(
         ["format_started", "format_failed"])).order_by(LedgerEvent.seq.desc())).first()
     return "failed" if last == "format_failed" else "running"
@@ -129,9 +133,13 @@ async def post_update(meenoe_id: str, body: FormatUpdateIn, auth: Auth = Depends
                          {"text": body.text.strip(), "blockers": blockers}, actor_kind="human")
     ledger.record(meenoe_id, "update_posted", auth.user.id,
                   {"entry_id": e.id, "text": crypto.seal(auth.user.id, body.text.strip())})
+    # A pass that is already running read its input before this post existed; the runner notices the entry when the
+    # pass ends and runs one more, so the post does reach the digest. `queued` tells the person that is what will
+    # happen, instead of leaving them to wonder why the digest they just got does not mention their update.
+    queued = jobs.has_active_job(meenoe_id)
     if m.status == "running" and o is not None:
         rt.orchestrator.spawn_format(meenoe_id)
-    return engine.entry_out(e, {auth.user.id: auth.user.name})
+    return {**engine.entry_out(e, {auth.user.id: auth.user.name}), "queued": queued}
 
 
 @router.post("/meenoes/{meenoe_id}/answers")

@@ -12,6 +12,22 @@
   "priorityPlaceholder": "p. ej. flexibilidad",
   "priorityNoun": "prioridad",
   "amendSave": "Modificar el mandato",
+  "guide": {
+    "title": "Qué incluye un buen mandato",
+    "body": "Dos prioridades, en orden, y una línea roja. Con un minuto basta. El asistente de abajo puede hacerte las preguntas por ti.",
+    "emptyTitle": "Este mandato aún no dice nada",
+    "emptyBody": "Un agente sin nada que defender coincide con quien esté en la sala, y la tarjeta dirá que no se escribió ningún mandato para ti. Añade dos prioridades y una línea roja, o deja que el asistente te pregunte."
+  },
+  "previous": {
+    "title": "Tu último mandato",
+    "from": "Tomado de {{title}}",
+    "written": "Escrito por última vez",
+    "otherRole": "escrito para otro rol: {{role}}",
+    "more": "+{{count}} más",
+    "notes": "Notas:",
+    "use": "Usar como punto de partida",
+    "applied": "Rellenado. Revisa que siga valiendo y luego guarda o bloquea."
+  },
   "amended": "Mandato modificado. Tu agente lo lee en su próximo turno.",
   "suggestionsTitle_one": "{{count}} sugerencia de Análisis",
   "suggestionsTitle_other": "{{count}} sugerencias de Análisis",

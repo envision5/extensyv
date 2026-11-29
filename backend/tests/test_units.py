@@ -251,3 +251,21 @@ def test_the_clock_never_repeats_itself():
     stamps = [utcnow() for _ in range(500)]
     assert len(set(stamps)) == len(stamps)  # every reading is its own
     assert stamps == sorted(stamps)  # and they only ever move forward
+
+
+# ------------------------------------------------------------------------------- why there is no recommendation
+def test_no_consensus_says_why_instead_of_always_claiming_the_agents_split():
+    """A card that is not a recommendation has three causes, and "the agents split between the options" is only
+    true of one of them: everyone can agree on the same first choice and still fail to converge."""
+    from app.agents.schemas import Faction
+    from app.orchestrator.deadlock import no_consensus_reason
+
+    one_faction = [Faction(option_id="a", user_ids=["u1", "u2"])]
+    two_factions = [Faction(option_id="a", user_ids=["u1"]), Faction(option_id="b", user_ids=["u2"])]
+    blocked = ConvergenceOutput(converged=False, score=1.0, reason="", factions=one_faction, blockers=["u2"])
+    order = ConvergenceOutput(converged=False, score=0.42, reason="", factions=one_faction)
+    split = ConvergenceOutput(converged=False, score=0.42, reason="", factions=two_factions)
+
+    assert no_consensus_reason(blocked) == "red_line"  # one choice, vetoed: nobody disagrees
+    assert no_consensus_reason(order) == "ranking"  # one choice, argued about the order behind it
+    assert no_consensus_reason(split) == "split"

@@ -20,7 +20,13 @@ export default function UpdateComposer({ meenoeId, format }: { meenoeId: string;
   const [draft, setDraft] = useState('')
   const post = useMutation({
     mutationFn: () => api.postUpdate(meenoeId, text.trim(), [...blockers, draft].map((b) => b.trim()).filter(Boolean)),
-    onSuccess: () => { setText(''); setBlockers([]); setDraft(''); toast(t('formats.update.posted'), 'success') },
+    onSuccess: (entry) => {
+      setText(''); setBlockers([]); setDraft('')
+      // A pass was already running, so the digest that lands first will not have this. Say so, rather than
+      // showing the same "included in the digest" note that would then look like a lie.
+      toast(t(entry.queued ? 'formats.update.queued' : 'formats.update.posted'), 'success')
+    },
+
     onSettled: () => { qc.invalidateQueries({ queryKey: ['format', meenoeId] }); qc.invalidateQueries({ queryKey: ['outcome', meenoeId] }) },
   })
   const prefixes = format === 'status' ? STATUS_PREFIXES : RETRO_PREFIXES

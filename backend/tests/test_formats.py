@@ -2,6 +2,8 @@
 action items and reminders, effort derivation, and the live-conversation recommendation."""
 from __future__ import annotations
 
+import asyncio
+import threading
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -438,3 +440,98 @@ def test_repeated_objections_after_a_second_iteration_recommend_a_live_conversat
              what="a live meeting request")
     live = next(d for n, d in captured if n == "live_meeting_requested")
     assert "objections repeat" in live["reason"]
+
+
+# --------------------------------------------------------------------------- input that arrives mid-pass
+def _posted(client, mid: str) -> dict[str, bool]:
+    return {u["user_id"]: u["posted"] for u in outcome(client, mid)["payload"]["updates"]}
+
+
+def test_an_update_that_lands_during_a_pass_is_folded_into_a_second_pass(client, people, monkeypatch):
+    """A pass reads its input at the start and writes the digest minutes later. A post in between is invisible to
+    it, and used to stay invisible: the digest said "nobody has posted" while the post sat in the feed."""
+    from app.services.formats import engine as fmt_engine
+    m = create(client, "status", {"period": "Week 48"})
+    start(client, m["id"])
+    assert _posted(client, m["id"])["bob"] is False  # the first digest, from before anyone posted
+
+    real = fmt_engine.run
+    passes = {"n": 0}
+
+    async def run_then_someone_posts(rt, meenoe_id):  # noqa: ANN001
+        passes["n"] += 1
+        await real(rt, meenoe_id)  # this pass read its input before the post below existed
+        if passes["n"] == 1:
+            fmt_engine.add_entry(meenoe_id, "bob", "update", "Shipped the billing export.",
+                                 {"text": "Shipped the billing export.", "blockers": []}, actor_kind="human")
+
+    monkeypatch.setattr(fmt_engine, "run", run_then_someone_posts)
+    assert client.post(f"/api/meenoes/{m['id']}/format/run", headers=h("alice")).status_code == 200
+    wait_for(lambda: passes["n"] >= 2, what="the pass to run a second time")
+    assert _posted(client, m["id"])["bob"] is True  # the second pass folded the post in
+    assert passes["n"] == 2  # and only one extra pass: the check does not loop
+
+
+def test_a_post_during_a_pass_says_it_is_queued_instead_of_claiming_it_is_in_the_digest(client, people, monkeypatch):
+    from app.services.formats import engine as fmt_engine
+    m = create(client, "status", {"period": "Week 48"})
+    start(client, m["id"])
+    outcome(client, m["id"])
+
+    gate, real, passes = threading.Event(), fmt_engine.run, {"n": 0}
+
+    async def slow_run(rt, meenoe_id):  # noqa: ANN001
+        passes["n"] += 1
+        if passes["n"] == 1:
+            await asyncio.to_thread(gate.wait, 10)
+        await real(rt, meenoe_id)
+
+    monkeypatch.setattr(fmt_engine, "run", slow_run)
+    assert client.post(f"/api/meenoes/{m['id']}/format/run", headers=h("alice")).status_code == 200
+    wait_for(lambda: passes["n"] >= 1, what="the pass to start")
+    try:
+        r = client.post(f"/api/meenoes/{m['id']}/updates", headers=h("bob"), json={"text": "Shipped the export."})
+        assert r.status_code == 201 and r.json()["queued"] is True
+    finally:
+        gate.set()
+    wait_for(lambda: passes["n"] >= 2, what="the queued pass to run")
+    assert _posted(client, m["id"])["bob"] is True
+    # with nothing running, the same post is reported as folded in, not queued
+    r = client.post(f"/api/meenoes/{m['id']}/updates", headers=h("carol"), json={"text": "Review queue is clear."})
+    assert r.status_code == 201 and r.json()["queued"] is False
+
+
+def test_a_running_job_row_does_not_hide_a_finished_digest(client, people):
+    """The state chip said "running" whenever a job row existed, and the page only offers the outcome on
+    outcome_ready, so a worker that died mid-pass left a finished digest with no way to open it."""
+    from app.models import Job
+    from app.util import utcnow
+
+    m = create(client, "status", {"period": "Week 48"})
+    start(client, m["id"])
+    outcome(client, m["id"])
+    with session_scope() as s:  # a pass claimed by a worker that then stopped: the lease is still valid
+        s.add(Job(kind="format", decision_id=m["id"], status="running", lease_owner="gone",
+                  lease_expires_at=utcnow() + timedelta(hours=1)))
+        s.commit()
+    v = client.get(f"/api/meenoes/{m['id']}/format", headers=h("alice")).json()
+    assert v["state"] == "outcome_ready" and v["outcome"] is not None
+
+
+def test_an_agent_that_returns_nothing_says_so_instead_of_going_silent(client, people, monkeypatch):
+    """Three critique calls, no entries, no note: the room cannot tell "nothing to add" from "the agent is broken"."""
+    from app.agents.format_schemas import CritiqueOutput
+    from app.runtime import get_runtime
+
+    station = get_runtime().stations.formats["critique"]
+
+    async def empty(task, ctx):  # noqa: ANN001
+        return CritiqueOutput()
+
+    monkeypatch.setattr(station, "run", empty)
+    m = create(client, "brainstorm", {"problem": "Cut onboarding time"})
+    start(client, m["id"])
+    outcome(client, m["id"])
+    entries = client.get(f"/api/meenoes/{m['id']}/format", headers=h("alice")).json()["entries"]
+    notes = [e for e in entries if e["actor_kind"] == "system" and e["payload"].get("empty")]
+    assert notes and all("had nothing to add" in e["content"] for e in notes)

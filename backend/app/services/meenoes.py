@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from ..db import session_scope
@@ -12,7 +13,7 @@ from ..models import Decision, Mandate, Meenoe, User
 from ..orchestrator import constraints
 from ..orchestrator.authority import AuthorityError
 from ..util import iso, to_utc, utcnow
-from . import audit, decisions, governance, guests, ledger, notify
+from . import audit, decisions, governance, guests, ledger, mandate_basis, notify
 from .errors import Conflict, Invalid, NotFound
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -126,6 +127,73 @@ def invite(s: Session, meenoe: Meenoe, actor_id: str, user_id: str, level: str =
 
 
 KEEP = object()  # "not given": the model choice is left as it is
+
+
+def _mandate_has_content(m: Mandate) -> bool:
+    """Whether a mandate says anything a person would want carried forward. One definition, shared with the card's basis."""
+    return mandate_basis.has_content(m)
+
+
+def _previous_mandate_row(s: Session, meenoe_id: str, user_id: str) -> tuple[Mandate, Meenoe, str] | None:
+    """The row the offer is built from, plus this Meenoe's authority level: same organization, same person,
+    another Meenoe, and something in it.
+
+    The same authority level first: what a decider wrote for a decision is not what they wrote as a consultant.
+    """
+    meenoe = s.get(Meenoe, meenoe_id)
+    mine = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id, Mandate.user_id == user_id)).first()
+    if meenoe is None or mine is None or mine.configured:
+        return None  # already written for this one: the offer would only invite overwriting it
+    rows = s.exec(
+        select(Mandate, Meenoe)
+        .join(Meenoe, Meenoe.id == Mandate.meenoe_id)  # type: ignore[arg-type]
+        .where(Mandate.user_id == user_id, Mandate.meenoe_id != meenoe_id, Meenoe.org_id == meenoe.org_id,
+               Mandate.configured == True)  # noqa: E712
+        .order_by(func.coalesce(Mandate.locked_at, Mandate.created_at).desc())
+    ).all()
+    ordered = [r for r in rows if r[0].authority_level == mine.authority_level] + \
+              [r for r in rows if r[0].authority_level != mine.authority_level]
+    picked = next(((m, prev) for m, prev in ordered if _mandate_has_content(m)), None)
+    return None if picked is None else (picked[0], picked[1], mine.authority_level)
+
+
+def has_previous_mandate(s: Session, meenoe_id: str, user_id: str) -> bool:
+    """Whether this person would be offered one. Used to word the "set your mandate" ping honestly."""
+    return _previous_mandate_row(s, meenoe_id, user_id) is not None
+
+
+def previous_mandate(s: Session, meenoe_id: str, user_id: str) -> dict[str, Any] | None:
+    """The person's last configured mandate, offered as a starting point on this Meenoe.
+
+    A mandate belongs to one Meenoe, so without this every meeting asks the same person the same question again:
+    that repetition, not the meeting, is the administrative load the product claims to remove. The offer is
+    read-only — it fills a form the person still has to read, edit, save and lock — and it is never applied on its
+    own. Same organization only, and only the person's own mandate: nobody's positions travel to anyone else.
+    """
+    picked = _previous_mandate_row(s, meenoe_id, user_id)
+    if picked is None:
+        return None
+    m, prev, my_level = picked
+    meenoe = s.get(Meenoe, meenoe_id)
+    prefs = m.preferences or {}
+    from . import ai_catalog
+    model = m.agent_model_id
+    if model and model not in {x["id"] for x in ai_catalog.selectable(s, meenoe.org_id)}:
+        model = None  # the model they chose is no longer offered: leave the organization's default
+    return {
+        "available": True,
+        "meenoe_id": prev.id, "meenoe_title": prev.title,
+        "authority_level": m.authority_level, "same_authority_level": m.authority_level == my_level,
+        "locked_at": iso(m.locked_at or m.created_at),
+        "preferences": {"priorities": list(prefs.get("priorities") or []),
+                        "red_lines": list(prefs.get("red_lines") or []),
+                        "notes": str(prefs.get("notes") or "")},
+        "rules": list(m.rules or []),
+        "escalation_thresholds": dict(m.escalation_thresholds or {}),
+        "agent_model_id": model,
+    }
+
+
 def agent_model_record(s: Session, org_id: str, model_row_id: str | None) -> dict[str, str] | None:
     """What the record says about the model behind an agent: its name and its provider's, never a key."""
     from ..models import AiModel
@@ -203,10 +271,14 @@ async def lock_mandate(rt: "Runtime", meenoe_id: str, user_id: str) -> Mandate:
             newly = False
         model = agent_model_record(s, meenoe.org_id, m.agent_model_id)
         all_locked = all(x.locked for x in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all())
+        # Everyone having locked does not lock the Meenoe while its agenda is empty: the last person to lock is
+        # usually not the owner, and telling them to add a decision would be asking them for something they cannot
+        # do. The Meenoe stays in setup, and the owner's next "lock all" (or start) completes it.
+        agenda_ready = has_agenda(s, meenoe)
     if newly:
-        ledger.record(meenoe_id, "mandate_locked", user_id, {"configured": m.configured, **({"agent_model": model} if model else {})})
+        ledger.record(meenoe_id, "mandate_locked", user_id, {**mandate_basis.lock_fields(m), **({"agent_model": model} if model else {})})
         hub.publish({"type": "meenoe_updated"}, meenoe_id)
-    if all_locked:
+    if all_locked and agenda_ready:
         await _lock_meenoe(rt, meenoe_id, "system")
     return m
 
@@ -219,29 +291,53 @@ async def lock_all(rt: "Runtime", meenoe_id: str, actor_id: str) -> Meenoe:
             raise AuthorityError(actor_id, "lock", "only the owner can lock all mandates")
         if meenoe.status != "setup":
             raise Conflict("Mandates are already locked")
+        require_agenda(s, meenoe)  # before anything is frozen, so the owner can still fix it
     await _lock_meenoe(rt, meenoe_id, actor_id)
     with session_scope() as s:
         return decisions.get_meenoe(s, meenoe_id)
 
 
+def has_agenda(s: Session, meenoe: Meenoe) -> bool:
+    """False for a decision Meenoe with no decisions, which has nothing to deliberate. Every other format is fine."""
+    from ..services import formats
+    if not formats.uses_protocol(meenoe.format):
+        return True
+    return s.exec(select(Decision.id).where(Decision.meenoe_id == meenoe.id)).first() is not None
+
+
+def require_agenda(s: Session, meenoe: Meenoe) -> None:
+    """Locking or starting a decision Meenoe with no decisions is silent damage.
+
+    Locking one freezes an empty agenda and disables Start (which needs a decision to run), so the Meenoe can never
+    be started and never be edited again: it is stuck in `locked` for good. Starting one is worse, it closes itself
+    immediately with an empty outcome. So the check happens at lock time, while the owner can still add a decision.
+    """
+    if not has_agenda(s, meenoe):
+        raise Conflict("Add at least one decision first. Locking now would freeze an empty agenda, and the Meenoe "
+                       "could not be started or edited afterwards.")
+
+
 async def _lock_meenoe(rt: "Runtime", meenoe_id: str, actor_id: str, autostart: bool = True) -> None:
     newly: list[str] = []
+    basis: dict[str, dict[str, bool]] = {}  # what each newly locked mandate was, recorded with its lock
     with session_scope() as s:
         meenoe = decisions.get_meenoe(s, meenoe_id)
         if meenoe.status != "setup":
             return
+        require_agenda(s, meenoe)
         for m in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all():
             if not m.locked:
                 m.locked, m.locked_at = True, utcnow()
                 s.add(m)
                 newly.append(m.user_id)
+                basis[m.user_id] = mandate_basis.lock_fields(m)
         models = {m.user_id: agent_model_record(s, meenoe.org_id, m.agent_model_id) for m in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all()}
         meenoe.status = "locked"
         s.add(meenoe)
         s.commit()
         start_time = meenoe.start_time
     for uid in newly:
-        ledger.record(meenoe_id, "mandate_locked", actor_id, {"user_id": uid, "forced": actor_id != "system", **({"agent_model": models[uid]} if models.get(uid) else {})})
+        ledger.record(meenoe_id, "mandate_locked", actor_id, {"user_id": uid, "forced": actor_id != uid, **basis[uid], **({"agent_model": models[uid]} if models.get(uid) else {})})
     ledger.record(meenoe_id, "meenoe_locked", actor_id, {})
     hub.publish({"type": "meenoe_updated"}, meenoe_id)
     if autostart and to_utc(start_time) <= utcnow():
@@ -260,6 +356,9 @@ async def start(rt: "Runtime", meenoe_id: str, actor_id: str) -> Meenoe:
         if actor_id not in ("system", meenoe.owner_id):
             raise AuthorityError(actor_id, "start", "only the owner can start the Meenoe")
         status = meenoe.status
+        # Checked again here, not only at lock time: a Meenoe locked before this rule existed is still out there,
+        # and starting it would close it on the spot with nothing decided.
+        require_agenda(s, meenoe)
     if status == "setup":
         await _lock_meenoe(rt, meenoe_id, actor_id, autostart=False)
     elif status != "locked":

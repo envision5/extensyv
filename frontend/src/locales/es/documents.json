@@ -76,6 +76,8 @@
   "meenoe": {
     "uploadTitle": "Añadir documentos",
     "uploadBody": "Compartidos con los agentes de este Meenoe o solo con tu agente.",
+    "closed": "Esta reunión está cerrada, así que no se le puede añadir nada. Los documentos que usó siguen aquí.",
+    "emptyClosed": "No se añadió nada a esta reunión mientras estuvo abierta.",
     "listTitle_one": "{{count}} documento",
     "listTitle_other": "{{count}} documentos"
   },

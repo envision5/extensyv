@@ -27,8 +27,34 @@ describe('Card', () => {
     render(<Card card={base} onRespond={() => {}} />)
     expect(screen.getByTestId('card-objection')).toHaveTextContent('Locks you in for 18 months')
     expect(screen.getByTestId('card-recommendation')).toHaveTextContent('Approve')
-    expect(screen.getByText(/82%/)).toBeInTheDocument()
+    expect(screen.getByText(/90%/)).toBeInTheDocument()  // the computed agreement between the agents' rankings
+    expect(screen.queryByText(/82%/)).not.toBeInTheDocument()  // not the model's own confidence figure
     expect(screen.getByText('Hard to reverse')).toBeInTheDocument()
+  })
+  it('says what the agreement is, and for an old card that what it rested on was not recorded', () => {
+    render(<Card card={base} onRespond={() => {}} />)
+    expect(screen.getByText('Agent agreement')).toBeInTheDocument()
+    expect(screen.getByTestId('card-basis')).toHaveTextContent('not recorded')
+    expect(screen.getByTestId('card-basis')).toHaveTextContent('It is not the chance that the option is right.')
+  })
+  it('names whose agents ran without a written mandate, and stays quiet about it when all were written', () => {
+    const people = (bob: 'written' | 'default' | 'empty') => [
+      { user_id: 'alice', name: 'Alice', state: 'written' as const },
+      { user_id: 'bob', name: 'Bob', state: bob },
+      { user_id: 'carol', name: 'Carol', state: 'written' as const },
+    ]
+    const withBasis = (bob: 'written' | 'default' | 'empty'): CardView => ({
+      ...base, payload: { ...base.payload, basis: { people: people(bob), written: bob === 'written' ? 3 : 2, total: 3, all_written: bob === 'written' } },
+    })
+    const { rerender } = render(<Card card={withBasis('written')} onRespond={() => {}} />)
+    expect(screen.getByTestId('card-basis')).toHaveAttribute('data-all-written', 'true')
+    expect(screen.getByTestId('card-basis')).toHaveTextContent('All 3 agents argued from a mandate their own person wrote.')
+    rerender(<Card card={withBasis('default')} onRespond={() => {}} />)
+    expect(screen.getByTestId('card-basis')).toHaveAttribute('data-all-written', 'false')
+    expect(screen.getByTestId('card-basis')).toHaveTextContent('2 of 3 agents argued from a mandate their person wrote.')
+    expect(screen.getByTestId('card-basis')).toHaveTextContent('No mandate was written for: Bob.')
+    rerender(<Card card={withBasis('empty')} onRespond={() => {}} />)
+    expect(screen.getByTestId('card-basis')).toHaveTextContent('The mandate was left empty for: Bob.')
   })
 
   it('offers exactly approve, object and take over', async () => {

@@ -253,6 +253,7 @@
     "blockerPlaceholder": "Esperando la revisión legal",
     "post": "Publicar",
     "posted": "Publicado. Tu agente lo incluye en el resumen.",
+    "queued": "Publicado mientras ya había un análisis en marcha. Se ejecuta una vez más al terminar, y tu actualización entra en ese resumen.",
     "rerun": "si el resumen ya existe, publicar lo vuelve a generar"
   },
   "approve": {

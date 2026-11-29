@@ -3,6 +3,7 @@
   "loadFailed": "Este Meenoe no se ha cargado",
   "ghost": {
     "setup": "Nadie tiene que sentarse en una sala para esto. Los agentes esperan los mandatos.",
+    "setupEmpty": "Todavía no hay nada en el orden del día. Añade una decisión: una reunión sin nada que decidir no se puede bloquear ni iniciar.",
     "locked": "Los mandatos están sellados. Los agentes siguen desde aquí.",
     "running": "Los agentes lo discuten. Solo te necesitan cuando hay algo que decidir.",
     "closed": "Resuelto. El registro queda en el libro de decisiones y puedes revisarlo cuando quieras."
@@ -29,7 +30,18 @@
   "viewMandate": "Ver el mandato",
   "editMandate": "Editar el mandato",
   "writeMandate": "Escribir el mandato",
-  "lockAll": "Bloquear todos",
+  "lockAll": {
+    "title_one": "{{count}} persona no ha escrito su mandato",
+    "title_other": "{{count}} personas no han escrito su mandato",
+    "body": "{{names}}. Sus agentes funcionarán con los valores por defecto, y un agente por defecto es complaciente: la sala acaba segura de algo que nadie defendió. Bloquear sella los mandatos tal como están.",
+    "confirm": "Bloquear igualmente"
+  },
+  "lockEmpty": {
+    "title_one": "{{count}} persona no ha escrito su mandato",
+    "title_other": "{{count}} personas no han escrito su mandato",
+    "body": "{{names}}. Sus agentes funcionarán con los valores por defecto, y un agente por defecto es complaciente: la sala acaba segura de algo que nadie defendió. Bloquear sella los mandatos tal como están.",
+    "confirm": "Bloquear igualmente"
+  },
   "startNow": "Empezar ahora",
   "more": "Más acciones",
   "minutes": "Acta",

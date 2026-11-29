@@ -19,6 +19,13 @@ def get_mine(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session = De
     return svc.mandate_out(svc.get_mandate(s, meenoe_id, user.id), full=True)
 
 
+@router.get("/me/previous")
+def previous(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    """This person's last configured mandate, to offer as a starting point. Read-only: nothing is applied."""
+    require_participant(s, meenoe_id, auth)
+    return svc.previous_mandate(s, meenoe_id, auth.user.id) or {"available": False}
+
+
 @router.put("/me")
 def set_mine(meenoe_id: str, body: MandateIn, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     user = auth.user

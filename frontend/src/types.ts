@@ -55,6 +55,21 @@ export interface MandateInput {
   agent_model_id?: string | null
 }
 
+/** A person's last configured mandate, offered on a new Meenoe as a starting point. Read-only until they save. */
+export interface PreviousMandate {
+  available: boolean
+  meenoe_id?: string
+  meenoe_title?: string
+  authority_level?: Authority
+  /** false when it was written for another role (e.g. as decider, and this time they are consulted) */
+  same_authority_level?: boolean
+  locked_at?: string
+  preferences?: MandatePreferences
+  rules?: string[]
+  escalation_thresholds?: { stakes_above?: number }
+  agent_model_id?: string | null
+}
+
 export interface DecisionSummary {
   id: string
   title: string
@@ -205,8 +220,18 @@ export interface CardPayload {
   options: CardAction[]
   options_shown: Option[]
   factions: { option_id: string; label: string; agents: string[]; summary: string }[]
+  // why there is no recommendation: a real split, a red line against the option everyone prefers, or a
+  // disagreement about the order behind an agreed first choice
+  no_consensus?: 'split' | 'red_line' | 'ranking' | null
   escalations: { user_id: string; name: string; threshold: number; note: string }[]
   convergence: { score: number; reason: string; converged: boolean }
+  // what each agent's position rested on: states only, never a mandate's content. Absent on cards made before it was recorded.
+  basis?: {
+    people: { user_id: string; name: string; state: 'written' | 'empty' | 'default' }[]
+    written: number
+    total: number
+    all_written: boolean
+  }
   iteration: number
   // voting rules (governance): every eligible voter gets the card
   vote?: boolean
@@ -1050,6 +1075,7 @@ export interface TypeInsight {
   decided?: number
   agreement_rate?: number | null
   recommendation_share?: number | null
+  mandates?: { decisions: number; recorded: number; all_written: number; share: number | null }
   minutes_returned?: number
   flows?: { started: number; done: number; completion_rate: number | null }
   ping_response?: { channel: string; answered: number; median_minutes: number | null }[]

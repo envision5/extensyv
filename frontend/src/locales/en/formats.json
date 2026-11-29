@@ -253,6 +253,7 @@
     "blockerPlaceholder": "Waiting on legal review",
     "post": "Post update",
     "posted": "Posted. Your agent includes it in the digest.",
+    "queued": "Posted while a pass was already running. It runs once more when this pass ends, and your update goes into that digest.",
     "rerun": "after the digest exists, posting recompiles it"
   },
   "approve": {

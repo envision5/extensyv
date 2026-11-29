@@ -91,15 +91,22 @@ def on_flow_step_overdue(step_id: str, **_: Any) -> None:
         engine.create(m.owner_id, "escalation", "flow_step", step_id, org_id=flow.org_id, meenoe_id=m.id,
                       path=f"/meenoes/{m.id}/flow", title=f"{who.name if who else 'Someone'} is late on: {st.title}")
 def on_meenoe_created(meenoe_id: str, **_: Any) -> None:
+    from ..services import meenoes as meenoe_svc
     with session_scope() as s:
         m = s.get(Meenoe, meenoe_id)
         if m is None:
             return
         people = [x.user_id for x in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all() if x.user_id != m.owner_id]
         org_id, title, start = m.org_id, m.title, m.start_time
+        # Who can start from their last mandate instead of writing one from scratch. The ping says which it is:
+        # "set" and "confirm" are very different asks, and the whole point of carrying a mandate is that the second
+        # one costs a click. Asking someone to "set" it when a draft is waiting is what makes it feel like a chore.
+        reuse = {uid for uid in people if meenoe_svc.has_previous_mandate(s, meenoe_id, uid)}
     for uid in people:
         engine.create(uid, "mandate_needed", "meenoe", meenoe_id, org_id=org_id, meenoe_id=meenoe_id,
-                      path=f"/meenoes/{meenoe_id}/mandate", respond_by=start, title=f"Set your mandate: {title}")
+                      path=f"/meenoes/{meenoe_id}/mandate", respond_by=start,
+                      title=(f"Confirm your mandate: {title} (your last one is ready to reuse)" if uid in reuse
+                             else f"Set your mandate: {title}"))
 def on_live_meeting_requested(meenoe_id: str, attendee_ids: list[str] | None = None, reason: str = "", **_: Any) -> None:
     with session_scope() as s:
         m = s.get(Meenoe, meenoe_id)

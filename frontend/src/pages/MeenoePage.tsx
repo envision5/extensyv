@@ -9,7 +9,7 @@ import { api, isAdminRole, isMissing, optional, useMe, useMyId } from '../api/cl
 import { usePollWhenOffline } from '../api/live'
 import { usePendingCards } from '../api/queries'
 import {
-  Avatar, Badge, Button, ButtonLink, DataTable, Dialog, EmptyState, ErrorNote, ErrorState, Ghost, IconButton, LinkTabs, Menu,
+  Avatar, Badge, Button, ButtonLink, ConfirmButton, DataTable, Dialog, EmptyState, ErrorNote, ErrorState, Ghost, IconButton, LinkTabs, Menu,
   MenuContent, MenuItem, MenuSeparator, MenuTrigger, Notice, PageHeader, Panel, PanelHeader, RelTime, Select, Sep, Skeleton,
   SkeletonGroup, useToast, type Column,
 } from '../components/ui'
@@ -79,7 +79,15 @@ export default function MeenoeLayout() {
   const mine = m.participants.find((p) => p.user_id === me)
   const owner = m.participants.find((p) => p.user_id === m.owner_id)?.name ?? t('common.unknown')
   const decisionFormat = isDecisionFormat(m)
+  // A decision Meenoe with nothing on the agenda cannot be locked or started: locking freezes it with no way back,
+  // and starting closes it on the spot. Start is disabled for it, so the ghost says why: no dead end.
+  const emptyAgenda = decisionFormat && m.status === 'setup' && m.decision_summaries.length === 0
   const canStart = isOwner && (m.status === 'setup' || m.status === 'locked')
+  // Locking is the point of no return for mandates, and an unconfigured one is not a neutral default: those agents
+  // are agreeable, so the room converges on something nobody argued for and the confidence is unearned. So locking
+  // with empty mandates asks first, naming who is missing, instead of doing it silently in one click.
+  const emptyMandates = m.participants.filter((p) => p.authority_level !== 'informed' && !p.configured)
+
   const room = tab === 'room'
   const copy = () => navigator.clipboard?.writeText(location.origin + `/meenoes/${id}`).then(() => toast(t('meenoe.toast.copied')))
   const actions = (
@@ -91,12 +99,21 @@ export default function MeenoeLayout() {
         </ButtonLink>
       )}
       {isOwner && m.status === 'setup' && !room && (
-        <Button onClick={() => lockAll.mutate()} loading={lockAll.isPending} data-testid="lock-all">
-          <Lock aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('meenoe.lockAll')}
-        </Button>
+        emptyMandates.length ? (
+          <ConfirmButton
+            title={t('meenoe.lockEmpty.title', { count: emptyMandates.length })}
+            body={t('meenoe.lockEmpty.body', { names: emptyMandates.map((p) => p.name).join(', ') })}
+            confirmLabel={t('meenoe.lockEmpty.confirm')} onConfirm={() => lockAll.mutate()} data-testid="lock-all">
+            <Lock aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('meenoe.lockAll')}
+          </ConfirmButton>
+        ) : (
+          <Button onClick={() => lockAll.mutate()} loading={lockAll.isPending} data-testid="lock-all">
+            <Lock aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('meenoe.lockAll')}
+          </Button>
+        )
       )}
       {canStart && (
-        <Button variant="primary" size={room ? 'sm' : 'md'} onClick={() => start.mutate()} loading={start.isPending} disabled={decisionFormat && m.decision_summaries.length === 0} data-testid="start-now">
+        <Button variant="primary" size={room ? 'sm' : 'md'} onClick={() => start.mutate()} loading={start.isPending} disabled={emptyAgenda} data-testid="start-now">
           {!start.isPending && <Play aria-hidden className="h-4 w-4" strokeWidth={1.5} />}{t('meenoe.startNow')}
         </Button>
       )}
@@ -171,7 +188,7 @@ export default function MeenoeLayout() {
         }
         actions={actions}
       />
-      <Ghost className="mb-3">{t(`meenoe.ghost.${m.status}`)}</Ghost>
+      <Ghost className="mb-3">{t(emptyAgenda ? 'meenoe.ghost.setupEmpty' : `meenoe.ghost.${m.status}`)}</Ghost>
       <ErrorNote error={lockAll.error ?? start.error} />
       {tabs}
       <Outlet />

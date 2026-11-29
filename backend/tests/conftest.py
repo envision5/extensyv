@@ -70,6 +70,20 @@ def settings(tmp_path) -> Settings:
                     step_delay_seconds=0, scheduler_interval_seconds=0.05, _env_file=None)
 
 
+@pytest.fixture(autouse=True)
+def _fresh_rate_limit():
+    """The API limiter is one process-wide counter (600 requests a minute per IP), and a full run makes far more
+    than any real client would. Without this, whichever file runs when the window fills starts seeing 429s — a
+    flake that moves around and has nothing to do with the code under test."""
+    from app.main import app
+    limiter = getattr(app.state, "limiter", None)
+    if limiter is not None:
+        limiter._mem.clear()  # noqa: SLF001
+    yield
+    if limiter is not None:
+        limiter._mem.clear()  # noqa: SLF001
+
+
 @pytest.fixture
 def client(settings):
     _sessions.clear()

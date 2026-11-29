@@ -1,0 +1,62 @@
+"""What each agent's position rested on, as a fact the card can state.
+
+Three states, none of them a judgement about quality:
+  written  the person saved a mandate and it says something (a priority, a red line, a rule or a note)
+  empty    the person saved a mandate and it says nothing
+  default  nobody wrote one: it was locked as it stood (by the owner's "lock all" or at the start time)
+
+Why it matters: the agents' agreement is how alike their rankings are. Agents with nothing to defend rank alike, so a
+room of defaults looks like consensus. The card therefore says how many positions were written by a person.
+Only the state is exposed. The mandate's content stays private.
+"""
+from __future__ import annotations
+from typing import Any
+from sqlmodel import Session, select
+from ..models import Mandate
+
+WRITTEN, EMPTY, DEFAULT = "written", "empty", "default"
+
+
+def has_content(m: Mandate) -> bool:
+    """Whether a mandate says anything a person would want carried forward."""
+    prefs = m.preferences or {}
+    return bool([p for p in prefs.get("priorities") or [] if str(p).strip()]
+                or [r for r in prefs.get("red_lines") or [] if str(r).strip()]
+                or str(prefs.get("notes") or "").strip()
+                or [r for r in (m.rules or []) if str(r).strip()])
+
+
+def state(m: Mandate) -> str:
+    if not m.configured:
+        return DEFAULT
+    return WRITTEN if has_content(m) else EMPTY
+
+
+def lock_fields(m: Mandate) -> dict[str, bool]:
+    """Recorded on every `mandate_locked` event, whoever pressed the button, so the record says what was locked."""
+    return {"configured": bool(m.configured), "has_content": has_content(m)}
+
+
+def for_decision(s: Session, meenoe_id: str, views: dict[str, Any]) -> dict[str, Any]:
+    """The basis of one card. `views` is the deliberation context's mandates: user id to a view with `name` and
+    `authority`. Informed participants are silent and are not counted. The result goes into the card payload, so the
+    ledger keeps exactly what the decider saw."""
+    rows = {m.user_id: m for m in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all()}
+    people = []
+    for uid, v in views.items():
+        if v.authority == "informed" or uid not in rows:
+            continue
+        people.append({"user_id": uid, "name": v.name, "state": state(rows[uid])})
+    written = sum(1 for p in people if p["state"] == WRITTEN)
+    return {"people": people, "written": written, "total": len(people), "all_written": written == len(people)}
+
+
+def caveat(basis: dict[str, Any]) -> str:
+    """One sentence for the convergence reason when any position was not written by a person. Empty when all were."""
+    if basis["all_written"]:
+        return ""
+    names = [p["name"] for p in basis["people"] if p["state"] != WRITTEN]
+    if len(names) == 1:
+        return f"Not agreement between written positions: {names[0]}'s agent ran without a written mandate."
+    who = ", ".join(names[:-1]) + " and " + names[-1]
+    return f"Not agreement between written positions: the agents of {who} ran without a written mandate."

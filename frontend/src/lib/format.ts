@@ -9,7 +9,9 @@ export const num = (v?: number | null, opts?: Intl.NumberFormatOptions): string 
 /** Compact money as the card and tables show it: $240k, $292.8k, $1.5M. */
 export const money = (v?: number | null): string => {
   if (v == null) return '—'
-  if (locale() !== 'en') return new Intl.NumberFormat(locale(), { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 }).format(v)
+  // minimumFractionDigits: 0 because a currency style otherwise pads to the currency's minor units, which turned
+  // 240000 into "240,00 mil US$" in Spanish: cents on a figure that is already rounded to thousands.
+  if (locale() !== 'en') return new Intl.NumberFormat(locale(), { style: 'currency', currency: 'USD', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 }).format(v)
   if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}M`
   if (v >= 1_000) return `$${(v / 1_000).toFixed(1).replace(/\.0$/, '')}k`
   return `$${v.toLocaleString(locale())}`

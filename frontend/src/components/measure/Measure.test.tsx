@@ -108,6 +108,34 @@ describe('TypeInsightsPanel', () => {
     expect(within(row).getByTestId('shadow-decision')).toHaveTextContent('1 of 5 comparisons so far, not yet measured')
   })
 
+  it('says how many decisions rested on written mandates, and what to do when the share is low, without overclaiming', async () => {
+    const withMandates = (m: { decisions: number; recorded: number; all_written: number; share: number | null }): TypeInsights => ({
+      ...data, types: [{ ...data.types[0], mandates: m }, data.types[1]],
+    })
+    for (const [m, check] of [
+      [{ decisions: 6, recorded: 6, all_written: 5, share: 0.833 }, (row: HTMLElement) => {
+        expect(row).toHaveTextContent('5 of 6 decisions rested on mandates every participant wrote.')
+        expect(row).not.toHaveTextContent('Where the share is low')  // a high share gets no warning
+      }],
+      [{ decisions: 6, recorded: 4, all_written: 1, share: 0.25 }, (row: HTMLElement) => {
+        expect(row).toHaveTextContent('1 of 4 decisions rested on mandates every participant wrote.')
+        expect(row).toHaveTextContent('2 older decisions did not record this and are not counted.')
+        expect(row).toHaveTextContent('Where the share is low, read the line under the agreement figure')
+        expect(row).not.toHaveTextContent('mostly defaults agreeing')  // no claim about cards it has not looked at
+      }],
+      [{ decisions: 3, recorded: 0, all_written: 0, share: null }, (row: HTMLElement) => {  // every card is older: say so, give no share
+        expect(within(row).getByTestId('mandates-decision')).toHaveTextContent('3 older decisions did not record this and are not counted.')
+        expect(row).not.toHaveTextContent('rested on mandates every participant wrote')
+        expect(row).not.toHaveTextContent('Where the share is low')
+      }],
+    ] as const) {
+      fetchMock = vi.fn(async () => json(withMandates(m)))
+      vi.stubGlobal('fetch', fetchMock)
+      const { unmount } = wrap(<TypeInsightsPanel />)
+      check(await screen.findByTestId('type-decision'))
+      unmount()
+    }
+  })
   it('shows "not yet measured" and no rates for a type without enough closed decisions', async () => {
     wrap(<TypeInsightsPanel />)
     const row = await screen.findByTestId('type-governance')

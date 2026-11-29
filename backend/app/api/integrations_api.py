@@ -167,7 +167,9 @@ async def calendar_upcoming(provider: Literal["google", "microsoft"] | None = No
                             auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     try:
         return await calendar.upcoming(s, auth.org.id, auth.user.id, provider)
-    except (NotConnected, ProviderError) as e:
+    except NotConnected:
+        return []  # nothing connected is an empty list, not an error: every page that asks would log one otherwise
+    except ProviderError as e:
         raise _wrap(e) from e
 
 

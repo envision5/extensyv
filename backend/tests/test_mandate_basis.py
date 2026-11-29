@@ -28,6 +28,44 @@ def test_the_three_states_are_checkable_facts_not_a_judgement_of_quality():
     assert mandate_basis.state(_m(configured=True, preferences={"notes": "optionality matters"})) == "written"
 
 
+def test_an_agent_that_sat_the_deliberation_out_is_not_reported_as_running_on_defaults(client, people):
+    """Bob never wrote a mandate and froze his agent, so it did not run. The card must not say it ran without one."""
+    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    mid = client.post("/api/meenoes", json=meenoe_payload(start), headers=h("alice")).json()["id"]
+    for uid in ("alice", "carol"):
+        assert client.put(f"/api/meenoes/{mid}/mandates/me", json=MANDATES[uid], headers=h(uid)).status_code == 200
+    assert client.post(f"/api/meenoes/{mid}/lock", headers=h("alice")).status_code == 200
+    assert client.post(f"/api/meenoes/{mid}/agents/bob/freeze", headers=h("bob")).status_code == 200
+    assert client.post(f"/api/meenoes/{mid}/start", headers=h("alice")).status_code == 200
+    decision = client.get(f"/api/meenoes/{mid}/decisions", headers=h("alice")).json()[0]
+    payload = wait_card(client, "alice", decision["id"])["payload"]
+    assert {p["user_id"] for p in payload["basis"]["people"]} == {"alice", "carol"}
+    assert payload["basis"]["all_written"] is True
+    assert "Bob" not in payload["convergence"]["reason"] and "without a written mandate" not in payload["convergence"]["reason"]
+
+
+def _basis(**states: str) -> dict:
+    people = [{"user_id": u, "name": u.title(), "state": st} for u, st in states.items()]
+    written = sum(1 for p in people if p["state"] == "written")
+    return {"people": people, "written": written, "total": len(people), "all_written": written == len(people)}
+
+
+def test_the_sentence_on_the_explanation_says_the_same_thing_as_the_line_on_the_card():
+    """Two surfaces of one card, one fact. A default is "no mandate written"; an empty one is "left empty". Never the other's words."""
+    assert mandate_basis.caveat(_basis(alice="written", bob="written")) == ""
+    default = mandate_basis.caveat(_basis(alice="written", bob="default"))
+    assert default.endswith("Bob's agent ran without a written mandate.") and "empty" not in default
+    empty = mandate_basis.caveat(_basis(alice="written", bob="empty"))
+    assert empty.endswith("Bob's mandate was left empty.") and "without a written mandate" not in empty
+    both = mandate_basis.caveat(_basis(alice="written", bob="default", carol="empty"))
+    assert "Bob's agent ran without a written mandate." in both and "Carol's mandate was left empty." in both
+    many = mandate_basis.caveat(_basis(alice="empty", bob="empty", carol="default", dana="default", erin="written"))
+    assert "The agents of Carol and Dana ran without a written mandate." in many
+    assert "The mandates of Alice and Bob were left empty." in many
+    three = mandate_basis.caveat(_basis(a="default", b="default", c="default"))
+    assert "The agents of A, B and C ran without a written mandate." in three
+
+
 def test_only_agents_that_argued_are_counted(client, demo):
     """An informed participant is silent and a frozen agent does not run: neither had a position the card rested on."""
     from types import SimpleNamespace as V
@@ -87,7 +125,9 @@ def test_a_default_position_is_on_the_card_and_in_the_record_even_when_the_owner
     assert client.post(f"/api/meenoes/{mid}/start", headers=h("alice")).status_code == 200
 
     # the record: every lock says what was locked, and "forced" means someone other than the person pressed it
-    locks = {e.payload.get("user_id", e.actor_id): e.payload for e in _events(mid, "mandate_locked")}
+    events = _events(mid, "mandate_locked")
+    locks = {e.payload["user_id"]: e.payload for e in events}  # every lock names whose mandate it was: no fallback to the actor
+    assert len(locks) == len(events) == 3
     assert locks["bob"]["configured"] is False and locks["bob"]["has_content"] is False and locks["bob"]["forced"] is True
     assert locks["carol"]["configured"] is True and locks["carol"]["has_content"] is True and locks["carol"]["forced"] is True
     assert locks["alice"]["configured"] is True and locks["alice"]["has_content"] is True and locks["alice"]["forced"] is False

@@ -21,3 +21,10 @@
 ## Found by a review of the finished work
 - [x] 15. A frozen agent does not run, so the basis counts only agents that argued (the runner's own test).
 - [x] 16. A lock pressed by the person records the same shape as one pressed by the owner (`user_id`, `forced`, `configured`, `has_content`).
+## Found by a browser run of the finished work (three engines)
+- [x] 17. The explanation sentence on the card says "left empty" for an empty mandate and "without a written mandate" for a default one,
+      so the line under the figure and the tooltip agree (`caveat` branches on state).
+- [x] 18. Insights shows the "older decisions did not record this" count whenever decisions exist, including when none recorded a basis.
+- [x] 19. The Insights sentence no longer claims anything about cards it has not looked at; a low share points the reader to the basis line.
+- [x] 20. `GET /api/integrations/calendar/upcoming` returns an empty list when nothing is connected, so no page logs a 409 on load.
+- [x] 21. Tests for each of 15 to 20, including a frozen agent through the API.

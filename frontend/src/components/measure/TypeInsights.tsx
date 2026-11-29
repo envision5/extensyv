@@ -47,10 +47,11 @@ export function TypeInsightsPanel() {
                   )}</dd></div>
               </dl>
             )}
-            {r.measured && r.mandates && r.mandates.recorded > 0 && (
+            {r.measured && r.mandates && r.mandates.decisions > 0 && (
               <p className="mt-2 text-sm text-muted" data-testid={`mandates-${r.format}`}>
-                {t('measure.mandates', { full: r.mandates.all_written, recorded: r.mandates.recorded })}
-                {r.mandates.recorded < r.mandates.decisions && <> {t('measure.mandatesOlder', { count: r.mandates.decisions - r.mandates.recorded })}</>}
+                {r.mandates.recorded > 0 && t('measure.mandates', { full: r.mandates.all_written, recorded: r.mandates.recorded })}
+                {r.mandates.recorded < r.mandates.decisions && <>{r.mandates.recorded > 0 ? ' ' : ''}{t('measure.mandatesOlder', { count: r.mandates.decisions - r.mandates.recorded })}</>}
+                {r.mandates.share != null && r.mandates.share < 0.5 && <> {t('measure.mandatesLow')}</>}
               </p>
             )}
             {r.measured && r.live && r.live.meenoes > 0 && (

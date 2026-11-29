@@ -57,8 +57,19 @@ def caveat(basis: dict[str, Any]) -> str:
     """One sentence for the convergence reason when any position was not written by a person. Empty when all were."""
     if basis["all_written"]:
         return ""
-    names = [p["name"] for p in basis["people"] if p["state"] != WRITTEN]
-    if len(names) == 1:
-        return f"Not agreement between written positions: {names[0]}'s agent ran without a written mandate."
-    who = ", ".join(names[:-1]) + " and " + names[-1]
-    return f"Not agreement between written positions: the agents of {who} ran without a written mandate."
+    def names(wanted: str) -> list[str]:
+        return [p["name"] for p in basis["people"] if p["state"] == wanted]
+
+    def join(xs: list[str]) -> str:
+        return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+
+    # two different facts, said separately: nobody wrote a mandate, or a mandate was saved with nothing in it
+    default, empty = names(DEFAULT), names(EMPTY)
+    parts = []
+    if default:
+        parts.append(f"{default[0]}'s agent ran without a written mandate." if len(default) == 1
+                     else f"The agents of {join(default)} ran without a written mandate.")
+    if empty:
+        parts.append(f"{empty[0]}'s mandate was left empty." if len(empty) == 1
+                     else f"The mandates of {join(empty)} were left empty.")
+    return "Not agreement between written positions: " + " ".join(parts)

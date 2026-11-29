@@ -80,7 +80,12 @@ def test_upcoming_meetings_and_convert_an_invite(client, people, fake):
                 "<p>Agenda</p><ul><li>Acme renewal</li><li>Carriers</li></ul>", recurring=True),
         _gevent("g2", "Coffee", soon + timedelta(hours=2), 30, ["alice@acme.example"]),
         {"id": "g3", "summary": "Offsite", "start": {"date": "2026-12-03"}, "end": {"date": "2026-12-04"}}]})
-    assert client.get("/api/integrations/calendar/upcoming", headers=h("alice")).status_code == 409  # not connected
+    # nothing connected: an empty list, not an error (a 409 here was logged to the console on every page that asks)
+    not_connected = client.get("/api/integrations/calendar/upcoming", headers=h("alice"))
+    assert not_connected.status_code == 200 and not_connected.json() == []
+    # converting an event still needs a connection and still says so
+    assert client.post("/api/integrations/calendar/convert", json={"provider": "google", "event_id": "g1"},
+                       headers=h("alice")).status_code == 409
     connect("google", "alice")
     r = client.get("/api/integrations/calendar/upcoming", headers=h("alice"))
     assert r.status_code == 200, r.text

@@ -24,7 +24,8 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
   participant is `written`, `empty` or `default`, and nothing else: no threshold, no judgement of quality. The basis goes
   into the card payload (so the ledger keeps what the decider saw) and exposes states and names, never mandate content.
   The agreement figure on a card is the computed `convergence.score`, never a number the model wrote and never a capped
-  one. When any position was not written, the explanation says so and the score is untouched. A card without a `basis`
+  one. When any position was not written, the explanation says so in the same words as the basis line: "without a
+  written mandate" for a default, "left empty" for an empty one. The score is untouched. A card without a `basis`
   is an old card and says so.
 - A `mandate_locked` event records `configured` and `has_content` whoever pressed the button, and `forced` means someone
   other than the mandate's person locked it. Read what a mandate was from those facts, not from `forced`.

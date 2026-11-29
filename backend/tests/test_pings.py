@@ -204,7 +204,8 @@ def test_inbound_parsing_tells_whatsapp_from_sms():
 def test_a_phone_is_linked_only_after_the_person_types_the_code_it_received(client, people, twilio_on):
     r = client.post("/api/notifications/channels", json={"kind": "whatsapp", "address": "+34 600 111 222"}, headers=h("alice"))
     assert r.status_code == 201 and r.json()["status"] == "pending" and r.json()["hint"].startswith("+34")
-    assert "600" not in json.dumps(r.json())  # the number is not echoed
+    # the number is not echoed. (Not "600": a random id in the response contains it about once in 140 runs.)
+    assert "600111" not in json.dumps(r.json()) and "34600" not in json.dumps(r.json())
     msg = FakeTwilio.sent[-1]
     assert msg["data"]["To"] == "whatsapp:+34600111222" and msg["data"]["From"] == "whatsapp:+15550000002"
     cid = r.json()["id"]

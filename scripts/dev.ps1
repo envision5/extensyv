@@ -18,6 +18,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# One copy at a time. Two runs together stop each other's servers and start a second dev server on the same port.
+$once = New-Object System.Threading.Mutex($false, 'Global\MeenoeDevScript')
+try { $mine = $once.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mine = $true }   # a run that was killed
+if (-not $mine) { throw 'Another dev.ps1 is already running (starting or stopping). Wait for it to finish, then run this again.' }
 $root = Split-Path -Parent $PSScriptRoot
 $backend = Join-Path $root 'backend'
 $frontend = Join-Path $root 'frontend'

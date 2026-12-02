@@ -39,7 +39,9 @@ Without the submodule the app still runs on SQLite only (`dev.ps1 -NoSwarmChat`)
 .\scripts\setup.ps1          # once: venv, dependencies, backend\.env
 .\scripts\dev.ps1 -Demo      # fresh DB, SwarmChat + backend + frontend, seeds the demo, opens the browser
 .\scripts\dev.ps1 -Stop
+.\scripts\dev.ps1 -Demo -Engine stations   # no Docker needed, one model call per step (much faster than the full agents)
 ```
+Docker is optional: without it the script warns and the full-agent engine runs without web search.
 
 **macOS / Linux / WSL**: `make setup`, then `make demo` (or `make dev`).
 

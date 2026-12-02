@@ -7,11 +7,14 @@
   .\scripts\dev.ps1 -Demo      # fresh database, start everything, seed the demo, open the browser
   .\scripts\dev.ps1 -Stop      # stop what this script started
   .\scripts\dev.ps1 -NoSwarmChat   # SQLite only, no SwarmChat
+  .\scripts\dev.ps1 -Engine stations   # one model call per step: no Docker, no harness, much faster than the full agents
+  Docker is optional: without it the agents run without web search (a warning, not an error).
 #>
 param(
   [switch]$Demo,
   [switch]$Stop,
-  [switch]$NoSwarmChat
+  [switch]$NoSwarmChat,
+  [ValidateSet('', 'stations', 'harness')][string]$Engine = ''   # '' keeps AGENT_ENGINE from backend\.env
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,16 +72,26 @@ if (-not $NoSwarmChat) {
 } else { $env:BUS = 'local' }
 
 # SearXNG: web search for the advocate agents (full-agent engine). Its own container, bound to localhost only.
+# Optional: with Docker missing or not running, the agents run without web search. Never fatal.
+$dockerUp = $false
 if (Get-Command docker -ErrorAction SilentlyContinue) {
-  $sx = docker ps -a --filter name=^meenoe-searxng$ --format '{{.Status}}' 2>$null
-  if (-not $sx) {
-    docker run -d --name meenoe-searxng -p 127.0.0.1:8888:8080 -e SEARXNG_SECRET=meenoe-dev-secret `
-      -v "$root\deploy\searxng\settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng:latest | Out-Null
-    Write-Host '  started searxng (docker, http://127.0.0.1:8888)'
-  } elseif ($sx -notmatch '^Up') { docker start meenoe-searxng | Out-Null; Write-Host '  started searxng' }
-} else { Write-Warning 'Docker not found: agents will run without web search.' }
+  $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # a stopped daemon writes to stderr, which $ErrorActionPreference='Stop' would turn into an exception
+  docker info *> $null
+  $dockerUp = ($LASTEXITCODE -eq 0)
+  if ($dockerUp) {
+    $sx = docker ps -a --filter name=^meenoe-searxng$ --format '{{.Status}}' 2>$null
+    if (-not $sx) {
+      docker run -d --name meenoe-searxng -p 127.0.0.1:8888:8080 -e SEARXNG_SECRET=meenoe-dev-secret `
+        -v "$root\deploy\searxng\settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng:latest | Out-Null
+      Write-Host '  started searxng (docker, http://127.0.0.1:8888)'
+    } elseif ($sx -notmatch '^Up') { docker start meenoe-searxng | Out-Null; Write-Host '  started searxng' }
+  }
+  $ErrorActionPreference = $prev
+}
+if (-not $dockerUp) { Write-Warning 'Docker is not running (or not installed): agents will run without web search.' }
 # Development sign-in (one click per seeded person). Never enable it in production: the app refuses to start.
 $env:DEV_LOGIN_ENABLED = 'true'
+if ($Engine) { $env:AGENT_ENGINE = $Engine }
 Push-Location $backend
 if ($Demo) { & $py -m app.cli seed-demo } else { & $py -m app.cli seed-demo --people-only }
 Pop-Location

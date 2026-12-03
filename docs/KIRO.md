@@ -12,7 +12,10 @@ against the Kiro session store on the author's machine (`~/.kiro/sessions/`) and
 | Production Readiness Audit For Meenoe | 24 Nov 01:42 to 25 Nov 14:04 | Claude Opus 5.5 | Enterprise work: OIDC, organizations, SCIM, Postgres and Alembic, row-level security, crypto-shredding, full-agent engine, formats, governance, knowledge, people, integrations, UI redesign |
 | Understand Meenoe Architecture And Purpose, then the compliance and gap-closing work | 25 Nov 12:59 onward | Claude Sonnet 5.5, Opus 5.5 | Architecture review, the hackathon compliance pass, the fixes listed below |
 
-| Hackathon polish (session `sess_7d1029c3-6e1a-4cb4-8cda-3e417ce77915`) | 26 Nov to 29 Nov (local time, from the commits) | Claude Sonnet 5.5 | Committed the earlier work, the ghost states, a layout fix, the testing guide, the mandate basis on cards, and the two parts after it. See "Changes made in the 26 to 29 Nov session" |
+| Showcase Kiro In Your Hackathon Project (`sess_7d1029c3-6e1a-4cb4-8cda-3e417ce77915`) | 26 Nov 18:53 to 2 Dec 19:51 (from the session store) | Claude Sonnet 5.5 | Committed the earlier work, the ghost states, a layout fix, the testing guide, the mandate basis on cards, and the two parts after it. See "Changes made in the 26 to 29 Nov session". On 2 Dec it also hardened `scripts/dev.ps1` (see "Changes made on 2 and 3 Dec") |
+| Convert Meenoe Form To Stepped Wizard (`sess_3f88452c-05d6-4d3a-a00b-146364c05684`) | 2 Dec 19:54 to 3 Dec 13:27 | Claude Sonnet 5.5 | Turned the form for creating a Meenoe into a step-by-step wizard |
+| Fix Inbox Layout and Scrolling Dead Space (`sess_dcffeb36-6edd-4a2c-8963-8105fa652150`) | 2 Dec 23:47 to 3 Dec 00:56 | Claude Sonnet 5.5 | Inbox layout and scrolling, a menu for cards with more than two options, overflow in the Meenoes table |
+| Understand Code Line Purpose (`sess_46f13c84-ddee-466b-b63d-4fc714d8bfeb`) | 3 Dec 13:34 onward | Claude Sonnet 5.5 | Explained the sidebar sparkline, replaced it with a line chart with axes, and updated these docs before the first push to GitHub |
 The session store also holds one older session ("New Session", 13 Nov, workspace `AI billing`). It belongs to a different
 project and did not touch this repository.
 
@@ -127,6 +130,21 @@ Things that did not work the first time, kept here because they are the reason f
 proposed capping the displayed confidence, and a review of it against the code showed that a capped number is a figure
 nobody computed, so the card and the ledger payload would hold two values for one decision. It was dropped. The same review
 found that `forced` did not mean what the plan said it did.
+## Changes made on 2 and 3 Dec
+Four Kiro IDE sessions, all Claude Sonnet 5.5 in vibe mode. No spec was written for this work. The wizard, inbox and clerk
+changes were committed together in `d60d593`, so that commit holds all of them.
+| Change | Evidence |
+|---|---|
+| `scripts/dev.ps1`: Docker is optional, `-Engine` picks the agent engine, a restart stops whole process trees and frees the ports, and a second copy refuses to run while one is running. The author ran it in the session and pasted the output back. | `ed822d1`, `a6a029b`, `7b94ab3`. No automated test |
+| Setup wizard: creating a Meenoe is a sequence of steps. It starts at the format, ends at a review, stops at the first step with a missing required field, and never lets a later problem hide an earlier one. | `lib/wizard.test.ts`, `components/setup/Stepper.tsx` |
+| Inbox: the three scroll areas and the dead space under the largest one reworked, a heading the person can hide and that remembers the choice, and a menu for cards with more than two options (the recommended option and one more as buttons, the rest in a drop-down; none for two or fewer) | `Card.test.tsx` ("more than two options"), `lib/inboxHeading.test.ts`, `components/OptionsMenu.tsx` |
+| Meenoes table: horizontal overflow and overlap fixed | No test of its own |
+| The sidebar's "hours returned" figure had a bare line that did not say what it plotted. It is now a line chart with a zero baseline, a labelled top tick, a month under every point, a hover title on every point and the change against last month. The chart plots calendar months (0 for a month with no row, from the first month with data, at most six), where the old line plotted the last six rows and would have put the months either side of a gap next to each other. The month list is built in `lib/timeReturned.ts`, the same place the sidebar and Insights already read hours from, so the two screens still cannot disagree. The line is neutral, not the accent colour, which `docs/brand-spec.md` keeps for the objection. | `lib/timeReturned.test.ts` (gaps, the six-month cap, a year boundary), `lib/niceTop.test.ts`, 262 frontend tests and `tsc --noEmit` green. Not yet seen in a browser |
+A bar chart was built first, because the author said the bare line "just looks like a line". The author then asked for a line
+graph instead, so the bar component was deleted rather than left unused.
+The clerk ("Ask about this card", `backend/app/inquiry/`, `components/AskClerk.tsx`, migration `0015`) is in `d60d593`
+too. No transcript in the Kiro session store shows it being written; the first mention of it in one is a read at the start of
+the 2 Dec 23:47 UTC session. Its tests are `tests/test_inquiry.py`, `AskClerk.test.tsx` and `lib/inquiry.test.ts`.
 ## After the Kiro sessions
 Work by another coding assistant on the same checkout, which is why it is listed here and not above. A separate tool
 (WorkBuddy) ran a QA pass against the live stack on 28 Nov and fixed what it found: a dialog that overflowed the viewport, a

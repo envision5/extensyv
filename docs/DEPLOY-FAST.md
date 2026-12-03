@@ -24,6 +24,27 @@ The worker cannot run on serverless at all.
 
 So: **one VPS, one compose file, one domain.** Target 60–90 minutes.
 
+## Host options, priced
+
+All four run the same compose file. Only the box differs.
+
+| Host | Plan | $/mo | Two months | Signup | Risk |
+|---|---|---|---|---|---|
+| **AWS Lightsail** | 4 GB / 2 vCPU / 80 GB SSD / 4 TB | $24 | **$0** (credits) | No card, GitHub login | May be excluded from the Free plan |
+| DigitalOcean | Basic 4 GiB / 2 vCPU / 80 GiB | $24 | $48 | Card | None — flat price |
+| AWS EC2 | `t3.medium` + 80 GiB gp3 | ~$37 | **$0** (credits) | No card, GitHub login | VPC + security groups to wire |
+| GCP | `e2-medium` + 80 GiB standard PD | ~$26.50 | $0 (credit) | Card + verification | Closed account ⇒ ineligible |
+
+**AWS Free Tier (revamped Oct 2026):** $100 on signup plus up to $100 for completing activities, **no credit
+card for most new accounts**, Google/GitHub/Apple sign-in. Credits **expire 6 months after account creation** —
+December signup means June 2027, comfortably past the 29 Jan 2027 judging close. Ineligible if you have ever
+held an AWS account.
+
+The catch: the Free plan is "limited to select services only" and the headline list is EC2, S3, Aurora, RDS,
+DynamoDB, SageMaker, Bedrock — **Lightsail is not named**. If Lightsail is refused, fall back to EC2
+`t3.medium` (2 vCPU / 4 GiB, ~$37/mo with an 80 GiB gp3 volume), which is explicitly available on both plans.
+`t4g.medium` is cheaper at ~$24.50 but is ARM — only take it if you are happy rebuilding the images for arm64.
+
 ## The fast path: demo mode, no Keycloak
 
 `backend/app/config.py` only enforces the strict production guard when `ENV=production`:

@@ -41,15 +41,22 @@ async def lifespan(app: FastAPI):
     await hub.start(settings.redis_url)
     await rt.orchestrator.recover()
     rt.orchestrator.start()
-    from .agents.mcp_tools import build_app
-    app.state.mcp_app, mcp_manager = build_app()  # the advocate agents' tool server (/mcp); one per start
-    mcp_running = mcp_manager.run()
-    await mcp_running.__aenter__()
+    # The advocate agents' tool server (/mcp). If the `mcp` package is missing the API must still serve the web app:
+    # /mcp then answers 503 (see Dispatcher) and this log line says why, instead of the whole API crash-looping.
+    app.state.mcp_app, mcp_running = None, None
+    try:
+        from .agents.mcp_tools import build_app
+        app.state.mcp_app, mcp_manager = build_app()  # one per start
+        mcp_running = mcp_manager.run()
+        await mcp_running.__aenter__()
+    except ModuleNotFoundError as exc:
+        log.error("agent tool server disabled, /mcp will answer 503: %s", exc)
     log.info("extensyv started env=%s worker=%s sso=%s", settings.env, settings.run_worker, rt.oidc.enabled)
     try:
         yield
     finally:
-        await mcp_running.__aexit__(None, None, None)
+        if mcp_running is not None:
+            await mcp_running.__aexit__(None, None, None)
         await rt.orchestrator.stop()
         await hub.stop()
         await app.state.limiter.close()

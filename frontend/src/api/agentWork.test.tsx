@@ -4,7 +4,7 @@ import { keysFor } from './live'
 import AgentsWorking from '../components/AgentsWorking'
 import type { AgentStep } from '../types'
 
-const base = { meenoe_id: 'm1', decision_id: 'd1', user_id: 'alice', station: 'evidence' as const }
+const base = { extensyv_id: 'm1', decision_id: 'd1', user_id: 'alice', station: 'evidence' as const }
 const call = (i: number): AgentStep => ({ kind: 'tool_call', tool: 'web_search', input: `{"queries":["q${i}"]}`, id: String(i), actor: 'agent', t: i })
 const names: Record<string, string> = { alice: 'Alice Chen' }
 

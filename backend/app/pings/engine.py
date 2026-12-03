@@ -15,7 +15,7 @@ from sqlmodel import Session, select
 from .. import tenancy
 from ..db import session_scope
 from ..events import hub
-from ..models import Card, CheckIn, Flow, FlowStep, Mandate, Meenoe, Membership, Ping, PingDelivery, User
+from ..models import Card, CheckIn, Flow, FlowStep, Mandate, Extensyv, Membership, Ping, PingDelivery, User
 from ..services import app_settings, ledger
 from ..util import iso, to_utc, utcnow
 from . import channels as ch
@@ -23,7 +23,7 @@ from . import delivery, ladder
 from . import prefs as prefs_svc
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime
-log = logging.getLogger("meenoe.pings")
+log = logging.getLogger("extensyv.pings")
 BASE_URGENCY = {"flow_proposal": ladder.LOW, "live_session": ladder.LOW}  # when there is no deadline; others are normal
 OPEN = ("pending", "acknowledged")
 BATCH = 300
@@ -37,7 +37,7 @@ def needed(s: Session, org_id: str, user_id: str, kind: str) -> bool:
     m = s.exec(select(Membership).where(Membership.org_id == org_id, Membership.user_id == user_id,
                                         Membership.status == "active")).first()
     return m is not None
-def create(user_id: str, kind: str, ref_type: str, ref_id: str, *, org_id: str, title: str, meenoe_id: str | None = None,
+def create(user_id: str, kind: str, ref_type: str, ref_id: str, *, org_id: str, title: str, extensyv_id: str | None = None,
            path: str = "/inbox", respond_by: datetime | None = None, meta: dict[str, Any] | None = None,
            now: datetime | None = None) -> Ping | None:
     """Record a ping. One per person, kind and subject: asking twice returns the first."""
@@ -49,7 +49,7 @@ def create(user_id: str, kind: str, ref_type: str, ref_id: str, *, org_id: str, 
                                              Ping.ref_id == ref_id)).first()
         if existing is not None:
             return existing
-        p = Ping(org_id=org_id, user_id=user_id, kind=kind, ref_type=ref_type, ref_id=ref_id, meenoe_id=meenoe_id,
+        p = Ping(org_id=org_id, user_id=user_id, kind=kind, ref_type=ref_type, ref_id=ref_id, extensyv_id=extensyv_id,
                  title=title[:200], path=path, respond_by=to_utc(respond_by) if respond_by else None, created_at=now,
                  urgency=ladder.urgency_for(respond_by, now, now, base=BASE_URGENCY.get(kind, ladder.NORMAL)),
                  next_rung_at=now, meta=meta or {},
@@ -62,7 +62,7 @@ def create(user_id: str, kind: str, ref_type: str, ref_id: str, *, org_id: str, 
             return s.exec(select(Ping).where(Ping.user_id == user_id, Ping.kind == kind, Ping.ref_type == ref_type,
                                              Ping.ref_id == ref_id)).first()
         s.refresh(p)
-    hub.publish({"type": "ping_created", "ping_id": p.id, "kind": kind}, meenoe_id, {user_id})
+    hub.publish({"type": "ping_created", "ping_id": p.id, "kind": kind}, extensyv_id, {user_id})
     return p
 # ----------------------------------------------------------------------------------------------- settling
 def _target_state(s: Session, p: Ping, now: datetime) -> str | None:
@@ -95,10 +95,10 @@ def _target_state(s: Session, p: Ping, now: datetime) -> str | None:
         src = s.get(Ping, p.ref_id)
         if src is None or _target_state(s, src, now) == "answered":
             return "answered"
-    elif p.ref_type == "meenoe" and p.kind == "mandate_needed":
-        m = s.exec(select(Mandate).where(Mandate.meenoe_id == p.ref_id, Mandate.user_id == p.user_id)).first()
-        meenoe = s.get(Meenoe, p.ref_id)
-        if m is None or m.locked or meenoe is None or meenoe.status not in ("setup", "locked"):
+    elif p.ref_type == "extensyv" and p.kind == "mandate_needed":
+        m = s.exec(select(Mandate).where(Mandate.extensyv_id == p.ref_id, Mandate.user_id == p.user_id)).first()
+        extensyv = s.get(Extensyv, p.ref_id)
+        if m is None or m.locked or extensyv is None or extensyv.status not in ("setup", "locked"):
             return "answered"
     if p.respond_by and to_utc(p.respond_by) < now and p.kind in ("mandate_needed",):
         return "expired"
@@ -169,10 +169,10 @@ async def _escalate(rt: "Runtime | None", p_id: str, now: datetime, *, reason: s
         if not got:
             return
         p = s.get(Ping, p_id)
-        org_id, meenoe_id, user_id, title, kind, ref_type, ref_id, path = (
-            p.org_id, p.meenoe_id, p.user_id, p.title, p.kind, p.ref_type, p.ref_id, p.path)
+        org_id, extensyv_id, user_id, title, kind, ref_type, ref_id, path = (
+            p.org_id, p.extensyv_id, p.user_id, p.title, p.kind, p.ref_type, p.ref_id, p.path)
         with tenancy.as_tenant(org_id):
-            m = s.get(Meenoe, meenoe_id) if meenoe_id else None
+            m = s.get(Extensyv, extensyv_id) if extensyv_id else None
             owner = m.owner_id if m else None
             who = s.get(User, user_id)
             decision_id = None
@@ -182,13 +182,13 @@ async def _escalate(rt: "Runtime | None", p_id: str, now: datetime, *, reason: s
         who_name = who.name if who else "Someone"
     told = False
     if owner and owner != user_id:
-        told = create(owner, "escalation", "ping", p_id, org_id=org_id, meenoe_id=meenoe_id, path=path,
+        told = create(owner, "escalation", "ping", p_id, org_id=org_id, extensyv_id=extensyv_id, path=path,
                       title=f"{who_name} has not answered: {title}", now=now) is not None
-    if meenoe_id:
-        ledger.record(meenoe_id, "ping_escalated", "system",
+    if extensyv_id:
+        ledger.record(extensyv_id, "ping_escalated", "system",
                       {"ping_id": p_id, "kind": kind, "ref_type": ref_type, "ref_id": ref_id, "user_id": user_id,
                        "reason": reason, "owner_told": told}, decision_id)
-        hub.publish({"type": "ping_escalated", "ping_id": p_id, "decision_id": decision_id}, meenoe_id)
+        hub.publish({"type": "ping_escalated", "ping_id": p_id, "decision_id": decision_id}, extensyv_id)
     if rt is not None and decision_id:  # the room is told too
         from ..services import messages
         try:
@@ -216,7 +216,7 @@ async def _step(rt: "Runtime | None", p_id: str, now: datetime) -> str:
             s.add(p)
             s.commit()
             return "expired"
-        if prefs_svc.paused(prefs, p.meenoe_id, now):
+        if prefs_svc.paused(prefs, p.extensyv_id, now):
             near = p.respond_by and (to_utc(p.respond_by) - now) <= max((to_utc(p.respond_by) - to_utc(p.created_at)) * ladder.LAST_FRACTION,
                                                                           timedelta(minutes=1))
             s.add(p)
@@ -320,6 +320,6 @@ async def _digests(now: datetime) -> int:
 def ping_out(p: Ping, deliveries: list[PingDelivery] | None = None) -> dict[str, Any]:
     return {"id": p.id, "kind": p.kind, "title": p.title, "path": p.path, "urgency": p.urgency, "status": p.status,
             "respond_by": iso(p.respond_by), "created_at": iso(p.created_at), "ref_type": p.ref_type, "ref_id": p.ref_id,
-            "meenoe_id": p.meenoe_id, "rung": p.rung, "digest": p.digest, "acknowledged_at": iso(p.acknowledged_at),
+            "extensyv_id": p.extensyv_id, "rung": p.rung, "digest": p.digest, "acknowledged_at": iso(p.acknowledged_at),
             "escalated_at": iso(p.escalated_at),
             "deliveries": [delivery.delivery_out(d) for d in deliveries or []]}

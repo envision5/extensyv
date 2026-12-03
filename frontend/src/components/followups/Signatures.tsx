@@ -26,7 +26,7 @@ function SignerRow({ s }: { s: Signer }) {
   )
 }
 /** The signer's own form: their name as typed, the statement that they mean it, and the hash of the text on the screen. */
-function SignForm({ r, meenoeId }: { r: SignatureRequest; meenoeId: string }) {
+function SignForm({ r, extensyvId }: { r: SignatureRequest; extensyvId: string }) {
   const { t } = useTranslation()
   const toast = useToast()
   const myName = useMe().data?.user.name ?? ''
@@ -36,10 +36,10 @@ function SignForm({ r, meenoeId }: { r: SignatureRequest; meenoeId: string }) {
   const [declining, setDeclining] = useState(false)
   const [reason, setReason] = useState('')
   const sign = useMutation({
-    mutationFn: () => api.sign(meenoeId, r.id, { typed_name: name.trim(), body_hash: r.body_hash, intent }),
+    mutationFn: () => api.sign(extensyvId, r.id, { typed_name: name.trim(), body_hash: r.body_hash, intent }),
     onSuccess: () => toast(t('followups.signature.signed'), 'success'), onSettled: refresh,
   })
-  const decline = useMutation({ mutationFn: () => api.declineSignature(meenoeId, r.id, reason.trim()), onSuccess: () => setDeclining(false), onSettled: refresh })
+  const decline = useMutation({ mutationFn: () => api.declineSignature(extensyvId, r.id, reason.trim()), onSuccess: () => setDeclining(false), onSettled: refresh })
   const ok = nameMatches(name, myName) && intent
   return (
     <div className="space-y-3 rounded-lg border border-border-strong bg-subtle/40 p-3" data-testid="sign-form">
@@ -62,10 +62,10 @@ function SignForm({ r, meenoeId }: { r: SignatureRequest; meenoeId: string }) {
     </div>
   )
 }
-function VerifyPanel({ r, meenoeId }: { r: SignatureRequest; meenoeId: string }) {
+function VerifyPanel({ r, extensyvId }: { r: SignatureRequest; extensyvId: string }) {
   const { t } = useTranslation()
   const [check, setCheck] = useState<SignatureCheck | null>(null)
-  const run = useMutation({ mutationFn: () => api.verifySignatures(meenoeId, r.id), onSuccess: setCheck })
+  const run = useMutation({ mutationFn: () => api.verifySignatures(extensyvId, r.id), onSuccess: setCheck })
   return (
     <div className="space-y-2">
       <Button size="sm" variant="ghost" loading={run.isPending} onClick={() => run.mutate()} data-testid="verify-signatures"><ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('followups.signature.verify')}</Button>
@@ -80,10 +80,10 @@ function VerifyPanel({ r, meenoeId }: { r: SignatureRequest; meenoeId: string })
   )
 }
 /** One request: the document as signed, who has answered, the signer's own form, and a check anyone can run. */
-export function SignatureCard({ r, meenoeId, isOwner }: { r: SignatureRequest; meenoeId: string; isOwner: boolean }) {
+export function SignatureCard({ r, extensyvId, isOwner }: { r: SignatureRequest; extensyvId: string; isOwner: boolean }) {
   const { t } = useTranslation()
   const refresh = useRefreshFollowups()
-  const cancel = useMutation({ mutationFn: () => api.cancelSignatures(meenoeId, r.id), onSettled: refresh })
+  const cancel = useMutation({ mutationFn: () => api.cancelSignatures(extensyvId, r.id), onSettled: refresh })
   return (
     <article className="px-4 py-4" data-testid="signature" data-status={r.status} aria-label={r.title}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -102,11 +102,11 @@ export function SignatureCard({ r, meenoeId, isOwner }: { r: SignatureRequest; m
         <pre className="max-h-80 overflow-auto whitespace-pre-wrap border-t border-border px-3 py-3 font-sans text-base text-fg" data-testid="signature-body">{r.body}</pre>
       </details>
       <ul className="mt-3 divide-y divide-border rounded-lg border border-border">{r.signers.map((s) => <SignerRow key={s.user_id} s={s} />)}</ul>
-      {r.can_sign && <div className="mt-3"><SignForm r={r} meenoeId={meenoeId} /></div>}
+      {r.can_sign && <div className="mt-3"><SignForm r={r} extensyvId={extensyvId} /></div>}
       {r.status === 'declined' && <Notice tone="danger" className="mt-3">{t('followups.signature.declinedNote')}</Notice>}
       {r.status === 'completed' && r.evidence_hash && <p className="mt-3 break-all font-mono text-xs text-faint" title={r.evidence_hash}>{t('followups.signature.evidence')}: {r.evidence_hash}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {(r.status === 'completed' || r.status === 'declined' || r.signed > 0) && <VerifyPanel r={r} meenoeId={meenoeId} />}
+        {(r.status === 'completed' || r.status === 'declined' || r.signed > 0) && <VerifyPanel r={r} extensyvId={extensyvId} />}
         {isOwner && r.status === 'open' && <Button size="sm" variant="ghost" loading={cancel.isPending} onClick={() => cancel.mutate()} data-testid="signature-cancel">{t('followups.signature.cancel')}</Button>}
       </div>
       <ErrorNote error={cancel.error} />
@@ -116,7 +116,7 @@ export function SignatureCard({ r, meenoeId, isOwner }: { r: SignatureRequest; m
 }
 interface SignerPick { id: string; role: string }
 /** Ask people to sign. The text is fixed when the request goes out: to change it, cancel and ask again. */
-export function SignatureDialog({ open, onClose, meenoeId, people }: { open: boolean; onClose: () => void; meenoeId: string; people: { id: string; name: string }[] }) {
+export function SignatureDialog({ open, onClose, extensyvId, people }: { open: boolean; onClose: () => void; extensyvId: string; people: { id: string; name: string }[] }) {
   const { t } = useTranslation()
   const toast = useToast()
   const refresh = useRefreshFollowups()
@@ -129,7 +129,7 @@ export function SignatureDialog({ open, onClose, meenoeId, people }: { open: boo
   const on = (id: string) => picked.find((p) => p.id === id)
   const ready = title.trim() && picked.length > 0 && (source === 'minutes' || body.trim())
   const create = useMutation({
-    mutationFn: () => api.requestSignatures(meenoeId, {
+    mutationFn: () => api.requestSignatures(extensyvId, {
       title: title.trim(), source, ...(source === 'text' ? { body: body.trim() } : {}), ordered,
       signers: picked.map((p) => (p.role.trim() ? { user_id: p.id, role: p.role.trim() } : p.id)), due_at: due ? new Date(due).toISOString() : null,
     }),

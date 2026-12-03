@@ -4,7 +4,7 @@
   "title_other": "Invitados · {{count}}",
   "invite": "Invitar a alguien externo",
   "inviteTitle": "Invitar a alguien externo",
-  "inviteBody": "Alguien de fuera de la organización. Entra con un enlace de un solo uso por correo y solo ve este Meenoe.",
+  "inviteBody": "Alguien de fuera de la organización. Entra con un enlace de un solo uso por correo y solo ve este Extensyv.",
   "email": "Correo electrónico",
   "name": "Nombre",
   "authority": "Autoridad",
@@ -14,7 +14,7 @@
   "send": "Enviar invitación",
   "invited": "Invitación enviada a {{email}}.",
   "emptyTitle": "No hay invitados",
-  "emptyBody": "Invita a personas de fuera de la organización mientras el Meenoe está en preparación.",
+  "emptyBody": "Invita a personas de fuera de la organización mientras el Extensyv está en preparación.",
   "emptyNoRights": "El propietario o un administrador pueden invitar durante la preparación.",
   "closed": "Las invitaciones se cierran al bloquear los mandatos.",
   "status": {

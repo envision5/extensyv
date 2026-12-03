@@ -36,7 +36,7 @@ export default function VotePanel({ card }: { card: CardView }) {
     mutationFn: () => api.vote(card.decision_id, pick!.choice, pick!.option_id, note.trim()),
     onSuccess: () => toast(t('governance.vote.recorded'), 'success'),
     onSettled: () => {
-      for (const k of ['cards', 'votes', 'decision', 'decisions', 'meenoe']) qc.invalidateQueries({ queryKey: [k] })
+      for (const k of ['cards', 'votes', 'decision', 'decisions', 'extensyv']) qc.invalidateQueries({ queryKey: [k] })
     },
   })
   const choices: (Pick & { label: string; testid: string })[] = consent

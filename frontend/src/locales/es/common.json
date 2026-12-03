@@ -21,7 +21,7 @@
   "loading": "Cargando…",
   "didNotLoad": "No se pudo cargar",
   "didNotLoadHint": "No se perdió nada. Algo falló por el camino.",
-  "unreachable": "Meenoe no pudo conectar con el servidor. Puede que se haya ido a rondar por ahí. Revisa tu conexión e inténtalo de nuevo.",
+  "unreachable": "Extensyv no pudo conectar con el servidor. Puede que se haya ido a rondar por ahí. Revisa tu conexión e inténtalo de nuevo.",
   "errorHint": {
     "network": "El servidor no responde. Revisa tu conexión e inténtalo de nuevo.",
     "forbidden": "No estás en la lista de invitados de este. Pide acceso a un propietario de la organización.",
@@ -30,9 +30,9 @@
   },
   "notFound": {
     "title": "Aquí solo hay un fantasma",
-    "body": "No hay ninguna página en {{path}}. Puede que el enlace sea antiguo o que la página se haya movido. Tus Meenoes siguen donde los dejaste.",
+    "body": "No hay ninguna página en {{path}}. Puede que el enlace sea antiguo o que la página se haya movido. Tus Extensyvs siguen donde los dejaste.",
     "home": "Ir al inicio",
-    "meenoes": "Ver los Meenoes"
+    "extensyvs": "Ver los Extensyvs"
   },
   "crash": {
     "title": "Algo ha hecho ¡pum!",

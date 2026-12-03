@@ -1,10 +1,10 @@
 {
-  "title": "Meenoes",
-  "count_one": "{{count}} Meenoe",
-  "count_other": "{{count}} Meenoes",
+  "title": "Extensyvs",
+  "count_one": "{{count}} Extensyv",
+  "count_other": "{{count}} Extensyvs",
   "needYou_one": "{{count}} te necesita",
   "needYou_other": "{{count}} te necesitan",
-  "tabsLabel": "Filtrar Meenoes",
+  "tabsLabel": "Filtrar Extensyvs",
   "tab": {
     "needs": "Para mí",
     "active": "Activos",
@@ -24,16 +24,16 @@
   "filter": "Filtrar por título",
   "filterPlaceholder": "Filtrar por título…",
   "clearFilter": "Quitar el filtro",
-  "noMatch": "Ningún Meenoe coincide con «{{q}}»",
+  "noMatch": "Ningún Extensyv coincide con «{{q}}»",
   "noMatchBody": "La búsqueda revisa títulos y objetivos.",
   "clearSearch": "Borrar la búsqueda",
   "needsEmpty": "Nada te espera. Disfruta de la calma.",
-  "needsEmptyBody": "Los Meenoes aparecen aquí cuando una tarjeta, un mandato o un inicio te necesitan.",
+  "needsEmptyBody": "Los Extensyvs aparecen aquí cuando una tarjeta, un mandato o un inicio te necesitan.",
   "empty": {
-    "all": "Aún no hay Meenoes",
-    "active": "No hay Meenoes activos",
-    "setup": "No hay Meenoes en preparación",
-    "closed": "No hay Meenoes cerrados"
+    "all": "Aún no hay Extensyvs",
+    "active": "No hay Extensyvs activos",
+    "setup": "No hay Extensyvs en preparación",
+    "closed": "No hay Extensyvs cerrados"
   },
-  "emptyBody": "Cada Meenoe sustituye una reunión: los agentes defienden los mandatos y tú decides sobre una tarjeta."
+  "emptyBody": "Cada Extensyv sustituye una reunión: los agentes defienden los mandatos y tú decides sobre una tarjeta."
 }

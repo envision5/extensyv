@@ -1,5 +1,5 @@
-# Worker image with full-agent advocates: the Meenoe backend plus Node and the forked DeepSeek Harness build.
-#   docker build -f harness/Dockerfile.worker -t meenoe-worker .      (context: repository root)
+# Worker image with full-agent advocates: the Extensyv backend plus Node and the forked DeepSeek Harness build.
+#   docker build -f harness/Dockerfile.worker -t extensyv-worker .      (context: repository root)
 # The API image (backend/Dockerfile) stays small; only workers run agent processes.
 
 # ---- 1. the fork: upstream at the pinned tag + harness/patches
@@ -10,7 +10,7 @@ RUN corepack enable
 WORKDIR /opt/dsh
 COPY harness/UPSTREAM harness/patches/ /patches/
 RUN git clone --depth 1 --branch "$(cat /patches/UPSTREAM)" https://github.com/deepseek-ai/deepseek-harness . \
-    && git -c user.name=meenoe -c user.email=build@meenoe.invalid am /patches/*.patch
+    && git -c user.name=extensyv -c user.email=build@extensyv.invalid am /patches/*.patch
 RUN pnpm install --frozen-lockfile && pnpm run build:artifacts
 
 # ---- 2. the backend's Python environment
@@ -28,7 +28,7 @@ COPY --from=fork /opt/dsh /opt/dsh
 COPY --from=py /opt/venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 ENV=production RUN_WORKER=true \
     AGENT_ENGINE=harness HARNESS_ENTRY=/opt/dsh/apps/cli/lib/bin.js HARNESS_HOME=/agents
-RUN groupadd --system --gid 10001 meenoe && useradd --system --uid 10001 --gid meenoe --home-dir /agents meenoe \
+RUN groupadd --system --gid 10001 extensyv && useradd --system --uid 10001 --gid extensyv --home-dir /agents extensyv \
     && mkdir -p /agents && chown 10001:10001 /agents
 WORKDIR /app
 COPY backend/app ./app

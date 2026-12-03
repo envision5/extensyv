@@ -35,7 +35,7 @@ Activities tab with a poll, a course and a signature, and a ledger with 40-odd e
 | Time | What is on screen | On-screen text | Notes |
 |---|---|---|---|
 | 0:00–0:12 | The **Inbox**, the card waiting | *Meetings don't fail because people talk. They fail because there are too many of them.* | Product working in the first ten seconds. No logo, no "hi", no sign-in. |
-| 0:12–0:24 | The **Meenoe overview**: status, participants, and the quiet line under the title | *Nobody has to sit in a room for this one.* | The ghost line is the guide — one line, in the product's own voice. |
+| 0:12–0:24 | The **Extensyv overview**: status, participants, and the quiet line under the title | *Nobody has to sit in a room for this one.* | The ghost line is the guide — one line, in the product's own voice. |
 | 0:24–0:48 | The **Room**, the thread: *Sealed · done, Reveal · done, Evidence · done, Objections · done, Revision · done, Card*. Jump-cut between rounds. | *Each person writes a private mandate. Their agent argues from it, and cannot go past it.* | Do not film it live. Each round is one static screen. |
 | 0:48–1:02 | The **Room**, Bob's agent: Beta Corp for 12 months, because an 18-month term crosses his 12-month ceiling. Under it, *Show work · Full agent · 59s · 8 tools · 1 search*. | *The constraints are code, not a prompt.* | The "scare me" beat. Nobody in a slide deck can show you an agent that refused. |
 | 1:02–1:28 | The **card**: *No consensus. The agents split between the options below, and the choice is yours.* Then the strongest objection, the two options with their amounts, and *Where the agents split*. | *One card. Only when a decision needs a person.* | Scroll once, slowly, to the strongest objection. It cites sources; let it breathe. |
@@ -43,7 +43,7 @@ Activities tab with a poll, a course and a signature, and a ledger with 40-odd e
 | 1:40–2:00 | The **Ledger**: *Chain verified · 46 entries · head ead2…*, then scroll to *Card shown* and *Decision made*. | *And the exact card she saw, in a ledger anyone can verify.* | Press **Verify** if you want the verdict to move; the shot works either way. The entry count depends on the run: the point is the verdict. |
 | 2:00–2:10 | The **Activities** tab: the closed poll (*Price won · 66.7% · 2 votes*), the course (*1 of 2 passed*), the document (*1 of 2 signed*) | *A meeting can also teach, ask, or collect a signature.* | One scroll, no narration. The poll never closes the decision; that is the line on screen. |
 | 2:10–2:30 | An editor: `.kiro/specs/ledger-head-anchoring/requirements.md`, then `.kiro/steering/invariants.md`, then `.kiro/hooks/chain-guard.json` | *Spec-first in Kiro. Steering, hooks, and the spec in the repository.* | Three tabs, five seconds each. The "do not make me hunt for proof" shot. |
-| 2:30–2:38 | The Meenoe overview again | *Meenoe — solving meeting burnout with AI. github.com/…/meenoe* | End card. No music. |
+| 2:30–2:38 | The Extensyv overview again | *Extensyv — solving meeting burnout with AI. github.com/…/extensyv* | End card. No music. |
 
 ## Recording notes
 

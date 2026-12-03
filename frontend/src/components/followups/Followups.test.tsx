@@ -26,7 +26,7 @@ function show(ui: React.ReactElement) {
 const calls = (suffix: string) => fetchMock.mock.calls.filter(([p]) => String(p).endsWith(suffix))
 const lastBody = (suffix: string) => JSON.parse(String(calls(suffix).at(-1)![1].body))
 const poll = (over: Partial<Poll> = {}): Poll => ({
-  id: 'p1', meenoe_id: 'm1', flow_step_id: null, title: 'Which day for the review?', detail: '', kind: 'single',
+  id: 'p1', extensyv_id: 'm1', flow_step_id: null, title: 'Which day for the review?', detail: '', kind: 'single',
   options: [{ id: 'opt-1', label: 'Tuesday' }, { id: 'opt-2', label: 'Friday' }], max_choices: 1, secret: false, allow_change: true,
   show_progress: false, auto_close: true, rule: 'plurality', threshold: null, quorum: 0, status: 'open', closes_at: null, closed_at: null,
   closed_reason: '', created_by: 'alice', created_by_name: 'Alice Chen', created_at: '2026-01-01T00:00:00Z', content_hash: 'h'.repeat(64),
@@ -34,7 +34,7 @@ const poll = (over: Partial<Poll> = {}): Poll => ({
 })
 describe('polls', () => {
   it('lets a voter pick one option and cast it, and abstain when none is picked', async () => {
-    show(<PollCard poll={poll()} meenoeId="m1" isOwner={false} />)
+    show(<PollCard poll={poll()} extensyvId="m1" isOwner={false} />)
     expect(screen.getByTestId('vote-send')).toHaveTextContent('Abstain')
     await userEvent.click(screen.getByTestId('vote-opt-2'))
     expect(screen.getByTestId('vote-opt-2')).toHaveAttribute('aria-checked', 'true')
@@ -49,7 +49,7 @@ describe('polls', () => {
     const open = poll({ status: 'closed', closed_reason: 'all_voted', votes: [{ user_id: 'carol', name: 'Carol Okafor', options: ['opt-2'] }],
       result: { rule: 'plurality', kind: 'single', counts: { 'opt-1': 0, 'opt-2': 1 }, percent: { 'opt-1': 0, 'opt-2': 100 }, base: 1, turnout: 1, eligible: 3,
         abstained: 0, turnout_percent: 33.3, quorum: 0, quorum_met: true, winner: 'opt-2', selected: [], leaders: ['opt-2'], outcome: 'winner' } })
-    show(<PollCard poll={open} meenoeId="m1" isOwner={false} />)
+    show(<PollCard poll={open} extensyvId="m1" isOwner={false} />)
     expect(screen.getByTestId('poll-result')).toHaveTextContent('Friday won')
     expect(screen.getByTestId('poll-votes')).toHaveTextContent('Carol Okafor')
     expect(screen.queryByTestId('vote-form')).not.toBeInTheDocument()
@@ -58,26 +58,26 @@ describe('polls', () => {
     const tied = poll({ status: 'closed', closed_reason: 'owner', result: { rule: 'plurality', kind: 'single', counts: { 'opt-1': 1, 'opt-2': 1 },
       percent: { 'opt-1': 50, 'opt-2': 50 }, base: 2, turnout: 2, eligible: 3, abstained: 0, turnout_percent: 66.7, quorum: 0, quorum_met: true,
       winner: null, selected: [], leaders: ['opt-1', 'opt-2'], outcome: 'tie' } })
-    show(<PollCard poll={tied} meenoeId="m1" isOwner />)
+    show(<PollCard poll={tied} extensyvId="m1" isOwner />)
     expect(screen.getByTestId('poll-result')).toHaveTextContent(/Tied/)
     expect(screen.getByTestId('poll-result')).not.toHaveTextContent('won')
   })
   it('shows a secret ballot as secret and the owner who has not voted yet', () => {
-    show(<PollCard poll={poll({ secret: true, pending: [{ user_id: 'bob', name: 'Bob Rivera' }] })} meenoeId="m1" isOwner />)
+    show(<PollCard poll={poll({ secret: true, pending: [{ user_id: 'bob', name: 'Bob Rivera' }] })} extensyvId="m1" isOwner />)
     expect(screen.getAllByText('Secret ballot').length).toBeGreaterThan(0)
     expect(screen.getByTestId('poll-pending')).toHaveTextContent('Bob Rivera')
     expect(screen.getByText('Nobody sees how you voted, not even in the result.')).toBeInTheDocument()
   })
 })
 const sig = (over: Partial<SignatureRequest> = {}): SignatureRequest => ({
-  id: 's1', meenoe_id: 'm1', flow_step_id: null, title: 'Vendor policy', body: 'We adopt the policy.', body_hash: 'a'.repeat(64), source: 'text',
+  id: 's1', extensyv_id: 'm1', flow_step_id: null, title: 'Vendor policy', body: 'We adopt the policy.', body_hash: 'a'.repeat(64), source: 'text',
   ordered: false, status: 'open', due_at: null, created_by: 'alice', created_by_name: 'Alice Chen', created_at: '2026-01-01T00:00:00Z', closed_at: null,
   closed_reason: '', evidence_hash: null, is_signer: true, can_sign: true, my_state: 'pending', signed: 0,
   signers: [{ user_id: 'bob', name: 'Bob Rivera', role: 'Procurement', state: 'pending', at: null, typed_name: null, seal: null, reason: null }], ...over,
 })
 describe('signatures', () => {
   it('opens the sign button only when the typed name is the account name and the person says they mean it', async () => {
-    show(<SignatureCard r={sig()} meenoeId="m1" isOwner={false} />)
+    show(<SignatureCard r={sig()} extensyvId="m1" isOwner={false} />)
     await screen.findByText(/as it appears on your account: Bob Rivera/)  // the signed-in person has loaded
     const send = screen.getByTestId('sign-send')
     expect(send).toBeDisabled()
@@ -94,7 +94,7 @@ describe('signatures', () => {
   it('shows the document, who signed and no form to someone who cannot sign', () => {
     show(<SignatureCard r={sig({ can_sign: false, my_state: 'signed', signed: 1, status: 'completed', evidence_hash: 'e'.repeat(64),
       signers: [{ user_id: 'bob', name: 'Bob Rivera', role: '', state: 'signed', at: '2026-01-02T00:00:00Z', typed_name: 'Bob Rivera', seal: 'abc123', reason: null }] })}
-      meenoeId="m1" isOwner />)
+      extensyvId="m1" isOwner />)
     expect(screen.queryByTestId('sign-form')).not.toBeInTheDocument()
     expect(screen.getByTestId('signature-body')).toHaveTextContent('We adopt the policy.')
     expect(within(screen.getByTestId('signer')).getByText('Signed')).toBeInTheDocument()
@@ -102,7 +102,7 @@ describe('signatures', () => {
   })
 })
 const course = (over: Partial<Course> = {}): Course => ({
-  id: 'c1', meenoe_id: 'm1', flow_step_id: null, title: 'Vendor security', summary: '', status: 'published', pass_percent: 70, max_attempts: 2,
+  id: 'c1', extensyv_id: 'm1', flow_step_id: null, title: 'Vendor security', summary: '', status: 'published', pass_percent: 70, max_attempts: 2,
   require_modules: true, reveal: 'after_pass', due_at: null, published_at: null, closed_at: null, content_hash: 'c'.repeat(64), created_by: 'alice',
   created_by_name: 'Alice Chen', learners: ['bob'], graders: [], has_quiz: true, max_points: 2, is_grader: false, is_owner: false, is_learner: true,
   modules: [{ id: 'm1', title: 'Passwords', body: 'Use a manager.', minutes: 5 }], question_count: 2, suggested_questions: null, roster: null, stats: null,
@@ -116,7 +116,7 @@ const course = (over: Partial<Course> = {}): Course => ({
 })
 describe('courses', () => {
   it('gives a learner the lessons and the quiz, with no answer key, and submits what they chose', async () => {
-    show(<CourseCard course={course()} meenoeId="m1" />)
+    show(<CourseCard course={course()} extensyvId="m1" />)
     expect(screen.getByTestId('module-m1')).toHaveTextContent('Passwords')
     expect(screen.getByTestId('quiz-submit')).toBeDisabled()
     await userEvent.click(screen.getByTestId('choice-q1-a'))
@@ -127,7 +127,7 @@ describe('courses', () => {
     expect(lastBody('/courses/c1/attempts')).toEqual({ answers: { q1: ['a'], q2: 'A deceptive email.' } })
   })
   it('keeps the quiz closed until the modules are read', () => {
-    show(<CourseCard course={course({ mine: { ...course().mine!, modules_done: [], can_attempt: false } })} meenoeId="m1" />)
+    show(<CourseCard course={course({ mine: { ...course().mine!, modules_done: [], can_attempt: false } })} extensyvId="m1" />)
     expect(screen.queryByTestId('quiz-form')).not.toBeInTheDocument()
     expect(screen.getByText('Mark every module as read to open the quiz.')).toBeInTheDocument()
   })
@@ -138,7 +138,7 @@ describe('courses', () => {
       questions: [{ question_id: 'q1', answer: ['a'], max: 1, points: 1 }, { question_id: 'q2', answer: 'A deceptive email.', max: 1, points: null,
         suggestion: { points: 1, reason: 'Uses the key terms.' } }],
     }
-    show(<CourseCard course={course({ mine: null, is_learner: false, is_grader: true, is_owner: true, pending_grading: [pending], roster: [], attempts: [] })} meenoeId="m1" />)
+    show(<CourseCard course={course({ mine: null, is_learner: false, is_grader: true, is_owner: true, pending_grading: [pending], roster: [], attempts: [] })} extensyvId="m1" />)
     expect(screen.getByTestId('learner-answer')).toHaveTextContent('A deceptive email.')
     expect(screen.getByTestId('save-grades')).toBeDisabled()
     await userEvent.type(screen.getByTestId('points-q2'), '5')

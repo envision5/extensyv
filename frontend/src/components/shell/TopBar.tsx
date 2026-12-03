@@ -83,9 +83,9 @@ export default function TopBar({ me, rail, onToggleRail, onOpenNav, navOpen, onS
       </button>
       <Connection />
       {canCreate && (
-        <ButtonLink to="/meenoes/new" variant="primary" data-testid="new-meenoe" aria-label={t('shell.newMeenoe')} className="max-sm:w-8 max-sm:px-0 max-sm:pointer-coarse:w-11">
+        <ButtonLink to="/extensyvs/new" variant="primary" data-testid="new-extensyv" aria-label={t('shell.newExtensyv')} className="max-sm:w-8 max-sm:px-0 max-sm:pointer-coarse:w-11">
           <Plus aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-          <span className="max-sm:hidden">{t('shell.newMeenoe')}</span>
+          <span className="max-sm:hidden">{t('shell.newExtensyv')}</span>
         </ButtonLink>
       )}
     </header>

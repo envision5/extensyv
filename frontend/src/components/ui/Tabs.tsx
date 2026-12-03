@@ -45,7 +45,7 @@ export function UrlTabs({ param = 'tab', items, defaultValue, label, children, c
   )
 }
 
-/** Tabs that are routes (Meenoe overview / Room / Ledger, admin sections): real links, the URL is the state. */
+/** Tabs that are routes (Extensyv overview / Room / Ledger, admin sections): real links, the URL is the state. */
 export function LinkTabs({ label, items, className }: {
   label: string; className?: string
   items: { to: string; label: ReactNode; testid?: string; end?: boolean; count?: number }[]

@@ -4,7 +4,7 @@ What a security reviewer usually asks, and where the answer lives in the code.
 
 ## Identity and sessions
 
-- **No passwords in Meenoe.** Sign-in is OpenID Connect authorization code flow with PKCE (S256), state and
+- **No passwords in Extensyv.** Sign-in is OpenID Connect authorization code flow with PKCE (S256), state and
   nonce, against one configured issuer (`app/auth/oidc.py`). ID tokens are verified against the provider's JWKS:
   signature (asymmetric algorithms only), issuer, audience, `azp`, expiry, nonce. Keys are re-fetched once on an
   unknown `kid` (rotation).
@@ -24,7 +24,7 @@ What a security reviewer usually asks, and where the answer lives in the code.
 
 ## Authorization and tenancy
 
-- Every request runs in the session's active organization. Meenoe access goes through one check
+- Every request runs in the session's active organization. Extensyv access goes through one check
   (`require_participant` / `require_reader` in `app/api/deps.py`): same organization and a participant, or an
   admin/auditor for read-only records. Participants must be active members of the same organization.
 - Organization roles: owner, admin (manage members, settings, SCIM), member, auditor (read-only ledger and audit
@@ -34,13 +34,13 @@ What a security reviewer usually asks, and where the answer lives in the code.
   (admin- or SCIM-managed), never from the user.
 - Tests that prove the boundaries: `tests/test_enterprise.py::test_tenants_cannot_see_each_other`,
   `test_auditors_read_the_org_ledger_but_cannot_act`, `test_member_lifecycle_is_admin_only_and_audited`.
-- Second layer: PostgreSQL row-level security on every tenant table, enforced for the `meenoe_app` role the
+- Second layer: PostgreSQL row-level security on every tenant table, enforced for the `extensyv_app` role the
   API and workers use (`app/tenancy.py`, migrations `0002` and `0003`, `tests/test_rls.py`). That role is not a
   superuser, cannot bypass RLS, cannot run DDL, cannot update ledger rows and cannot update or delete audit rows.
-  Policy by `org_id`: meenoe, ledgerevent, audit_events, scim_groups, llm_usage, org_llm_configs, webhooks,
+  Policy by `org_id`: extensyv, ledgerevent, audit_events, scim_groups, llm_usage, org_llm_configs, webhooks,
   webhook_deliveries, action_items, action_item_reminders, format_entries, format_outcomes, documents,
   document_chunks, checkins, guest_grants, magic_link_tokens, representation_ratings, decision_outcomes and the
-  integration_* tables. Policy through the row's Meenoe: mandate, decision, card, deliberationmessage, commitment,
+  integration_* tables. Policy through the row's Extensyv: mandate, decision, card, deliberationmessage, commitment,
   signoff, votes. Without RLS (identity and platform tables, never tenant content): organizations, users,
   memberships, identities, auth_sessions, login_states, scim_tokens, user_keys, jobs, leases, counters,
   email_outbox, busidentity. Pre-authentication lookups (guest magic links, the integration OAuth callback, Slack
@@ -54,7 +54,7 @@ rate limited). A token can only see and change its own organization's membership
 
 ## Data protection
 
-- Decision ledger and security audit log are append-only, SHA-256 hash-chained (per Meenoe and per organization),
+- Decision ledger and security audit log are append-only, SHA-256 hash-chained (per Extensyv and per organization),
   with appends serialised across replicas by PostgreSQL advisory locks. The ORM refuses updates and deletes; any
   raw edit, and any deletion from the middle of a chain, is detected by `verify`. `python -m app.cli verify-ledgers`
   checks every chain.
@@ -68,15 +68,15 @@ rate limited). A token can only see and change its own organization's membership
   and an append to such a chain is refused instead of re-anchoring it. Chains written before heads existed are anchored
   once and explicitly: by migration 0004 in production, by `init_db` on development databases, or by
   `python -m app.cli anchor-chains`.
-- A whole chain cannot be removed quietly either. Each Meenoe is registered in its organization's audit chain when it is
-  created, and a purge writes `meenoe_purged`. `verify` reports `missing` for a Meenoe with no ledger events at all,
-  `meenoe_removed` when the audit chain registered a Meenoe that is gone without a purge, and `unregistered` for a
-  Meenoe the audit chain never registered (what a wiped audit chain looks like). A purge writes `meenoe_purged` before
-  it deletes anything, so verifying mid-purge is clean; if the delete fails it writes `meenoe_purge_failed`, and a
-  later removal of that Meenoe is still reported. A Meenoe younger than two minutes is
-  exempt, because its row is committed just before its first events. Deleting a Meenoe's rows, its ledger and its head
-  therefore contradicts the audit chain, and deleting the audit chain contradicts the Meenoes that remain.
-- What is still outside the database's own reach: removing every trace at once (the organization, all its Meenoes,
+- A whole chain cannot be removed quietly either. Each Extensyv is registered in its organization's audit chain when it is
+  created, and a purge writes `extensyv_purged`. `verify` reports `missing` for an Extensyv with no ledger events at all,
+  `extensyv_removed` when the audit chain registered an Extensyv that is gone without a purge, and `unregistered` for a
+  Extensyv the audit chain never registered (what a wiped audit chain looks like). A purge writes `extensyv_purged` before
+  it deletes anything, so verifying mid-purge is clean; if the delete fails it writes `extensyv_purge_failed`, and a
+  later removal of that Extensyv is still reported. An Extensyv younger than two minutes is
+  exempt, because its row is committed just before its first events. Deleting an Extensyv's rows, its ledger and its head
+  therefore contradicts the audit chain, and deleting the audit chain contradicts the Extensyvs that remain.
+- What is still outside the database's own reach: removing every trace at once (the organization, all its Extensyvs,
   ledgers, the audit chain and every head). Only a value stored elsewhere covers that, which is why `verify` returns
   `length` and `head`; pin them in a system the database administrator does not control. Both gaps above were found by
   adversarial review of the running system; specified in `.kiro/specs/ledger-head-anchoring`.
@@ -110,13 +110,13 @@ refused. A match holds the step and a person either does it (`human_does`) or ap
   data and deleted when they are erased. The table has row-level security (migration `0005`).
 
 ## Follow-through, pings, prep and setup
-Follow-through flows are anchored to the ledger event that authorized them. Replying to a card in WhatsApp or SMS needs a per-channel `reply` privilege, a stakes cap and a recommendation card, and the ledger keeps the channel and a hash of the exact text shown. Voice only notifies. The prep assistant writes a mandate only when its person confirms, and never locks it; its transcripts are sealed with the person's key and audio is not stored. Read-only mail access is opt-in per Meenoe and keeps previews only. A setup draft creates nothing, a suggested limit must quote the owner, and only people who can deliberate can be invited. Recurring Meenoes never carry a mandate. A shadow Meenoe is never acted on and records what the real meeting decided once, with no UPDATE grant. All of these tables have row-level security (migrations `0006` to `0011`).
+Follow-through flows are anchored to the ledger event that authorized them. Replying to a card in WhatsApp or SMS needs a per-channel `reply` privilege, a stakes cap and a recommendation card, and the ledger keeps the channel and a hash of the exact text shown. Voice only notifies. The prep assistant writes a mandate only when its person confirms, and never locks it; its transcripts are sealed with the person's key and audio is not stored. Read-only mail access is opt-in per Extensyv and keeps previews only. A setup draft creates nothing, a suggested limit must quote the owner, and only people who can deliberate can be invited. Recurring Extensyvs never carry a mandate. A shadow Extensyv is never acted on and records what the real meeting decided once, with no UPDATE grant. All of these tables have row-level security (migrations `0006` to `0011`).
 ## Polls, courses and signatures
-Built-in follow-up actions are done by people and recorded in the Meenoe's ledger. They are created by the Meenoe's owner (or by a flow step the owner accepted) in a started Meenoe that is not a shadow, and they act only on people of that Meenoe, so a guest with a grant can vote, learn or sign and nobody outside can be reached.
+Built-in follow-up actions are done by people and recorded in the Extensyv's ledger. They are created by the Extensyv's owner (or by a flow step the owner accepted) in a started Extensyv that is not a shadow, and they act only on people of that Extensyv, so a guest with a grant can vote, learn or sign and nobody outside can be reached.
 - **Voting.** `polls.cast` takes the voter's own id and nothing else, so nobody can vote for someone else, and a test fails if any module under `agents/`, `orchestrator/` or `llm/` imports the poll, course or signature services. A poll is advisory and never closes a decision. A secret ballot is sealed with the voter's key and never reaches the ledger or the result (only counts do); a person who is erased leaves a ballot nobody can open again. A tie is reported as a tie.
 - **Courses.** Choice questions are graded by code from the key the owner wrote; free-text answers wait for a person and nobody grades their own attempt. An agent may suggest points and draft questions, but a suggestion is stored apart and counts for nothing until a person grades or accepts it. The answer key never enters an agent's context or the ledger, and a learner sees it only when the course's `reveal` setting allows. Published content is frozen and hashed, so a grade always refers to the exact questions the learner saw.
 - **Signatures.** This is a simple electronic signature: the signer's own signed-in account, their typed name, a statement of intent and the hash of the exact text they were shown, under a keyed seal. A signature is never updated: the ORM refuses it and the application role has no UPDATE on the signed columns (the name, the seal, the hash and the moment). The one exception is a column, not a row: erasing a person removes the free-text reason of a decline, so the application role may update that column and nothing else. `verify` recomputes the text hash and every seal and compares them with the ledger, so an edited or removed signature is reported. It is not a qualified signature (eIDAS) and does not replace one where the law asks for it. A signature step in a flow always carries the reserved class `sign_document`, so it is never accepted automatically and is done by a person.
-- **Erasure and export.** Erasing a person removes their ballots, their quiz answers and the feedback they wrote as a grader. Their signatures stay, because the other signers rely on the record; only a free-text reason for declining is removed. A person's export lists their ballots, attempts and signatures. Purging a Meenoe removes all of it.
+- **Erasure and export.** Erasing a person removes their ballots, their quiz answers and the feedback they wrote as a grader. Their signatures stay, because the other signers rely on the record; only a free-text reason for declining is removed. A person's export lists their ballots, attempts and signatures. Purging an Extensyv removes all of it.
 - The tables have row-level security (migration `0014`).
 ## Models and voice
 An administrator can give each kind of model call its own model, set the temperature and wait time, and choose the speech to text and text to speech services for voice mode (`/api/org/ai`). Their addresses must be public https (the same SSRF check as webhooks and the model provider, repeated at use). Their keys are encrypted with the organization's key, never returned, and left out of the audit log, which records the model names and which fields changed. The platform's own speech key is only ever sent to the platform's own address. Voice can be switched off for the whole organization. Several providers can be added (`/api/org/ai/providers`), each an OpenAI-compatible API or an Ollama server. Their addresses pass the same outbound check as webhooks (public https, again at use) and their keys are encrypted and never returned. The models an organization offers are chosen from what a provider reports (`/discover`). Members can pick, for their own agent, only a text model the administrator marked as offered. The pick belongs to the mandate: it cannot change after the lock and the ledger records the model and its provider at the lock. Tables `ai_providers` and `ai_models` have row-level security (migration `0013`).

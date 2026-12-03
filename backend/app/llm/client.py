@@ -20,7 +20,7 @@ from pydantic import BaseModel, ValidationError
 
 from ..config import Settings, get_settings
 
-log = logging.getLogger("meenoe.llm")
+log = logging.getLogger("extensyv.llm")
 T = TypeVar("T", bound=BaseModel)
 
 

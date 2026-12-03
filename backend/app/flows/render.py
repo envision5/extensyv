@@ -1,5 +1,5 @@
-"""Placeholders in step titles and parameters: `{{decision.title}}`, `{{decision.option.amount}}`, `{{meenoe.title}}`,
-`{{steps.summary.body}}`. `decision.*` and `meenoe.*` are filled when the flow is proposed, `steps.*` when the step runs."""
+"""Placeholders in step titles and parameters: `{{decision.title}}`, `{{decision.option.amount}}`, `{{extensyv.title}}`,
+`{{steps.summary.body}}`. `decision.*` and `extensyv.*` are filled when the flow is proposed, `steps.*` when the step runs."""
 from __future__ import annotations
 import re
 from typing import Any

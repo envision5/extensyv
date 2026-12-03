@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Clock, Mail, UserPlus, UserRoundX } from 'lucide-react'
 import { api, isMissing, optional } from '../../api/client'
 import { day, fullDate, type Tone } from '../../lib/format'
-import type { Guest, Meenoe } from '../../types'
+import type { Guest, Extensyv } from '../../types'
 import {
   Avatar, Badge, Button, ConfirmButton, Dialog, EmptyState, ErrorNote, Field, Input, PanelHeader, Select, SkeletonList, Tooltip, useToast,
 } from '../ui'
@@ -17,14 +17,14 @@ export function GuestChip() {
 
 const STATUS_TONE: Record<Guest['status'], Tone> = { active: 'success', revoked: 'neutral', expired: 'warning' }
 
-/** The guest grants of a Meenoe, for its owner and admins only (the endpoint is owner/admin-only; elsewhere use
+/** The guest grants of an Extensyv, for its owner and admins only (the endpoint is owner/admin-only; elsewhere use
  * `participants[].is_guest`). Hidden on servers without the endpoint. */
-export function useGuests(meenoeId: string, enabled = true) {
-  const q = useQuery({ queryKey: ['guests', meenoeId], queryFn: () => api.guests(meenoeId), enabled, ...optional })
+export function useGuests(extensyvId: string, enabled = true) {
+  const q = useQuery({ queryKey: ['guests', extensyvId], queryFn: () => api.guests(extensyvId), enabled, ...optional })
   return { ...q, missing: isMissing(q.error) || (q.error as { status?: number } | null)?.status === 403 }
 }
 
-function InviteDialog({ m, open, onClose }: { m: Meenoe; open: boolean; onClose: () => void }) {
+function InviteDialog({ m, open, onClose }: { m: Extensyv; open: boolean; onClose: () => void }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const toast = useToast()
@@ -38,7 +38,7 @@ function InviteDialog({ m, open, onClose }: { m: Meenoe; open: boolean; onClose:
       toast(t('guests.invited', { email: g.email ?? email }), 'success')
       setEmail(''); setName(''); setDays('')
       qc.invalidateQueries({ queryKey: ['guests', m.id] })
-      qc.invalidateQueries({ queryKey: ['meenoe', m.id] })
+      qc.invalidateQueries({ queryKey: ['extensyv', m.id] })
       onClose()
     },
   })
@@ -70,8 +70,8 @@ function InviteDialog({ m, open, onClose }: { m: Meenoe; open: boolean; onClose:
   )
 }
 
-/** Guests of a Meenoe: who, what they may do, until when; revoke and resend the sign-in link. */
-export function GuestPanel({ m, canManage }: { m: Meenoe; canManage: boolean }) {
+/** Guests of an Extensyv: who, what they may do, until when; revoke and resend the sign-in link. */
+export function GuestPanel({ m, canManage }: { m: Extensyv; canManage: boolean }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const toast = useToast()
@@ -81,7 +81,7 @@ export function GuestPanel({ m, canManage }: { m: Meenoe; canManage: boolean }) 
     mutationFn: (uid: string) => api.revokeGuest(m.id, uid),
     onSuccess: () => toast(t('guests.revoked'), 'success'),
     onError: (e) => toast((e as Error).message, 'danger'),
-    onSettled: () => { qc.invalidateQueries({ queryKey: ['guests', m.id] }); qc.invalidateQueries({ queryKey: ['meenoe', m.id] }) },
+    onSettled: () => { qc.invalidateQueries({ queryKey: ['guests', m.id] }); qc.invalidateQueries({ queryKey: ['extensyv', m.id] }) },
   })
   const resend = useMutation({
     mutationFn: (uid: string) => api.resendGuestLink(m.id, uid),

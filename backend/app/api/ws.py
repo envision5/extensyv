@@ -16,7 +16,7 @@ from ..services.errors import ServiceError
 from .deps import load_auth, origin_allowed
 
 router = APIRouter()
-log = logging.getLogger("meenoe.ws")
+log = logging.getLogger("extensyv.ws")
 REVALIDATE_SECONDS = 30.0
 
 
@@ -28,7 +28,7 @@ def _auth(token: str | None):  # noqa: ANN202
 @router.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     """Push channel, authenticated by the session cookie. Server -> client: message, decision_updated,
-    card_created, card_updated, meenoe_updated, ledger_event. Client -> server: {"type":"post","decision_id",
+    card_created, card_updated, extensyv_updated, ledger_event. Client -> server: {"type":"post","decision_id",
     "content","kind"} posts as a human. The session is re-checked periodically and on every post."""
     token = ws.cookies.get(get_settings().cookie_name)
     auth = _auth(token)
@@ -61,7 +61,7 @@ async def ws_endpoint(ws: WebSocket):
                         d = s.get(Decision, decision_id)
                         if not d:
                             raise KeyError("decision_id")
-                        require_participant(s, d.meenoe_id, current)
+                        require_participant(s, d.extensyv_id, current)
                     msg = await messages.post_human(get_runtime(), user_id=user_id, decision_id=decision_id,
                                                     content=str(data.get("content", ""))[:4000],
                                                     kind=data.get("kind", "directive"))

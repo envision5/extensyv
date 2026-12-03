@@ -111,7 +111,7 @@ def make_ctx() -> DeliberationContext:
     opts = [Option(id="a", label="A", amount=100.0, term_months=6), Option(id="b", label="B", amount=200.0)]
     m = MandateView("alice", "Alice", "decider", {"priorities": ["cost"]}, [], {})
     return DeliberationContext(
-        meenoe_id="m", title="T", objective="", agenda=[], constraints=[], owner_id="alice", decision_id="d",
+        extensyv_id="m", title="T", objective="", agenda=[], constraints=[], owner_id="alice", decision_id="d",
         decision_title="D", decision_description="", decision_type="approval", decider_id="alice", deadline="",
         iteration=1, options=opts, mandates={"alice": m}, names={"alice": "Alice"}, messages=[],
         llm=MockClient(), settings=Settings(_env_file=None))

@@ -25,23 +25,23 @@ function invalidate(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ['outcome'] })
 }
 
-/** Create or edit an action item. Owners pick among the Meenoe's participants and decisions. */
-export function ActionItemDialog({ open, onClose, meenoeId, item, meenoeChoices }: {
-  open: boolean; onClose: () => void; meenoeId?: string; item?: ActionItem
-  /** on the global page: the Meenoes the new item can belong to */
-  meenoeChoices?: { id: string; title: string }[]
+/** Create or edit an action item. Owners pick among the Extensyv's participants and decisions. */
+export function ActionItemDialog({ open, onClose, extensyvId, item, extensyvChoices }: {
+  open: boolean; onClose: () => void; extensyvId?: string; item?: ActionItem
+  /** on the global page: the Extensyvs the new item can belong to */
+  extensyvChoices?: { id: string; title: string }[]
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const toast = useToast()
-  const [mid, setMid] = useState(meenoeId ?? item?.meenoe_id ?? meenoeChoices?.[0]?.id ?? '')
+  const [mid, setMid] = useState(extensyvId ?? item?.extensyv_id ?? extensyvChoices?.[0]?.id ?? '')
   const [title, setTitle] = useState(item?.title ?? '')
   const [detail, setDetail] = useState(item?.detail ?? '')
   const [owner, setOwner] = useState(item?.owner_id ?? '')
   const [due, setDue] = useState(toDateInput(item?.due_date))
   const [decision, setDecision] = useState(item?.decision_id ?? '')
-  useEffect(() => { if (!mid && meenoeChoices?.length) setMid(meenoeChoices[0].id) }, [mid, meenoeChoices])
-  const meenoe = useQuery({ queryKey: ['meenoe', mid], queryFn: () => api.meenoe(mid), enabled: open && !!mid })
+  useEffect(() => { if (!mid && extensyvChoices?.length) setMid(extensyvChoices[0].id) }, [mid, extensyvChoices])
+  const extensyv = useQuery({ queryKey: ['extensyv', mid], queryFn: () => api.extensyv(mid), enabled: open && !!mid })
   const save = useMutation({
     mutationFn: () => {
       if (item) {
@@ -53,7 +53,7 @@ export function ActionItemDialog({ open, onClose, meenoeId, item, meenoeChoices 
     },
     onSuccess: () => { invalidate(qc); toast(item ? t('actions.saved') : t('actions.created'), 'success'); onClose() },
   })
-  const people = meenoe.data?.participants ?? []
+  const people = extensyv.data?.participants ?? []
   return (
     <Dialog
       open={open} onClose={onClose} title={item ? t('actions.edit') : t('actions.new')}
@@ -65,10 +65,10 @@ export function ActionItemDialog({ open, onClose, meenoeId, item, meenoeChoices 
       </>}
     >
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (title.trim() && mid) save.mutate() }}>
-        {!item && !meenoeId && (
-          <Field label={t('actions.meenoe')}>
-            <Select value={mid} onChange={(e) => setMid(e.target.value)} data-testid="action-meenoe">
-              {(meenoeChoices ?? []).map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
+        {!item && !extensyvId && (
+          <Field label={t('actions.extensyv')}>
+            <Select value={mid} onChange={(e) => setMid(e.target.value)} data-testid="action-extensyv">
+              {(extensyvChoices ?? []).map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}
             </Select>
           </Field>
         )}
@@ -83,11 +83,11 @@ export function ActionItemDialog({ open, onClose, meenoeId, item, meenoeChoices 
           </Field>
           <Field label={t('actions.due')} optional><Input type="date" value={due} onChange={(e) => setDue(e.target.value)} data-testid="action-due" /></Field>
         </div>
-        {!item && (meenoe.data?.decision_summaries.length ?? 0) > 0 && (
+        {!item && (extensyv.data?.decision_summaries.length ?? 0) > 0 && (
           <Field label={t('actions.decision')} optional>
             <Select value={decision} onChange={(e) => setDecision(e.target.value)}>
               <option value="">{t('actions.noDecision')}</option>
-              {meenoe.data!.decision_summaries.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+              {extensyv.data!.decision_summaries.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
             </Select>
           </Field>
         )}
@@ -117,12 +117,12 @@ export function TrackerLink({ a }: { a: ActionItem }) {
 }
 
 /** Action items as a table: owner, due (overdue in bold with a label), status; accept or dismiss agent proposals;
- * edit, reassign and change status where allowed (owner of the Meenoe: everything; assignee: the status). */
-export function ActionItemsTable({ rows, loading, error, onRetry, me, ownerOf, showMeenoe, empty, caption }: {
+ * edit, reassign and change status where allowed (owner of the Extensyv: everything; assignee: the status). */
+export function ActionItemsTable({ rows, loading, error, onRetry, me, ownerOf, showExtensyv, empty, caption }: {
   rows: ActionItem[] | undefined; loading?: boolean; error?: unknown; onRetry?: () => void; me: string
-  /** who owns the Meenoe an item belongs to (they may change anything) */
-  ownerOf: (meenoeId: string) => string | undefined
-  showMeenoe?: boolean; empty?: ReactNode; caption?: string
+  /** who owns the Extensyv an item belongs to (they may change anything) */
+  ownerOf: (extensyvId: string) => string | undefined
+  showExtensyv?: boolean; empty?: ReactNode; caption?: string
 }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
@@ -144,7 +144,7 @@ export function ActionItemsTable({ rows, loading, error, onRetry, me, ownerOf, s
             <TrackerLink a={a} />
           </span>
           {a.detail && <span className="mt-0.5 line-clamp-1 block text-sm text-muted">{a.detail}</span>}
-          {showMeenoe && a.meenoe_title && <Link to={`/meenoes/${a.meenoe_id}/actions`} className="block truncate text-sm text-muted hover:text-fg">{a.meenoe_title}</Link>}
+          {showExtensyv && a.extensyv_title && <Link to={`/extensyvs/${a.extensyv_id}/actions`} className="block truncate text-sm text-muted hover:text-fg">{a.extensyv_title}</Link>}
         </div>
       ),
     },
@@ -172,7 +172,7 @@ export function ActionItemsTable({ rows, loading, error, onRetry, me, ownerOf, s
     {
       id: 'status', header: t('actions.col.status'), width: '9.5rem', sort: (a) => a.status,
       cell: (a) => {
-        const canStatus = ownerOf(a.meenoe_id) === me || a.owner_id === me
+        const canStatus = ownerOf(a.extensyv_id) === me || a.owner_id === me
         if (!canStatus || a.proposed) return <Badge tone={STATUS_TONE[a.status]}>{t(`actions.status.${a.status}`)}</Badge>
         return (
           <Select
@@ -187,7 +187,7 @@ export function ActionItemsTable({ rows, loading, error, onRetry, me, ownerOf, s
     {
       id: 'act', header: <span className="sr-only">{t('common.actions')}</span>, width: '11rem', align: 'right',
       cell: (a) => {
-        const owner = ownerOf(a.meenoe_id) === me
+        const owner = ownerOf(a.extensyv_id) === me
         if (!owner) return null
         return (
           <span className="flex justify-end gap-1">

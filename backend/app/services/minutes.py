@@ -1,4 +1,4 @@
-"""Formal minutes of a Meenoe and written resolutions of single decisions, as HTML or PDF (fpdf2).
+"""Formal minutes of an Extensyv and written resolutions of single decisions, as HTML or PDF (fpdf2).
 
 Everything comes from the database and the hash-chained ledger: attendees and their authority, notice given,
 quorum, each motion with its rule, the vote by name, the result and resolution text, sign-offs, dissent notes
@@ -12,7 +12,7 @@ from typing import Any
 from sqlmodel import Session, select
 
 from .. import crypto
-from ..models import Decision, Mandate, Meenoe, Organization, Signoff, User
+from ..models import Decision, Mandate, Extensyv, Organization, Signoff, User
 from ..util import iso, to_utc
 from . import governance, ledger
 from .errors import Invalid
@@ -84,11 +84,11 @@ def decision_record(s: Session, d: Decision, names: dict[str, str]) -> dict[str,
     }
 
 
-def meenoe_record(s: Session, m: Meenoe) -> dict[str, Any]:
+def extensyv_record(s: Session, m: Extensyv) -> dict[str, Any]:
     from .orgs import functional_roles
     org = s.get(Organization, m.org_id)
-    mandates = s.exec(select(Mandate).where(Mandate.meenoe_id == m.id).order_by(Mandate.created_at)).all()
-    decisions = s.exec(select(Decision).where(Decision.meenoe_id == m.id).order_by(Decision.created_at)).all()
+    mandates = s.exec(select(Mandate).where(Mandate.extensyv_id == m.id).order_by(Mandate.created_at)).all()
+    decisions = s.exec(select(Decision).where(Decision.extensyv_id == m.id).order_by(Decision.created_at)).all()
     users = {u.id: u for u in s.exec(select(User).where(User.id.in_([x.user_id for x in mandates]))).all()}
     names = {uid: u.name for uid, u in users.items()}
     names.update(_names(s, {d.decider_id for d in decisions} - set(names)))
@@ -257,10 +257,10 @@ def resolution_pdf(rec: dict[str, Any], d: dict[str, Any]) -> bytes:
 
 
 # ----------------------------------------------------------------------------------------------- entry points
-def render_minutes(s: Session, m: Meenoe, fmt: str) -> tuple[bytes, str]:
+def render_minutes(s: Session, m: Extensyv, fmt: str) -> tuple[bytes, str]:
     if fmt not in FORMATS:
         raise Invalid("format must be pdf or html")
-    rec = meenoe_record(s, m)
+    rec = extensyv_record(s, m)
     if fmt == "html":
         return minutes_html(rec).encode(), "text/html; charset=utf-8"
     return minutes_pdf(rec), "application/pdf"
@@ -269,8 +269,8 @@ def render_minutes(s: Session, m: Meenoe, fmt: str) -> tuple[bytes, str]:
 def render_resolution(s: Session, d: Decision, fmt: str) -> tuple[bytes, str]:
     if fmt not in FORMATS:
         raise Invalid("format must be pdf or html")
-    m = s.get(Meenoe, d.meenoe_id)
-    rec = meenoe_record(s, m)
+    m = s.get(Extensyv, d.extensyv_id)
+    rec = extensyv_record(s, m)
     dr = next(x for x in rec["decisions"] if x["id"] == d.id)
     if fmt == "html":
         return resolution_html(rec, dr).encode(), "text/html; charset=utf-8"

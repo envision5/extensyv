@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-# Meenoe: where things live
+# Extensyv: where things live
 
 ```
 backend/app/

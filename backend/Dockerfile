@@ -1,8 +1,8 @@
-# Production image for the Meenoe API and worker.
-#   docker build -t meenoe-backend backend/
-#   API:     docker run meenoe-backend                      (RUN_WORKER=false by default in this image)
-#   worker:  docker run meenoe-backend python -m app.worker
-#   migrate: docker run meenoe-backend alembic upgrade head
+# Production image for the Extensyv API and worker.
+#   docker build -t extensyv-backend backend/
+#   API:     docker run extensyv-backend                      (RUN_WORKER=false by default in this image)
+#   worker:  docker run extensyv-backend python -m app.worker
+#   migrate: docker run extensyv-backend alembic upgrade head
 FROM python:3.12-slim AS build
 WORKDIR /src
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -13,7 +13,7 @@ RUN python -m venv /opt/venv && /opt/venv/bin/pip install .
 FROM python:3.12-slim
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     ENV=production RUN_WORKER=false
-RUN groupadd --system --gid 10001 meenoe && useradd --system --uid 10001 --gid meenoe --no-create-home meenoe
+RUN groupadd --system --gid 10001 extensyv && useradd --system --uid 10001 --gid extensyv --no-create-home extensyv
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
 COPY --chown=root:root app ./app

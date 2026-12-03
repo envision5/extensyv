@@ -21,7 +21,7 @@ describe('api client', () => {
     vi.stubGlobal('fetch', fetchMock)
     go = vi.spyOn(browser, 'go').mockImplementation(() => {})
     setCsrfToken(null)
-    window.history.replaceState(null, '', '/meenoes/m1?decision=d1')
+    window.history.replaceState(null, '', '/extensyvs/m1?decision=d1')
   })
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -30,7 +30,7 @@ describe('api client', () => {
 
   it('turns an unreachable server into an ApiError with status 0 and a readable message', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    const err = await api.meenoes().catch((e) => e)
+    const err = await api.extensyvs().catch((e) => e)
     expect(err).toBeInstanceOf(ApiError)
     expect(err.status).toBe(0)
     expect(err.message).toMatch(/could not reach the server/i)
@@ -40,7 +40,7 @@ describe('api client', () => {
     await api.me()
     await api.start('m1')
     const [path, init] = fetchMock.mock.calls[1]
-    expect(path).toBe('/api/meenoes/m1/start')
+    expect(path).toBe('/api/extensyvs/m1/start')
     expect(init.method).toBe('POST')
     expect(init.credentials).toBe('same-origin')
     expect(init.headers['X-CSRF-Token']).toBe('csrf-123')
@@ -50,14 +50,14 @@ describe('api client', () => {
   it('does not send the CSRF token on GET', async () => {
     setCsrfToken('csrf-123')
     fetchMock.mockResolvedValueOnce(json(200, []))
-    await api.meenoes()
+    await api.extensyvs()
     expect(fetchMock.mock.calls[0][1].headers['X-CSRF-Token']).toBeUndefined()
   })
 
   it('sends someone whose session ended to the login page, returning here afterwards', async () => {
     fetchMock.mockResolvedValueOnce(json(401, { detail: 'Sign in required' }))
-    await expect(api.meenoes()).rejects.toMatchObject({ status: 401, message: 'Sign in required' })
-    expect(go).toHaveBeenCalledWith(`/login?return_to=${encodeURIComponent('/meenoes/m1?decision=d1')}`)
+    await expect(api.extensyvs()).rejects.toMatchObject({ status: 401, message: 'Sign in required' })
+    expect(go).toHaveBeenCalledWith(`/login?return_to=${encodeURIComponent('/extensyvs/m1?decision=d1')}`)
   })
 
   it('lets the auth gate handle a 401 from /api/me itself', async () => {

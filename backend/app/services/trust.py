@@ -4,7 +4,7 @@
   took part gets a rating request: "Did your agent represent you?" (1-5, plus an optional note on what it got wrong,
   sealed with crypto.seal so only the person can read it and erasure shreds it).
 - `record_outcome` compares the final decision with the card's recommendation and each agent's final ranking, and
-  estimates the human time the Meenoe returned.
+  estimates the human time the Extensyv returned.
 - Suggestions turn low ratings, notes and mismatches (the agent ranked X first, the person chose Y) into mandate
   edits: a deterministic heuristic, rewritten by the organization's model when one is configured.
 """
@@ -29,7 +29,7 @@ from ..models import (
     DecisionOutcome,
     DeliberationMessage,
     Mandate,
-    Meenoe,
+    Extensyv,
     RepresentationRating,
     User,
     Vote,
@@ -38,7 +38,7 @@ from ..util import iso, to_utc, utcnow
 from . import app_settings, hooks
 from .errors import Conflict, Invalid, NotFound
 
-log = logging.getLogger("meenoe.trust")
+log = logging.getLogger("extensyv.trust")
 FINAL = ("decided", "failed")
 LOW_SCORE = 2
 
@@ -101,7 +101,7 @@ def _closed_at(s: Session, d: Decision) -> datetime:
     return to_utc(last) if last else utcnow()
 
 
-def compute_outcome(s: Session, d: Decision, m: Meenoe) -> DecisionOutcome:
+def compute_outcome(s: Session, d: Decision, m: Extensyv) -> DecisionOutcome:
     rankings = final_rankings(s, d.id)
     chosen = d.chosen_option_id if d.status == "decided" else None
     recommended = _recommended(s, d)
@@ -114,12 +114,12 @@ def compute_outcome(s: Session, d: Decision, m: Meenoe) -> DecisionOutcome:
     started = to_utc(first) if first else to_utc(d.created_at)
     minutes = max(0.0, (_closed_at(s, d) - started).total_seconds() / 60)
     interventions, actions = _human_activity(s, d)
-    participants = len(s.exec(select(Mandate.id).where(Mandate.meenoe_id == m.id)).all())
-    n_decisions = max(1, len(s.exec(select(Decision.id).where(Decision.meenoe_id == m.id)).all()))
-    # one meeting covered all its decisions. A shadow Meenoe replaced nothing: the real meeting still happened.
+    participants = len(s.exec(select(Mandate.id).where(Mandate.extensyv_id == m.id)).all())
+    n_decisions = max(1, len(s.exec(select(Decision.id).where(Decision.extensyv_id == m.id)).all()))
+    # one meeting covered all its decisions. A shadow Extensyv replaced nothing: the real meeting still happened.
     replaced = 0.0 if m.shadow else participants * (m.duration_minutes or 0) / n_decisions
     spent = actions * app_settings.for_org(m.org_id, "trust_minutes_per_action")
-    return DecisionOutcome(org_id=m.org_id, meenoe_id=m.id, decision_id=d.id, outcome=d.status,
+    return DecisionOutcome(org_id=m.org_id, extensyv_id=m.id, decision_id=d.id, outcome=d.status,
                            recommended_option_id=recommended, chosen_option_id=chosen,
                            matched_recommendation=bool(chosen and recommended and chosen == recommended),
                            per_agent=per_agent, iterations=d.iteration, minutes_to_decision=round(minutes, 2),
@@ -132,12 +132,12 @@ def record_outcome(decision_id: str) -> DecisionOutcome | None:
     """Compute (or recompute) the outcome of a closed decision. Returns None while the decision is open."""
     with tenancy.as_tenant(None), session_scope() as s:  # platform lookup: which organization owns it
         d = s.get(Decision, decision_id)
-        m = s.get(Meenoe, d.meenoe_id) if d else None
+        m = s.get(Extensyv, d.extensyv_id) if d else None
         org_id = m.org_id if m else None
     if org_id is None:
         return None
     with tenancy.as_tenant(org_id), session_scope() as s:
-        d, m = s.get(Decision, decision_id), s.get(Meenoe, d.meenoe_id)
+        d, m = s.get(Decision, decision_id), s.get(Extensyv, d.extensyv_id)
         if d.status not in FINAL:
             return None
         fresh = compute_outcome(s, d, m)
@@ -155,13 +155,13 @@ def record_outcome(decision_id: str) -> DecisionOutcome | None:
         return row
 
 
-def _request_ratings(s: Session, d: Decision, m: Meenoe) -> int:
+def _request_ratings(s: Session, d: Decision, m: Extensyv) -> int:
     """Pending rating rows for every human whose agent took part (no commit)."""
     have = set(s.exec(select(RepresentationRating.user_id).where(RepresentationRating.decision_id == d.id)).all())
     humans = {u.id for u in s.exec(select(User).where(User.id.in_(_agents_in(s, d.id) or {""}))).all()}
     new = humans - have
     for uid in sorted(new):
-        s.add(RepresentationRating(org_id=m.org_id, meenoe_id=m.id, decision_id=d.id, user_id=uid))
+        s.add(RepresentationRating(org_id=m.org_id, extensyv_id=m.id, decision_id=d.id, user_id=uid))
     return len(new)
 
 
@@ -176,18 +176,18 @@ hooks.subscribe("decision_closed", on_decision_closed)
 
 
 # ----------------------------------------------------------------------------------------------- ratings
-def _my_meenoes(s: Session, org_id: str, user_id: str, allowed: set[str] | None) -> set[str]:
-    ids = set(s.exec(select(Mandate.meenoe_id).where(Mandate.user_id == user_id)).all())
-    ids = set(s.exec(select(Meenoe.id).where(Meenoe.id.in_(ids or {""}), Meenoe.org_id == org_id)).all())
+def _my_extensyvs(s: Session, org_id: str, user_id: str, allowed: set[str] | None) -> set[str]:
+    ids = set(s.exec(select(Mandate.extensyv_id).where(Mandate.user_id == user_id)).all())
+    ids = set(s.exec(select(Extensyv.id).where(Extensyv.id.in_(ids or {""}), Extensyv.org_id == org_id)).all())
     return ids & allowed if allowed is not None else ids
 
 
 def ensure_pending(s: Session, org_id: str, user_id: str, allowed: set[str] | None = None) -> None:
     """Scheduler-free fallback: outcomes and rating requests for closed decisions that have none yet."""
-    meenoes = _my_meenoes(s, org_id, user_id, allowed)
-    if not meenoes:
+    extensyvs = _my_extensyvs(s, org_id, user_id, allowed)
+    if not extensyvs:
         return
-    closed = s.exec(select(Decision.id).where(Decision.meenoe_id.in_(meenoes), Decision.status.in_(FINAL))).all()
+    closed = s.exec(select(Decision.id).where(Decision.extensyv_id.in_(extensyvs), Decision.status.in_(FINAL))).all()
     done = set(s.exec(select(DecisionOutcome.decision_id).where(DecisionOutcome.decision_id.in_(closed or [""]))).all())
     rated = set(s.exec(select(RepresentationRating.decision_id).where(
         RepresentationRating.user_id == user_id, RepresentationRating.decision_id.in_(closed or [""]))).all())
@@ -197,9 +197,9 @@ def ensure_pending(s: Session, org_id: str, user_id: str, allowed: set[str] | No
     s.expire_all()
 
 
-def _titles(s: Session, rows: list[RepresentationRating]) -> tuple[dict[str, Decision], dict[str, Meenoe]]:
+def _titles(s: Session, rows: list[RepresentationRating]) -> tuple[dict[str, Decision], dict[str, Extensyv]]:
     decs = {d.id: d for d in s.exec(select(Decision).where(Decision.id.in_({r.decision_id for r in rows} or {""}))).all()}
-    mees = {m.id: m for m in s.exec(select(Meenoe).where(Meenoe.id.in_({r.meenoe_id for r in rows} or {""}))).all()}
+    mees = {m.id: m for m in s.exec(select(Extensyv).where(Extensyv.id.in_({r.extensyv_id for r in rows} or {""}))).all()}
     return decs, mees
 
 
@@ -211,18 +211,18 @@ def _label(d: Decision | None, option_id: str | None) -> str | None:
 
 def pending(s: Session, org_id: str, user_id: str, allowed: set[str] | None = None) -> dict[str, Any]:
     ensure_pending(s, org_id, user_id, allowed)
-    meenoes = _my_meenoes(s, org_id, user_id, allowed)
+    extensyvs = _my_extensyvs(s, org_id, user_id, allowed)
     rows = s.exec(select(RepresentationRating).where(RepresentationRating.user_id == user_id,
                                                      RepresentationRating.org_id == org_id,
-                                                     RepresentationRating.meenoe_id.in_(meenoes or {""}))
+                                                     RepresentationRating.extensyv_id.in_(extensyvs or {""}))
                   .order_by(RepresentationRating.created_at.desc())).all()
     decs, mees = _titles(s, list(rows))
     due = utcnow() - timedelta(days=get_settings().trust_follow_up_days)
 
     def base(r: RepresentationRating) -> dict[str, Any]:
         d = decs.get(r.decision_id)
-        return {"decision_id": r.decision_id, "decision_title": d.title if d else "", "meenoe_id": r.meenoe_id,
-                "meenoe_title": mees[r.meenoe_id].title if r.meenoe_id in mees else "",
+        return {"decision_id": r.decision_id, "decision_title": d.title if d else "", "extensyv_id": r.extensyv_id,
+                "extensyv_title": mees[r.extensyv_id].title if r.extensyv_id in mees else "",
                 "outcome": d.status if d else None, "chosen_option_id": d.chosen_option_id if d else None,
                 "chosen_option_label": _label(d, d.chosen_option_id if d else None),
                 "requested_at": iso(r.created_at)}
@@ -238,9 +238,9 @@ def pending(s: Session, org_id: str, user_id: str, allowed: set[str] | None = No
 def _rating_row(s: Session, org_id: str, user_id: str, decision_id: str,
                 allowed: set[str] | None) -> RepresentationRating:
     d = s.get(Decision, decision_id)
-    m = s.get(Meenoe, d.meenoe_id) if d else None
+    m = s.get(Extensyv, d.extensyv_id) if d else None
     if not d or not m or m.org_id != org_id or (allowed is not None and m.id not in allowed) \
-            or m.id not in _my_meenoes(s, org_id, user_id, allowed):
+            or m.id not in _my_extensyvs(s, org_id, user_id, allowed):
         raise NotFound("Decision not found")
     if d.status not in FINAL:
         raise Conflict("The decision is still open")
@@ -285,7 +285,7 @@ def follow_up(s: Session, org_id: str, user_id: str, decision_id: str, score: in
 
 
 def rating_out(r: RepresentationRating, own: bool) -> dict[str, Any]:
-    out = {"decision_id": r.decision_id, "meenoe_id": r.meenoe_id, "user_id": r.user_id, "score": r.score,
+    out = {"decision_id": r.decision_id, "extensyv_id": r.extensyv_id, "user_id": r.user_id, "score": r.score,
            "rated_at": iso(r.rated_at), "requested_at": iso(r.created_at), "follow_up_score": r.follow_up_score,
            "follow_up_at": iso(r.follow_up_at)}
     if own:  # notes are private to the person who wrote them
@@ -313,10 +313,10 @@ def _person_choice(s: Session, d: Decision, user_id: str) -> str | None:
 
 def my_summary(s: Session, org_id: str, user_id: str, allowed: set[str] | None = None) -> dict[str, Any]:
     ensure_pending(s, org_id, user_id, allowed)
-    meenoes = _my_meenoes(s, org_id, user_id, allowed)
+    extensyvs = _my_extensyvs(s, org_id, user_id, allowed)
     rows = list(s.exec(select(RepresentationRating).where(RepresentationRating.user_id == user_id,
                                                           RepresentationRating.org_id == org_id,
-                                                          RepresentationRating.meenoe_id.in_(meenoes or {""}))
+                                                          RepresentationRating.extensyv_id.in_(extensyvs or {""}))
                        .order_by(RepresentationRating.created_at.desc())).all())
     decs, mees = _titles(s, rows)
     outcomes = {o.decision_id: o for o in s.exec(select(DecisionOutcome).where(
@@ -330,7 +330,7 @@ def my_summary(s: Session, org_id: str, user_id: str, allowed: set[str] | None =
         if match is not None:
             aligned.append(1.0 if match else 0.0)
         history.append({**rating_out(r, own=True), "decision_title": d.title if d else "",
-                        "meenoe_title": mees[r.meenoe_id].title if r.meenoe_id in mees else "",
+                        "extensyv_title": mees[r.extensyv_id].title if r.extensyv_id in mees else "",
                         "outcome": d.status if d else None,
                         "chosen_option_id": d.chosen_option_id if d else None,
                         "agent_top_choice": agent.get("top_choice"), "my_choice": mine,
@@ -402,16 +402,16 @@ class SuggestionsOut(BaseModel):
 
 
 def _evidence(s: Session, org_id: str, user_id: str, allowed: set[str] | None) -> dict[str, Any]:
-    meenoes = _my_meenoes(s, org_id, user_id, allowed)
+    extensyvs = _my_extensyvs(s, org_id, user_id, allowed)
     rows = list(s.exec(select(RepresentationRating).where(RepresentationRating.user_id == user_id,
                                                           RepresentationRating.org_id == org_id,
-                                                          RepresentationRating.meenoe_id.in_(meenoes or {""}),
+                                                          RepresentationRating.extensyv_id.in_(extensyvs or {""}),
                                                           RepresentationRating.score.is_not(None))
                        .order_by(RepresentationRating.rated_at.desc()).limit(50)).all())
     low = [{"decision_id": r.decision_id, "score": r.score,
             "note": crypto.reveal(r.note_sealed) if r.note_sealed else None} for r in rows if r.score <= LOW_SCORE]
     outcomes = list(s.exec(select(DecisionOutcome).where(DecisionOutcome.org_id == org_id,
-                                                         DecisionOutcome.meenoe_id.in_(meenoes or {""}))
+                                                         DecisionOutcome.extensyv_id.in_(extensyvs or {""}))
                            .order_by(DecisionOutcome.created_at.desc()).limit(50)).all())
     mismatches = []
     for o in outcomes:
@@ -422,7 +422,7 @@ def _evidence(s: Session, org_id: str, user_id: str, allowed: set[str] | None) -
             opts = {x.get("id"): x for x in d.options}
             mismatches.append({"decision_id": d.id, "decision_title": d.title, "agent_choice": opts.get(top, {"id": top}),
                                "my_choice": opts.get(mine, {"id": mine})})
-    mandate = s.exec(select(Mandate).where(Mandate.user_id == user_id, Mandate.meenoe_id.in_(meenoes or {""}))
+    mandate = s.exec(select(Mandate).where(Mandate.user_id == user_id, Mandate.extensyv_id.in_(extensyvs or {""}))
                      .order_by(Mandate.created_at.desc())).first()
     return {"ratings": len(rows), "average": _avg([float(r.score) for r in rows]), "low": low,
             "mismatches": mismatches,

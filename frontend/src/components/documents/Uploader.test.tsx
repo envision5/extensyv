@@ -33,13 +33,13 @@ afterEach(() => vi.unstubAllGlobals())
 describe('Uploader', () => {
   it('uploads a dropped file as multipart with its visibility, shows progress, then done', async () => {
     const done = vi.fn()
-    render(<Uploader path="/api/meenoes/m1/documents" visibilityChoices={['meenoe', 'private']} onUploaded={done} />)
+    render(<Uploader path="/api/extensyvs/m1/documents" visibilityChoices={['extensyv', 'private']} onUploaded={done} />)
     await userEvent.selectOptions(screen.getByTestId('upload-visibility'), 'private')
     const file = new File(['price sheet'], 'prices.txt', { type: 'text/plain' })
     fireEvent.drop(screen.getByTestId('dropzone'), { dataTransfer: { files: [file] } })
     const xhr = FakeXhr.last!
     expect(xhr.method).toBe('POST')
-    expect(xhr.url).toBe('/api/meenoes/m1/documents')
+    expect(xhr.url).toBe('/api/extensyvs/m1/documents')
     expect(xhr.withCredentials).toBe(true)
     expect((xhr.body!.get('file') as File).name).toBe('prices.txt')
     expect(xhr.body!.get('visibility')).toBe('private')

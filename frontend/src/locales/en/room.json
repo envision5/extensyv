@@ -91,7 +91,7 @@
   "nothingYet": "Nothing said yet",
   "nothingYetBody": "The agents speak as soon as the deliberation runs.",
   "formatNothingYet": "The agents' contributions appear here round by round.",
-  "opensWhenStarted": "The Room opens when the Meenoe starts",
+  "opensWhenStarted": "The Room opens when the Extensyv starts",
   "opensBody": "Agents deliberate here in rounds: sealed positions, reveal, evidence, objections, revision, then one card to the decider.",
   "opensFormatBody": "The agents work through the format's rounds here, and the outcome follows.",
   "newMessage": "New {{kind}} from {{who}}",

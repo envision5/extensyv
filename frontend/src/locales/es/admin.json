@@ -104,8 +104,8 @@
       "unanchored": "El registro de auditoría tiene entradas pero no cabecera registrada",
       "head_mismatch": "El registro de auditoría no termina donde indica su cabecera registrada",
       "anchor_invalid": "La cabecera registrada se modificó sin la clave del servidor",
-      "meenoe_removed": "Un Meenoe registrado aquí ya no existe y no fue purgado: {{ids}}",
-      "unregistered": "Existe un Meenoe que este registro nunca registró, lo que ocurre cuando se borra el registro: {{ids}}"
+      "extensyv_removed": "Un Extensyv registrado aquí ya no existe y no fue purgado: {{ids}}",
+      "unregistered": "Existe un Extensyv que este registro nunca registró, lo que ocurre cuando se borra el registro: {{ids}}"
     },
     "empty": "No hay eventos",
     "col": {
@@ -120,7 +120,7 @@
     "title": "Configuración",
     "lead": "Límites y reglas de aprovisionamiento para toda la organización.",
     "retention": "Conservación (días)",
-    "retentionHint": "Los Meenoes cerrados más antiguos que esto se eliminan. Vacío los conserva para siempre.",
+    "retentionHint": "Los Extensyvs cerrados más antiguos que esto se eliminan. Vacío los conserva para siempre.",
     "keepForever": "Conservar para siempre",
     "budget": "Presupuesto mensual de llamadas al LLM",
     "budgetHint": "Las llamadas al modelo se rechazan cuando la organización lo alcanza en un mes calendario. Vacío significa sin límite.",
@@ -168,7 +168,7 @@
   },
   "webhooks": {
     "title": "Webhooks de notificación",
-    "lead": "Los mensajes solo contienen títulos y un enlace; el contenido de la deliberación se queda en Meenoe.",
+    "lead": "Los mensajes solo contienen títulos y un enlace; el contenido de la deliberación se queda en Extensyv.",
     "kind": {
       "slack": "Slack",
       "teams": "Microsoft Teams",
@@ -188,7 +188,7 @@
       "card_created": "Una tarjeta de decisión está pendiente",
       "decision_made": "Se tomó una decisión",
       "decision_failed": "Una decisión falló o venció",
-      "meenoe_started": "Empezó la deliberación"
+      "extensyv_started": "Empezó la deliberación"
     },
     "status": {
       "sent": "enviado",

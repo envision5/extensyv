@@ -12,15 +12,15 @@ const run: HarnessRun = {
     { kind: 'tool_call', tool: 'web_fetch', input: '{"url":"https://example.com/pricing/acme?x=1"}', id: '2', actor: 'agent', t: 3 },
     { kind: 'tool_result', tool: 'web_fetch', output: 'timeout', error: true, id: '2', actor: 'agent', t: 4 },
     { kind: 'subagent', label: 'pricing', actor: 'agent', t: 5 },
-    { kind: 'tool_call', tool: 'mcp__meenoe__compare_costs', input: '{}', id: '3', actor: 'subagent:pricing', t: 6 },
-    { kind: 'tool_call', tool: 'mcp__meenoe__check_terms', input: '{"label":"Acme","amount":240000,"term_months":18', id: '4', actor: 'agent', t: 7 },
+    { kind: 'tool_call', tool: 'mcp__extensyv__compare_costs', input: '{}', id: '3', actor: 'subagent:pricing', t: 6 },
+    { kind: 'tool_call', tool: 'mcp__extensyv__check_terms', input: '{"label":"Acme","amount":240000,"term_months":18', id: '4', actor: 'agent', t: 7 },
     { kind: 'thinking', text: 'Acme is cheaper over the term.', actor: 'agent', t: 8 },
     { kind: 'tool_call', tool: 'grep', input: '{}', id: '5', actor: 'agent', t: 9 },
   ],
 }
 
 const msg = (metadata: Record<string, unknown>): Message => ({
-  id: 'm1', seq: 1, meenoe_id: 'mn', decision_id: 'd1', actor_id: 'alice', actor_kind: 'agent', actor_name: 'Alice',
+  id: 'm1', seq: 1, extensyv_id: 'mn', decision_id: 'd1', actor_id: 'alice', actor_kind: 'agent', actor_name: 'Alice',
   iteration: 1, round: 1, kind: 'proposal', content: 'Back Acme.', metadata, created_at: '2026-01-01T10:00:00Z',
 })
 

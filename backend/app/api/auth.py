@@ -25,9 +25,9 @@ from ..util import iso, random_token, same, sha256_hex, to_utc, utcnow
 from .deps import Auth, auth_context, ip_of, load_auth, rate_limit, runtime
 
 router = APIRouter(tags=["auth"])
-log = logging.getLogger("meenoe.auth")
+log = logging.getLogger("extensyv.auth")
 LOGIN_STATE_TTL = timedelta(minutes=10)
-BINDING_COOKIE = "meenoe_login"
+BINDING_COOKIE = "extensyv_login"
 
 
 def _set_session_cookie(resp: Response, token: str) -> None:
@@ -263,5 +263,5 @@ def export_me(request: Request, auth: Auth = Depends(auth_context), s: Session =
     """Personal data export (GDPR Art. 15/20)."""
     audit.record(auth.org.id, "personal_data_exported", auth.user.id, target_id=auth.user.id, ip=ip_of(request))
     data = privacy.export_user(s, auth.user.id)
-    return JSONResponse(data, headers={"Content-Disposition": 'attachment; filename="meenoe-my-data.json"'})
+    return JSONResponse(data, headers={"Content-Disposition": 'attachment; filename="extensyv-my-data.json"'})
 

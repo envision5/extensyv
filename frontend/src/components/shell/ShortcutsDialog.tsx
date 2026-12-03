@@ -12,7 +12,7 @@ const GROUPS: { title: string; rows: [ReactNode, string][] }[] = [
       [<Kbd>?</Kbd>, 'show'],
       [<><Kbd>G</Kbd><Kbd>H</Kbd></>, 'goHome'],
       [<><Kbd>G</Kbd><Kbd>I</Kbd></>, 'goInbox'],
-      [<><Kbd>G</Kbd><Kbd>M</Kbd></>, 'goMeenoes'],
+      [<><Kbd>G</Kbd><Kbd>M</Kbd></>, 'goExtensyvs'],
       [<><Kbd>G</Kbd><Kbd>A</Kbd></>, 'goActions'],
       [<><Kbd>G</Kbd><Kbd>L</Kbd></>, 'goLedger'],
     ],

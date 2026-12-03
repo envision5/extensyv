@@ -3,7 +3,7 @@ import os, sys, tempfile, pathlib
 from alembic import command
 from alembic.config import Config
 root = pathlib.Path(__file__).resolve().parent
-db = pathlib.Path(tempfile.gettempdir()) / f"meenoe_mig_tool_{os.getpid()}.db"
+db = pathlib.Path(tempfile.gettempdir()) / f"extensyv_mig_tool_{os.getpid()}.db"
 if db.exists():
     db.unlink()
 url = "sqlite:///" + db.as_posix()

@@ -60,7 +60,7 @@ function ListEditor({ label, hint, items, onChange, placeholder, disabled, testi
   )
 }
 
-/** While the Meenoe runs: add to the notes, add red lines, reorder priorities. The agent re-reads it on its next turn. */
+/** While the Extensyv runs: add to the notes, add red lines, reorder priorities. The agent re-reads it on its next turn. */
 function AmendPanel({ id, current, seed, onDone }: {
   id: string; current: { priorities: string[] }; seed?: { notes?: string; redLine?: string; priority?: string }; onDone: () => void
 }) {
@@ -96,7 +96,7 @@ function AmendPanel({ id, current, seed, onDone }: {
 }
 
 /** The person's last mandate, offered as a starting point. Nothing is copied until they press the button, and the
- *  offer disappears as soon as this Meenoe has a mandate of its own. */
+ *  offer disappears as soon as this Extensyv has a mandate of its own. */
 function PreviousMandateOffer({ id, onApply }: { id: string; onApply: (s: PreviousMandate) => void }) {
   const { t } = useTranslation()
   const [dismissed, setDismissed] = useState(false)
@@ -109,7 +109,7 @@ function PreviousMandateOffer({ id, onApply }: { id: string; onApply: (s: Previo
       <PanelHeader title={t('mandate.previous.title')} />
       <div className="space-y-3 px-4 py-3">
         <div>
-          <p className="text-base text-fg">{t('mandate.previous.from', { title: s.meenoe_title })}</p>
+          <p className="text-base text-fg">{t('mandate.previous.from', { title: s.extensyv_title })}</p>
           <p className="mt-0.5 text-sm text-muted">
             {t('mandate.previous.written')} <RelTime iso={s.locked_at} />
             {s.same_authority_level === false && <> · {t('mandate.previous.otherRole', { role: t(`authority.${s.authority_level}`) })}</>}
@@ -168,7 +168,7 @@ export default function Mandate() {
   const { id = '' } = useParams()
   const qc = useQueryClient()
   const toast = useToast()
-  const meenoe = useQuery({ queryKey: ['meenoe', id], queryFn: () => api.meenoe(id) })
+  const extensyv = useQuery({ queryKey: ['extensyv', id], queryFn: () => api.extensyv(id) })
   const mine = useQuery({ queryKey: ['mandate', id], queryFn: () => api.myMandate(id) })
   const [priorities, setPriorities] = useState<string[]>([])
   const [redLines, setRedLines] = useState<string[]>([])
@@ -178,7 +178,7 @@ export default function Mandate() {
   const [agentModel, setAgentModel] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [seed, setSeed] = useState<{ n: number; notes?: string; redLine?: string; priority?: string }>({ n: 0 })
-  useBreadcrumbs([{ label: t('nav.meenoes'), to: '/meenoes' }, { label: meenoe.data?.title ?? t('meenoe.fallbackTitle'), to: `/meenoes/${id}` }, { label: t('mandate.crumb') }])
+  useBreadcrumbs([{ label: t('nav.extensyvs'), to: '/extensyvs' }, { label: extensyv.data?.title ?? t('extensyv.fallbackTitle'), to: `/extensyvs/${id}` }, { label: t('mandate.crumb') }])
   useEffect(() => {
     if (!mine.data || loaded) return
     setPriorities(mine.data.preferences?.priorities ?? [])
@@ -195,14 +195,14 @@ export default function Mandate() {
     escalation_thresholds: threshold ? { stakes_above: Number(threshold) } : {},
     agent_model_id: agentModel,
   })
-  const done = () => { qc.invalidateQueries({ queryKey: ['mandate', id] }); qc.invalidateQueries({ queryKey: ['meenoe', id] }); qc.invalidateQueries({ queryKey: ['meenoes'] }) }
+  const done = () => { qc.invalidateQueries({ queryKey: ['mandate', id] }); qc.invalidateQueries({ queryKey: ['extensyv', id] }); qc.invalidateQueries({ queryKey: ['extensyvs'] }) }
   const save = useMutation({ mutationFn: () => api.saveMandate(id, body()), onSuccess: () => { done(); toast(t('mandate.saved'), 'success') } })
   const lock = useMutation({
     mutationFn: async () => { await api.saveMandate(id, body()); return api.lockMandate(id) },
     onSuccess: () => { done(); toast(t('mandate.lockedToast'), 'success') },
   })
   if (mine.error) return <ErrorState error={mine.error} title={t('mandate.loadFailed')} onRetry={() => mine.refetch()} />
-  if (!mine.data || !meenoe.data) {
+  if (!mine.data || !extensyv.data) {
     return (
       <SkeletonGroup className="space-y-3" label={t('mandate.loading')}>
         <Skeleton className="h-7 w-64" /><Skeleton className="h-4 w-96 max-w-full" /><Skeleton className="mt-6 h-72 w-full rounded-lg" />
@@ -210,7 +210,7 @@ export default function Mandate() {
     )
   }
   const locked = mine.data.locked
-  const running = locked && meenoe.data.status === 'running'
+  const running = locked && extensyv.data.status === 'running'
   // the same test the card's basis uses: a mandate that says nothing is "empty", whatever else was filled in
   const empty = loaded && ![...priorities, ...redLines, ...rules].some((x) => x.trim()) && !notes.trim()
   const apply = (s: TrustSuggestion) => {
@@ -233,7 +233,7 @@ export default function Mandate() {
     if (s.agent_model_id) setAgentModel(s.agent_model_id)
     toast(t('mandate.previous.applied'), 'success')
   }
-  const me = meenoe.data.participants.find((p) => p.user_id === mine.data.user_id)
+  const me = extensyv.data.participants.find((p) => p.user_id === mine.data.user_id)
   return (
     <div>
       <PageHeader
@@ -241,10 +241,10 @@ export default function Mandate() {
         meta={
           <>
             <Badge tone={locked ? 'success' : 'warning'} icon={locked ? Lock : undefined}><span data-testid="mandate-state">{locked ? t('mandate.state.locked') : t('mandate.state.editable')}</span></Badge>
-            <span>{meenoe.data.title}</span>
+            <span>{extensyv.data.title}</span>
             <span aria-hidden className="text-faint">·</span>
             <span>{t(`authority.${mine.data.authority_level}`)}</span>
-            {!locked && <><span aria-hidden className="text-faint">·</span><span>{t('mandate.locks')} <RelTime iso={meenoe.data.start_time} /></span></>}
+            {!locked && <><span aria-hidden className="text-faint">·</span><span>{t('mandate.locks')} <RelTime iso={extensyv.data.start_time} /></span></>}
           </>
         }
         actions={
@@ -255,21 +255,21 @@ export default function Mandate() {
                 {!lock.isPending && <Lock aria-hidden className="h-4 w-4" strokeWidth={1.5} />}{t('mandate.lock')}
               </Button>
             </>
-          ) : <ButtonLink to={`/meenoes/${id}`}>{t('mandate.back')}</ButtonLink>
+          ) : <ButtonLink to={`/extensyvs/${id}`}>{t('mandate.back')}</ButtonLink>
         }
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0 space-y-4">
           {me && me.agent_state === 'frozen' && <Notice tone="warning">{t('mandate.frozen')}</Notice>}
           {(save.error || lock.error) && <Notice tone="danger" role="alert">{((save.error ?? lock.error) as Error).message}</Notice>}
-          {!locked && meenoe.data.status === 'setup' && (
+          {!locked && extensyv.data.status === 'setup' && (
             <Notice tone={empty ? 'warning' : 'info'} data-testid="mandate-guide">
               <p className="font-medium">{empty ? t('mandate.guide.emptyTitle') : t('mandate.guide.title')}</p>
               <p className="mt-0.5 text-sm text-muted">{empty ? t('mandate.guide.emptyBody') : t('mandate.guide.body')}</p>
             </Notice>
           )}
-          {!locked && meenoe.data.status === 'setup' && !mine.data.configured && <PreviousMandateOffer id={id} onApply={applyPrevious} />}
-          {!locked && meenoe.data.status === 'setup' && <PrepWizard meenoeId={id} onConfirmed={() => { done(); setLoaded(false) }} />}
+          {!locked && extensyv.data.status === 'setup' && !mine.data.configured && <PreviousMandateOffer id={id} onApply={applyPrevious} />}
+          {!locked && extensyv.data.status === 'setup' && <PrepWizard extensyvId={id} onConfirmed={() => { done(); setLoaded(false) }} />}
           {(!locked || running) && <QueuedSuggestions onApply={apply} />}
           {running && <AmendPanel key={seed.n} id={id} current={{ priorities: mine.data.preferences?.priorities ?? [] }} seed={seed} onDone={done} />}
           <Panel className="divide-y divide-border [&>section]:p-5">

@@ -7,7 +7,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 
 const API = 'http://127.0.0.1:8100'
 const SHOTS = path.resolve(here, '../../docs/screenshots')
-// The people come from `python -m app.cli seed-demo` (see playwright.config.ts). The "Q4 Vendor Consolidation" Meenoe is the
+// The people come from `python -m app.cli seed-demo` (see playwright.config.ts). The "Q4 Vendor Consolidation" Extensyv is the
 // seed-demo one: Alice's and Carol's mandates are locked, Bob's is configured but not locked.
 const EMAIL = { alice: 'alice@acme.example', bob: 'bob@acme.example', carol: 'carol@acme.example' }
 type Person = keyof typeof EMAIL
@@ -65,9 +65,9 @@ const LOGISTICS = {
   ],
 }
 
-/** Creates the demo Meenoe the way seed-demo does, unless the backend was seeded with it already.
+/** Creates the demo Extensyv the way seed-demo does, unless the backend was seeded with it already.
  * Each person gets an API session of their own: dev sign-in sets the cookie, /api/me hands out the CSRF token. */
-async function ensureDemoMeenoe() {
+async function ensureDemoExtensyv() {
   const ctx: Record<Person, APIRequestContext> = {
     alice: await request.newContext({ baseURL: API }), bob: await request.newContext({ baseURL: API }), carol: await request.newContext({ baseURL: API }),
   }
@@ -77,9 +77,9 @@ async function ensureDemoMeenoe() {
     csrf[who] = (await (await ctx[who].get('/api/me')).json()).csrf_token
   }
   const h = (who: Person) => ({ 'X-CSRF-Token': csrf[who]! })
-  const existing = await (await ctx.alice.get('/api/meenoes')).json()
+  const existing = await (await ctx.alice.get('/api/extensyvs')).json()
   if (!existing.some((m: { title: string }) => m.title === 'Q4 Vendor Consolidation')) {
-    const created = await ctx.alice.post('/api/meenoes', {
+    const created = await ctx.alice.post('/api/extensyvs', {
       headers: h('alice'),
       data: {
         title: 'Q4 Vendor Consolidation', objective: 'Decide which vendors to consolidate', agenda: ['Acme renewal', 'Logistics consolidation'],
@@ -91,10 +91,10 @@ async function ensureDemoMeenoe() {
     expect(created.ok(), await created.text()).toBeTruthy()
     const { id } = await created.json()
     for (const who of Object.keys(MANDATES) as Person[]) {
-      expect((await ctx[who].put(`/api/meenoes/${id}/mandates/me`, { headers: h(who), data: MANDATES[who] })).ok()).toBeTruthy()
+      expect((await ctx[who].put(`/api/extensyvs/${id}/mandates/me`, { headers: h(who), data: MANDATES[who] })).ok()).toBeTruthy()
     }
     for (const who of ['alice', 'carol'] as Person[]) {  // Bob locks his own in the demo
-      expect((await ctx[who].post(`/api/meenoes/${id}/mandates/me/lock`, { headers: h(who), data: {} })).ok()).toBeTruthy()
+      expect((await ctx[who].post(`/api/extensyvs/${id}/mandates/me/lock`, { headers: h(who), data: {} })).ok()).toBeTruthy()
     }
   }
   await Promise.all(Object.values(ctx).map((c) => c.dispose()))
@@ -113,22 +113,22 @@ async function shot(page: Page, name: string) {
 }
 
 test('the full loop in one browser session: setup, mandates, deliberation, intervention, card, ledger', async ({ page }) => {
-  await ensureDemoMeenoe()
+  await ensureDemoExtensyv()
   // --- 0. Unauthenticated visitors land on the login page
   await page.goto('/')
   await expect(page).toHaveURL(/\/login\?return_to=%2F/)
-  // --- 1. Home: Alice signs in; the seeded Meenoe is listed
+  // --- 1. Home: Alice signs in; the seeded Extensyv is listed
   await signIn(page, 'alice')
-  await expect(page.getByTestId('meenoe-item').filter({ hasText: 'Q4 Vendor Consolidation' })).toBeVisible()
+  await expect(page.getByTestId('extensyv-item').filter({ hasText: 'Q4 Vendor Consolidation' })).toBeVisible()
   await shot(page, '1-home')
 
   // --- 2. Setup view: owner constraints are visible
-  await page.getByTestId('meenoe-item').filter({ hasText: 'Q4 Vendor Consolidation' }).click()
-  await expect(page).toHaveURL(/\/meenoes\/[^/]+$/)
-  const meenoe = { id: new URL(page.url()).pathname.split('/').pop()! }
+  await page.getByTestId('extensyv-item').filter({ hasText: 'Q4 Vendor Consolidation' }).click()
+  await expect(page).toHaveURL(/\/extensyvs\/[^/]+$/)
+  const extensyv = { id: new URL(page.url()).pathname.split('/').pop()! }
   await expect(page.getByTestId('constraints')).toContainText('No commitment above $50k without Alice')
   await expect(page.getByTestId('constraints')).toContainText('Contracts need legal sign-off')
-  await shot(page, '2-meenoe')
+  await shot(page, '2-extensyv')
 
   // --- 3. Bob configures and locks his mandate
   await asUser(page, 'bob')
@@ -141,8 +141,8 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
 
   // --- 4. Alice starts it; the Room shows agents deliberating, live
   await asUser(page, 'alice')
-  await page.goto(`/meenoes/${meenoe.id}`)
-  await expect(page.getByTestId('meenoe-status')).toHaveText('locked')
+  await page.goto(`/extensyvs/${extensyv.id}`)
+  await expect(page.getByTestId('extensyv-status')).toHaveText('locked')
   await page.getByTestId('start-now').click()
   await page.getByTestId('open-room').click()
   await expect(page.getByTestId('msg-proposal').first()).toBeVisible()
@@ -163,7 +163,7 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
   await card.getByTestId('card-takeover').click()
   await card.getByTestId('card-note').fill('Push for 12 months + exit clause, not 18.')
   await card.getByTestId('card-submit').click()
-  await page.goto(`/meenoes/${meenoe.id}/room`)
+  await page.goto(`/extensyvs/${extensyv.id}/room`)
   await expect(page.getByTestId('decision-state')).toHaveText('Human has the floor')
   await expect(page.getByText('Push for 12 months + exit clause, not 18.').first()).toBeVisible()
   await page.getByTestId('handback').click()
@@ -179,7 +179,7 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
 
   // --- 8. Carol signs off as legal (a constraint the runtime enforces)
   await asUser(page, 'carol')
-  await page.goto(`/meenoes/${meenoe.id}/room`)
+  await page.goto(`/extensyvs/${extensyv.id}/room`)
   await page.getByTestId('signoff-legal').click()
   await expect(page.getByTestId('signed-legal')).toBeVisible()
 
@@ -202,7 +202,7 @@ test('the full loop in one browser session: setup, mandates, deliberation, inter
   await expect(page.getByTestId('answered-cards')).toContainText('Acme renewal')
 
   // --- 11. Ledger: the decision, with the exact card Alice saw
-  await page.goto(`/meenoes/${meenoe.id}/ledger`)
+  await page.goto(`/extensyvs/${extensyv.id}/ledger`)
   await page.getByTestId('ledger-decision_made').getByRole('button').click()
   const shown = page.getByTestId('ledger-decision_made').getByTestId('card')
   await expect(shown).toBeVisible()
@@ -255,12 +255,12 @@ test('administration: members, SCIM token, settings, model provider, integration
   await expect(page.getByTestId('audit-table')).toContainText('scim_token_created')
   await page.getByTestId('audit-verify').click()
   await expect(page.getByTestId('audit-verify-result')).toContainText('Chain verified')
-  // Dana, the auditor, sees the audit log only and cannot create Meenoes
+  // Dana, the auditor, sees the audit log only and cannot create Extensyvs
   await signOut(page)
   await page.goto('/login')
   await page.getByTestId('dev-login-dana@acme.example').click()
   await expect(page.getByTestId('current-user')).toHaveText('Dana Ito')
-  await expect(page.getByTestId('new-meenoe')).toHaveCount(0)
+  await expect(page.getByTestId('new-extensyv')).toHaveCount(0)
   await page.goto('/admin')
   await expect(page).toHaveURL(/\/admin\/audit$/)
   await expect(page.getByTestId('admin-tab-members')).toHaveCount(0)

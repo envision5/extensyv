@@ -17,7 +17,7 @@ const KNOWN_TOOLS = new Set([
   'get_decision_context', 'get_my_mandate',
 ])
 
-const MCP_PREFIX = 'mcp__meenoe__'
+const MCP_PREFIX = 'mcp__extensyv__'
 export const shortTool = (tool: string) => (tool.startsWith(MCP_PREFIX) ? tool.slice(MCP_PREFIX.length) : tool)
 
 /** Friendly name for a tool; unknown tools keep their raw name. */

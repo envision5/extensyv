@@ -88,7 +88,7 @@ export interface FormatConfigDraft {
   items: ItemRow[]
   budget: string
   decider_id: string
-  /** learning: the lessons and the pass mark. Quiz questions are written after the Meenoe starts. */
+  /** learning: the lessons and the pass mark. Quiz questions are written after the Extensyv starts. */
   modules: { title: string; body: string }[]
   pass_percent: string
   max_attempts: string
@@ -100,7 +100,7 @@ export const blankConfig = (): FormatConfigDraft => ({
   items: [{ id: 'item-1', label: '', detail: '', cost: '' }, { id: 'item-2', label: '', detail: '', cost: '' }],
 })
 
-/** format_config for POST /api/meenoes, as services/formats/__init__.py validate_config expects it. */
+/** format_config for POST /api/extensyvs, as services/formats/__init__.py validate_config expects it. */
 export function toFormatConfig(f: FormatName, c: FormatConfigDraft): Record<string, unknown> {
   switch (f) {
     case 'brainstorm': return c.problem.trim() ? { problem: c.problem.trim() } : {}

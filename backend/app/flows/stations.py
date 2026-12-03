@@ -32,16 +32,16 @@ def offline_change(brief: dict[str, Any]) -> FlowChange:
     keys = {s["key"] for s in brief["template"]["steps"]}
     term = (brief["decision"].get("option") or {}).get("term_months")
     kinds = {s["kind"] for s in brief["template"]["steps"]}
-    if isinstance(term, (int, float)) and term >= 12 and "spawn_meenoe" not in kinds and "review" not in keys:
+    if isinstance(term, (int, float)) and term >= 12 and "spawn_extensyv" not in kinds and "review" not in keys:
         last = brief["template"]["steps"][-1]["key"] if brief["template"]["steps"] else None
         return FlowChange(add=[StepSpec(
-            key="review", kind="spawn_meenoe", title="Review the commitment before it renews",
+            key="review", kind="spawn_extensyv", title="Review the commitment before it renews",
             params={"title": "Review: " + brief["decision"]["title"], "objective": "Is this still the right call?",
                     "in_days": max(30, int(term * 30 * 0.75))}, depends_on=[last] if last else [])],
             note=f"Added a review step because the chosen option runs {int(term)} months.")
     return FlowChange(note="Kept the template as it is.")
 def offline_draft(brief: dict[str, Any]) -> DraftOutput:
-    d, m = brief["decision"], brief["meenoe"]
+    d, m = brief["decision"], brief["extensyv"]
     option = d.get("option") or {}
     lines = [f"Decision: {d.get('title', '')}", f"Outcome: {option.get('label', '')}"]
     for k in ("amount", "term_months"):

@@ -1,4 +1,4 @@
-"""Flows: what follows a Meenoe. Read by the people in it, steered by its owner or decider, worked by whoever a step
+"""Flows: what follows an Extensyv. Read by the people in it, steered by its owner or decider, worked by whoever a step
 waits on. See app/flows."""
 from __future__ import annotations
 from typing import Any, Literal
@@ -7,15 +7,15 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 from ..db import get_session
 from ..flows import engine, kinds, stats, templates
-from ..models import Flow, FlowStep, FlowTemplate, Meenoe
+from ..models import Flow, FlowStep, FlowTemplate, Extensyv
 from ..services import audit
 from ..services.errors import Invalid, NotFound
 from ..util import utcnow
-from .deps import Auth, auth_context, meenoe_in_org, require_admin, require_auditor, require_reader
+from .deps import Auth, auth_context, extensyv_in_org, require_admin, require_auditor, require_reader
 router = APIRouter(tags=["flows"])
 def _flow_for(s: Session, flow_id: str, auth: Auth) -> Flow:
     flow = engine.get_flow(s, flow_id)
-    require_reader(s, flow.meenoe_id, auth)
+    require_reader(s, flow.extensyv_id, auth)
     return flow
 def _step_for(s: Session, step_id: str, auth: Auth) -> tuple[FlowStep, Flow]:
     st = s.get(FlowStep, step_id)
@@ -25,13 +25,13 @@ def _step_for(s: Session, step_id: str, auth: Auth) -> tuple[FlowStep, Flow]:
 def _out(s: Session, flow_id: str, auth: Auth) -> dict[str, Any]:
     return engine.flow_out(s, engine.get_flow(s, flow_id), auth.user.id)
 # ----------------------------------------------------------------------------------------------- reading
-@router.get("/api/meenoes/{meenoe_id}/flows")
-def meenoe_flows(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
-    require_reader(s, meenoe_id, auth)
-    return engine.for_meenoe(s, meenoe_id, auth.user.id)
+@router.get("/api/extensyvs/{extensyv_id}/flows")
+def extensyv_flows(extensyv_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    require_reader(s, extensyv_id, auth)
+    return engine.for_extensyv(s, extensyv_id, auth.user.id)
 @router.get("/api/flows/waiting")
 def waiting(auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
-    """Steps waiting on me, and steps in my Meenoes waiting on someone else."""
+    """Steps waiting on me, and steps in my Extensyvs waiting on someone else."""
     return engine.waiting(s, auth.org.id, auth.user.id)
 @router.get("/api/flows/insights")
 def insights(auth: Auth = Depends(require_auditor), s: Session = Depends(get_session)):
@@ -43,13 +43,13 @@ def get_flow(flow_id: str, auth: Auth = Depends(auth_context), s: Session = Depe
 # ----------------------------------------------------------------------------------------------- steering
 class ProposeIn(BaseModel):
     decision_id: str | None = None
-@router.post("/api/meenoes/{meenoe_id}/flows/propose", status_code=202)
-def propose(meenoe_id: str, body: ProposeIn, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+@router.post("/api/extensyvs/{extensyv_id}/flows/propose", status_code=202)
+def propose(extensyv_id: str, body: ProposeIn, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     """Ask for a flow for a decided decision or an approved outcome that has none yet. The scheduler builds it."""
-    m = meenoe_in_org(s, meenoe_id, auth)
+    m = extensyv_in_org(s, extensyv_id, auth)
     if auth.user.id != m.owner_id:
         raise Invalid("Only the owner can ask for a flow")
-    fid = engine.request_for_decision(body.decision_id) if body.decision_id else engine.request_for_outcome(meenoe_id)
+    fid = engine.request_for_decision(body.decision_id) if body.decision_id else engine.request_for_outcome(extensyv_id)
     if fid is None:
         raise Invalid("Nothing to follow up, or a flow already exists")
     return {"flow_id": fid, "status": "proposing"}
@@ -193,7 +193,7 @@ def save_as_template(flow_id: str, body: SaveTemplateIn, auth: Auth = Depends(re
                                                                        if k != "due_days"},
               "depends_on": x.depends_on, "owner": x.owner_id or "owner", "due_days": x.params.get("due_days", 7),
               "locked": x.locked} for x in steps]
-    m = s.get(Meenoe, flow.meenoe_id)
+    m = s.get(Extensyv, flow.extensyv_id)
     tpl = TemplateIn(key=f"{flow.template_key or 'flow'}_{utcnow().strftime('%y%m%d%H%M')}"[:40],
                      name=f"{flow.title or 'Flow'} (from {m.title})"[:120], trigger=body.trigger, steps=specs,
                      accept_policy=body.accept_policy)

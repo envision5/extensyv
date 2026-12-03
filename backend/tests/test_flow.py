@@ -13,21 +13,21 @@ def room(client, decision_id):
     return client.get(f"/api/decisions/{decision_id}/messages", headers=h("alice")).json()
 
 
-def ledger_types(client, meenoe_id):
-    return [e["event_type"] for e in client.get(f"/api/meenoes/{meenoe_id}/ledger", headers=h("alice")).json()]
+def ledger_types(client, extensyv_id):
+    return [e["event_type"] for e in client.get(f"/api/extensyvs/{extensyv_id}/ledger", headers=h("alice")).json()]
 
 
 def test_mandates_are_private_and_lock_flow(client, demo):
     mid = demo["id"]
-    as_bob = client.get(f"/api/meenoes/{mid}", headers=h("bob")).json()
+    as_bob = client.get(f"/api/extensyvs/{mid}", headers=h("bob")).json()
     people = {p["user_id"]: p for p in as_bob["participants"]}
     assert "preferences" in people["bob"] and "preferences" not in people["alice"]  # others' mandates are private
 
     lock_everyone_and_start(client, mid)
     types = ledger_types(client, mid)
-    assert types.count("mandate_locked") == 3 and "meenoe_locked" in types and "meenoe_started" in types
+    assert types.count("mandate_locked") == 3 and "extensyv_locked" in types and "extensyv_started" in types
 
-    r = client.put(f"/api/meenoes/{mid}/mandates/me", json={"preferences": {}}, headers=h("bob"))
+    r = client.put(f"/api/extensyvs/{mid}/mandates/me", json={"preferences": {}}, headers=h("bob"))
     assert r.status_code == 409  # locked mandates cannot change
 
 
@@ -107,7 +107,7 @@ def test_takeover_directive_handback_then_object_then_approve(client, demo):
     assert done["commitment"]["committed_by"] == "alice"
 
     # The ledger holds the exact card Alice saw.
-    events = client.get(f"/api/meenoes/{mid}/ledger", params={"decision_id": did}, headers=h("alice")).json()
+    events = client.get(f"/api/extensyvs/{mid}/ledger", params={"decision_id": did}, headers=h("alice")).json()
     made = next(e for e in events if e["event_type"] == "decision_made")
     assert made["payload"]["card_shown"]["card"]["strongest_objection"] == p3["strongest_objection"]
     assert made["payload"]["note"] == "Go." and made["payload"]["signoffs"] == ["legal"]
@@ -115,7 +115,7 @@ def test_takeover_directive_handback_then_object_then_approve(client, demo):
     for needed in ("decision_created", "card_shown", "human_intervention", "takeover_started", "handback",
                    "card_response", "option_amended", "signoff_recorded", "commit_blocked", "decision_made"):
         assert needed in types, needed
-    assert client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("alice")).json()["ok"] is True
+    assert client.get(f"/api/extensyvs/{mid}/ledger/verify", headers=h("alice")).json()["ok"] is True
 
 
 def test_non_decider_cannot_close_a_decision(client, demo):
@@ -128,12 +128,12 @@ def test_non_decider_cannot_close_a_decision(client, demo):
     r = client.post(f"/api/decisions/{acme['id']}/decide", headers=h("bob"), json={"option_id": "beta-12"})
     assert r.status_code == 403
     assert client.get(f"/api/decisions/{acme['id']}", headers=h("alice")).json()["status"] != "decided"
-    denied = [e for e in client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()
+    denied = [e for e in client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()
               if e["event_type"] == "authority_denied"]
     assert len(denied) >= 2
 
 
-def test_logistics_vote_runs_in_parallel_and_meenoe_closes_when_all_decided(client, demo):
+def test_logistics_vote_runs_in_parallel_and_extensyv_closes_when_all_decided(client, demo):
     mid = demo["id"]
     lock_everyone_and_start(client, mid)
     logi = demo["decisions"]["Logistics consolidation"]
@@ -143,13 +143,13 @@ def test_logistics_vote_runs_in_parallel_and_meenoe_closes_when_all_decided(clie
                     json={"response": "approve", "option_id": choice})
     assert r.status_code == 200, r.text  # a vote needs no legal sign-off
     acme_card = wait_card(client, "alice", demo["decisions"]["Acme renewal"]["id"])
-    assert client.get(f"/api/meenoes/{mid}", headers=h("alice")).json()["status"] == "running"
+    assert client.get(f"/api/extensyvs/{mid}", headers=h("alice")).json()["status"] == "running"
     client.post(f"/api/decisions/{acme_card['decision_id']}/signoffs", headers=h("carol"), json={"role": "legal"})
     opt = acme_card["payload"]["options"][0]["option_id"]
     assert client.post(f"/api/cards/{acme_card['id']}/respond", headers=h("alice"),
                        json={"response": "approve", "option_id": opt}).status_code == 200
-    assert wait_for(lambda: client.get(f"/api/meenoes/{mid}", headers=h("alice")).json()["status"] == "closed")
-    assert "meenoe_closed" in ledger_types(client, mid)
+    assert wait_for(lambda: client.get(f"/api/extensyvs/{mid}", headers=h("alice")).json()["status"] == "closed")
+    assert "extensyv_closed" in ledger_types(client, mid)
 
 
 # ------------------------------------------------------------------ carrying a mandate forward
@@ -160,28 +160,28 @@ BOBS_MANDATE = {"preferences": {"priorities": ["uptime over features"],
                 "escalation_thresholds": {"stakes_above": 50_000}}
 
 
-def new_meenoe(client, title="Next quarter review", invitees=None):
+def new_extensyv(client, title="Next quarter review", invitees=None):
     body = {"title": title, "format": "decision", "format_config": {},
             "invitees": invitees if invitees is not None else [{"user_id": "bob", "authority_level": "consulted"}],
             "start_time": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}
-    r = client.post("/api/meenoes", json=body, headers=h("alice"))
+    r = client.post("/api/extensyvs", json=body, headers=h("alice"))
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
 
-def previous(client, meenoe_id, user="bob"):
-    return client.get(f"/api/meenoes/{meenoe_id}/mandates/me/previous", headers=h(user)).json()
+def previous(client, extensyv_id, user="bob"):
+    return client.get(f"/api/extensyvs/{extensyv_id}/mandates/me/previous", headers=h(user)).json()
 
 
 def test_a_previous_mandate_is_offered_and_applies_as_a_normal_save(client, people):
-    """Mandates are per-Meenoe, so the same person is asked the same question at every meeting. That repetition is
+    """Mandates are per-Extensyv, so the same person is asked the same question at every meeting. That repetition is
     the administrative load, and offering the last answer is what turns it into one click."""
-    first = new_meenoe(client, "On-call review")
-    assert client.put(f"/api/meenoes/{first}/mandates/me", json=BOBS_MANDATE, headers=h("bob")).status_code == 200
+    first = new_extensyv(client, "On-call review")
+    assert client.put(f"/api/extensyvs/{first}/mandates/me", json=BOBS_MANDATE, headers=h("bob")).status_code == 200
 
-    second = new_meenoe(client, "Next quarter review")
+    second = new_extensyv(client, "Next quarter review")
     s = previous(client, second)
-    assert s["available"] and s["meenoe_id"] == first and s["meenoe_title"] == "On-call review"
+    assert s["available"] and s["extensyv_id"] == first and s["extensyv_title"] == "On-call review"
     assert s["preferences"]["priorities"] == ["uptime over features"]
     assert s["preferences"]["red_lines"] == ["no migration during an incident"]
     assert s["rules"] == ["ask me before anything customer-visible"]
@@ -189,64 +189,64 @@ def test_a_previous_mandate_is_offered_and_applies_as_a_normal_save(client, peop
     assert s["same_authority_level"] is True
 
     # The offer never writes anything: the new mandate is untouched until the person saves it.
-    assert client.get(f"/api/meenoes/{second}/mandates/me", headers=h("bob")).json()["configured"] is False
+    assert client.get(f"/api/extensyvs/{second}/mandates/me", headers=h("bob")).json()["configured"] is False
     body = {"preferences": s["preferences"], "rules": s["rules"], "escalation_thresholds": s["escalation_thresholds"]}
-    assert client.put(f"/api/meenoes/{second}/mandates/me", json=body, headers=h("bob")).status_code == 200
-    stored = client.get(f"/api/meenoes/{second}/mandates/me", headers=h("bob")).json()
+    assert client.put(f"/api/extensyvs/{second}/mandates/me", json=body, headers=h("bob")).status_code == 200
+    stored = client.get(f"/api/extensyvs/{second}/mandates/me", headers=h("bob")).json()
     assert stored["preferences"]["priorities"] == ["uptime over features"] and stored["configured"] is True
-    # and it stops being offered once this Meenoe has a mandate of its own
+    # and it stops being offered once this Extensyv has a mandate of its own
     assert previous(client, second) == {"available": False}
 
 
 def test_the_offer_is_only_ever_your_own_mandate(client, people):
-    first = new_meenoe(client, "On-call review")
-    assert client.put(f"/api/meenoes/{first}/mandates/me", json=BOBS_MANDATE, headers=h("bob")).status_code == 200
-    second = new_meenoe(client, "Next quarter review")
+    first = new_extensyv(client, "On-call review")
+    assert client.put(f"/api/extensyvs/{first}/mandates/me", json=BOBS_MANDATE, headers=h("bob")).status_code == 200
+    second = new_extensyv(client, "Next quarter review")
     assert previous(client, second, user="alice") == {"available": False}  # nothing of Alice's to carry
     assert "on-call" not in json.dumps(previous(client, second, user="alice")).lower()
 
 
 def test_the_offer_prefers_the_mandate_written_for_the_same_role(client, people):
-    as_decider = new_meenoe(client, "As decider", invitees=[{"user_id": "bob", "authority_level": "decider"}])
-    client.put(f"/api/meenoes/{as_decider}/mandates/me", json={"preferences": {"priorities": ["speed"]}}, headers=h("bob"))
-    as_consulted = new_meenoe(client, "As consulted")
-    client.put(f"/api/meenoes/{as_consulted}/mandates/me",
+    as_decider = new_extensyv(client, "As decider", invitees=[{"user_id": "bob", "authority_level": "decider"}])
+    client.put(f"/api/extensyvs/{as_decider}/mandates/me", json={"preferences": {"priorities": ["speed"]}}, headers=h("bob"))
+    as_consulted = new_extensyv(client, "As consulted")
+    client.put(f"/api/extensyvs/{as_consulted}/mandates/me",
                json={"preferences": {"priorities": ["compliance"]}}, headers=h("bob"))
 
-    s = previous(client, new_meenoe(client, "Consulted again"))
+    s = previous(client, new_extensyv(client, "Consulted again"))
     assert s["preferences"]["priorities"] == ["compliance"] and s["same_authority_level"] is True
-    # a decider Meenoe gets the mandate they wrote as a decider, even though it is older
-    d = previous(client, new_meenoe(client, "Decider again",
+    # a decider Extensyv gets the mandate they wrote as a decider, even though it is older
+    d = previous(client, new_extensyv(client, "Decider again",
                                     invitees=[{"user_id": "bob", "authority_level": "decider"}]))
     assert d["preferences"]["priorities"] == ["speed"] and d["same_authority_level"] is True
 
 
 def test_an_empty_mandate_is_not_offered(client, people):
     """Saving the form with nothing in it marks the mandate configured; there is still nothing to carry."""
-    first = new_meenoe(client, "Skipped it")
-    assert client.put(f"/api/meenoes/{first}/mandates/me",
+    first = new_extensyv(client, "Skipped it")
+    assert client.put(f"/api/extensyvs/{first}/mandates/me",
                       json={"preferences": {}, "rules": [], "escalation_thresholds": {}}, headers=h("bob")).status_code == 200
-    assert previous(client, new_meenoe(client, "Next one")) == {"available": False}
+    assert previous(client, new_extensyv(client, "Next one")) == {"available": False}
 
 
 def test_a_mandate_from_another_organization_is_never_offered(client, people):
     """The offer reads a person's own history, and that history must not cross a tenant boundary."""
     from app.db import session_scope
-    from app.models import Mandate, Meenoe
+    from app.models import Mandate, Extensyv
     from app.services import orgs
     from app.util import utcnow
 
     with session_scope() as s:
         orgs.create_org(s, "Globex", slug="globex", org_id="globex-org")
-        planted = Meenoe(org_id="globex-org", owner_id=people["bob"]["id"], title="Globex plant",
+        planted = Extensyv(org_id="globex-org", owner_id=people["bob"]["id"], title="Globex plant",
                          start_time=utcnow())
         s.add(planted)
         s.flush()
-        s.add(Mandate(meenoe_id=planted.id, user_id=people["bob"]["id"], configured=True,
+        s.add(Mandate(extensyv_id=planted.id, user_id=people["bob"]["id"], configured=True,
                       preferences={"red_lines": ["Globex secret"], "priorities": ["Globex secret"]}))
         s.commit()
 
-    assert previous(client, new_meenoe(client, "Acme one")) == {"available": False}
+    assert previous(client, new_extensyv(client, "Acme one")) == {"available": False}
 
 
 def test_the_ping_asks_you_to_confirm_when_a_previous_mandate_is_waiting(client, people):
@@ -254,15 +254,15 @@ def test_the_ping_asks_you_to_confirm_when_a_previous_mandate_is_waiting(client,
     from app.db import session_scope
     from app.models import Ping
 
-    def title_for(meenoe_id, user="bob"):
+    def title_for(extensyv_id, user="bob"):
         with session_scope() as s:
-            row = s.exec(select(Ping).where(Ping.meenoe_id == meenoe_id, Ping.user_id == people[user]["id"],
+            row = s.exec(select(Ping).where(Ping.extensyv_id == extensyv_id, Ping.user_id == people[user]["id"],
                                             Ping.kind == "mandate_needed")).first()
         return row.title if row else None
 
-    first = new_meenoe(client, "On-call review")
+    first = new_extensyv(client, "On-call review")
     assert title_for(first) == "Set your mandate: On-call review"  # nothing to carry yet
-    assert client.put(f"/api/meenoes/{first}/mandates/me", json=BOBS_MANDATE, headers=h("bob")).status_code == 200
+    assert client.put(f"/api/extensyvs/{first}/mandates/me", json=BOBS_MANDATE, headers=h("bob")).status_code == 200
 
-    second = new_meenoe(client, "Next quarter review")
+    second = new_extensyv(client, "Next quarter review")
     assert title_for(second) == "Confirm your mandate: Next quarter review (your last one is ready to reuse)"

@@ -1,14 +1,14 @@
-"""The demo follow-ups: what the Activities tab of the demo Meenoe shows.
+"""The demo follow-ups: what the Activities tab of the demo Extensyv shows.
 
 A poll with a result, a poll still waiting for the owner, a course one learner has passed, and a
 document one person has signed. Everything is created through the real services, so the ledger holds
 the same events it would in production: the people vote, learn and sign for themselves, and nobody
 gets a shortcut. A poll here never closes the decision.
 
-Development only. The Meenoe must have started, because follow-ups belong to a Meenoe that is under
+Development only. The Extensyv must have started, because follow-ups belong to an Extensyv that is under
 way:
 
-    python -m app.cli seed-activities --meenoe <id>
+    python -m app.cli seed-activities --extensyv <id>
 """
 from __future__ import annotations
 
@@ -110,9 +110,9 @@ def _option_ids(options: list[str]) -> dict[str, str]:
     return {label: f"opt-{n}" for n, label in enumerate(options, 1)}
 
 
-def _poll(s: Session, meenoe_id: str, actor_id: str, spec: dict[str, Any], *, auto_close: bool,
+def _poll(s: Session, extensyv_id: str, actor_id: str, spec: dict[str, Any], *, auto_close: bool,
           closes_at=None) -> Any:
-    p = polls.create(s, meenoe_id=meenoe_id, actor_id=actor_id, title=spec["title"], detail=spec["detail"],
+    p = polls.create(s, extensyv_id=extensyv_id, actor_id=actor_id, title=spec["title"], detail=spec["detail"],
                      kind="single", options=list(spec["options"]), rule="plurality", quorum=0,
                      voters=list(spec["voters"]), auto_close=auto_close, closes_at=closes_at)
     ids = _option_ids(spec["options"])
@@ -121,13 +121,13 @@ def _poll(s: Session, meenoe_id: str, actor_id: str, spec: dict[str, Any], *, au
     return p
 
 
-def add(s: Session, meenoe_id: str, actor_id: str = OWNER) -> dict[str, Any]:
-    """Add the demo follow-ups to a Meenoe that has started. Returns what was created."""
-    done = _poll(s, meenoe_id, actor_id, POLL_LEVER, auto_close=True)
-    waiting = _poll(s, meenoe_id, actor_id, POLL_WALK_AWAY, auto_close=False,
+def add(s: Session, extensyv_id: str, actor_id: str = OWNER) -> dict[str, Any]:
+    """Add the demo follow-ups to an Extensyv that has started. Returns what was created."""
+    done = _poll(s, extensyv_id, actor_id, POLL_LEVER, auto_close=True)
+    waiting = _poll(s, extensyv_id, actor_id, POLL_WALK_AWAY, auto_close=False,
                     closes_at=utcnow() + timedelta(days=3))
 
-    course = courses.create(s, meenoe_id=meenoe_id, actor_id=actor_id, title=COURSE["title"],
+    course = courses.create(s, extensyv_id=extensyv_id, actor_id=actor_id, title=COURSE["title"],
                             summary=COURSE["summary"], modules=COURSE["modules"], questions=COURSE["questions"],
                             pass_percent=COURSE["pass_percent"], max_attempts=COURSE["max_attempts"],
                             require_modules=True, reveal="after_pass", learners=list(COURSE["learners"]),
@@ -139,7 +139,7 @@ def add(s: Session, meenoe_id: str, actor_id: str = OWNER) -> dict[str, Any]:
     courses.grade(s, attempt.id, actor_id, [{"question_id": "q3", "points": 2, "feedback": ALICE_FEEDBACK}])
     courses.mark_module(s, course.id, "carol", COURSE["modules"][0]["id"])  # carol is still working
 
-    request = signatures.create(s, meenoe_id=meenoe_id, actor_id=actor_id,
+    request = signatures.create(s, extensyv_id=extensyv_id, actor_id=actor_id,
                                 title="Acme renewal - redline summary", body=DOCUMENT, source="text",
                                 signers=[{"user_id": "bob", "role": "Procurement"},
                                          {"user_id": "carol", "role": "Legal"}],

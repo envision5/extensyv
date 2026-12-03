@@ -1,7 +1,7 @@
-"""Meenoe's MCP tool server for advocate agents (Streamable HTTP at /mcp).
+"""Extensyv's MCP tool server for advocate agents (Streamable HTTP at /mcp).
 
 Every call carries a bearer token minted for one agent run (agent_token.py). The token fixes the organization,
-Meenoe, decision and principal, so an agent can read its own principal's mandate and no one else's, and only
+Extensyv, decision and principal, so an agent can read its own principal's mandate and no one else's, and only
 decisions its principal takes part in. Tools are read-only: the runtime alone admits messages and commits decisions.
 """
 from __future__ import annotations
@@ -16,14 +16,14 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .. import tenancy
 from ..db import session_scope
-from ..models import Card, Commitment, Decision, DeliberationMessage, LedgerEvent, Mandate, Meenoe, User
+from ..models import Card, Commitment, Decision, DeliberationMessage, LedgerEvent, Mandate, Extensyv, User
 from ..orchestrator import constraints
 from ..util import iso
 from .agent_token import AgentScope, verify
 
 current_scope: contextvars.ContextVar[AgentScope | None] = contextvars.ContextVar("agent_scope", default=None)
 TRANSCRIPT_LIMIT = 60
-INSTRUCTIONS = ("Tools for one Meenoe advocate agent. They read the decision you are deliberating, your principal's "
+INSTRUCTIONS = ("Tools for one Extensyv advocate agent. They read the decision you are deliberating, your principal's "
                 "private mandate, check proposed terms against the owner's constraints, compute contract costs and "
                 "look up how this organization decided similar questions before. They never change anything.")
 
@@ -39,9 +39,9 @@ def _scope() -> AgentScope:
     return scope
 
 
-def _load(s, scope: AgentScope) -> tuple[Meenoe, Decision]:  # noqa: ANN001
-    m, d = s.get(Meenoe, scope.meenoe_id), s.get(Decision, scope.decision_id)
-    if not m or not d or d.meenoe_id != m.id or m.org_id != scope.org_id:
+def _load(s, scope: AgentScope) -> tuple[Extensyv, Decision]:  # noqa: ANN001
+    m, d = s.get(Extensyv, scope.extensyv_id), s.get(Decision, scope.decision_id)
+    if not m or not d or d.extensyv_id != m.id or m.org_id != scope.org_id:
         raise ToolError("decision not found")
     return m, d
 
@@ -55,7 +55,7 @@ def decision_context() -> dict[str, Any]:
     scope = _scope()
     with tenancy.as_tenant(scope.org_id), session_scope() as s:
         m, d = _load(s, scope)
-        mandates = s.exec(select(Mandate).where(Mandate.meenoe_id == m.id)).all()
+        mandates = s.exec(select(Mandate).where(Mandate.extensyv_id == m.id)).all()
         msgs = s.exec(select(DeliberationMessage).where(
             DeliberationMessage.decision_id == d.id, DeliberationMessage.visible == True)  # noqa: E712
             .order_by(DeliberationMessage.seq)).all()
@@ -67,7 +67,7 @@ def decision_context() -> dict[str, Any]:
             name = names.get(actor.removeprefix("agent:"), actor)
             return f"{name}'s agent" if kind == "agent" else f"HUMAN {name}"
         return {
-            "meenoe": {"title": m.title, "objective": m.objective, "agenda": m.agenda},
+            "extensyv": {"title": m.title, "objective": m.objective, "agenda": m.agenda},
             "owner_constraints": [{"label": c.get("label"), "kind": c["kind"], "params": c.get("params", {})}
                                   for c in m.constraints],
             "decision": {"title": d.title, "description": d.description, "type": d.decision_type,
@@ -85,7 +85,7 @@ def decision_context() -> dict[str, Any]:
 def my_mandate() -> dict[str, Any]:
     scope = _scope()
     with tenancy.as_tenant(scope.org_id), session_scope() as s:
-        mandate = s.exec(select(Mandate).where(Mandate.meenoe_id == scope.meenoe_id,
+        mandate = s.exec(select(Mandate).where(Mandate.extensyv_id == scope.extensyv_id,
                                                Mandate.user_id == scope.user_id)).first()
         if mandate is None:
             raise ToolError("no mandate")
@@ -134,9 +134,9 @@ def precedents(query: str, limit: int = 5) -> dict[str, Any]:
     scope = _scope()
     words = {w for w in re.findall(r"[a-z0-9]{3,}", query.lower())}
     with tenancy.as_tenant(scope.org_id), session_scope() as s:
-        mine = set(s.exec(select(Mandate.meenoe_id).where(Mandate.user_id == scope.user_id)).all())
+        mine = set(s.exec(select(Mandate.extensyv_id).where(Mandate.user_id == scope.user_id)).all())
         rows = s.exec(select(Commitment, Decision).where(Commitment.decision_id == Decision.id,
-                                                         Commitment.meenoe_id.in_(mine or {""}),
+                                                         Commitment.extensyv_id.in_(mine or {""}),
                                                          Decision.id != scope.decision_id)).all()
         found = []
         for c, d in rows:
@@ -174,7 +174,7 @@ def ledger_events(event_type: str | None = None, limit: int = 40) -> dict[str, A
     scope = _scope()
     with tenancy.as_tenant(scope.org_id), session_scope() as s:
         _, d = _load(s, scope)
-        q = select(LedgerEvent).where(LedgerEvent.meenoe_id == d.meenoe_id, LedgerEvent.decision_id == d.id)
+        q = select(LedgerEvent).where(LedgerEvent.extensyv_id == d.extensyv_id, LedgerEvent.decision_id == d.id)
         if event_type:
             q = q.where(LedgerEvent.event_type == event_type)
         events = s.exec(q.order_by(LedgerEvent.seq)).all()
@@ -190,7 +190,7 @@ def ledger_events(event_type: str | None = None, limit: int = 40) -> dict[str, A
 def build_server():  # noqa: ANN201
     from mcp.server.mcpserver import MCPServer
 
-    server = MCPServer(name="meenoe", instructions=INSTRUCTIONS, version="1.0")
+    server = MCPServer(name="extensyv", instructions=INSTRUCTIONS, version="1.0")
 
     def as_text(fn, *args, **kwargs) -> str:  # noqa: ANN001
         try:

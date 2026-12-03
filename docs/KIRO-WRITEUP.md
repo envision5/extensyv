@@ -1,11 +1,11 @@
-# How Kiro was used to build Meenoe
+# How Kiro was used to build Extensyv
 
 Paste-ready answer for the Devpost field "Provide a write-up on how Kiro was used". Roughly 750 words.
 Every claim here is traceable to `.kiro/`, the git history, or `docs/KIRO.md`.
 
 ---
 
-Meenoe is an asynchronous replacement for meetings: each participant writes a private mandate for their own
+Extensyv is an asynchronous replacement for meetings: each participant writes a private mandate for their own
 advocate agent, the agents deliberate under a fixed protocol, and a person receives exactly one card — and only
 when a decision needs one. Every decision lands in an append-only ledger with the card that was shown, and
 anyone can verify the chain.
@@ -37,7 +37,7 @@ conversation).
 
 I should be precise about one thing: I authored these specs by hand in the repository and followed them myself,
 rather than driving Kiro's built-in spec workflow. The artifacts are real and the discipline was real; the
-toggle was off. The earlier v0.1 prototype and the enterprise layer were built by conversation, with Meenoe's
+toggle was off. The earlier v0.1 prototype and the enterprise layer were built by conversation, with Extensyv's
 own written guide standing in for a spec.
 
 ## Steering docs
@@ -76,7 +76,7 @@ write by hand.
 
 ## What I did not use
 
-No custom agents, no Kiro powers, and no MCP servers configured inside Kiro. Meenoe ships its own MCP server
+No custom agents, no Kiro powers, and no MCP servers configured inside Kiro. Extensyv ships its own MCP server
 (`backend/app/agents/mcp_tools.py`) that its advocate agents call, but that is part of the product, not Kiro's
 MCP support, and I am not going to claim otherwise.
 

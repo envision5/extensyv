@@ -73,12 +73,12 @@ def _esc(s: str) -> str:
 
 
 def card_blocks(view: dict[str, Any], link: str) -> list[dict[str, Any]]:
-    """Summary, recommendation, strongest objection, then Approve / Object / Open in Meenoe. Slack buttons cannot be
+    """Summary, recommendation, strongest objection, then Approve / Object / Open in Extensyv. Slack buttons cannot be
     disabled, so an option with commit blockers gets no Approve button and the blockers are listed instead."""
     p = view["payload"]
     blocks: list[dict[str, Any]] = [
         {"type": "header", "text": {"type": "plain_text", "text": _text(f"Decision needed: {view['decision_title']}", 150)}},
-        {"type": "context", "elements": [{"type": "mrkdwn", "text": _esc(view.get("meenoe_title", ""))}]},
+        {"type": "context", "elements": [{"type": "mrkdwn", "text": _esc(view.get("extensyv_title", ""))}]},
         {"type": "section", "text": {"type": "mrkdwn", "text": _text(f"*Summary*\n{_esc(p.get('summary', ''))}")}},
         {"type": "section", "text": {"type": "mrkdwn",
                                      "text": _text(f"*Recommendation*\n{_esc(p.get('recommendation', ''))}")}},
@@ -112,7 +112,7 @@ def card_blocks(view: dict[str, Any], link: str) -> list[dict[str, Any]]:
 
 
 def _open_button(link: str) -> dict[str, Any]:
-    return {"type": "button", "action_id": "open", "text": {"type": "plain_text", "text": "Open in Meenoe"},
+    return {"type": "button", "action_id": "open", "text": {"type": "plain_text", "text": "Open in Extensyv"},
             "url": link}
 
 
@@ -125,7 +125,7 @@ def result_blocks(view: dict[str, Any], link: str, outcome: str) -> list[dict[st
 
 
 def object_modal(card_id: str, channel: str | None, ts: str | None, title: str) -> dict[str, Any]:
-    return {"type": "modal", "callback_id": "meenoe_object", "private_metadata": f"{card_id}|{channel or ''}|{ts or ''}",
+    return {"type": "modal", "callback_id": "extensyv_object", "private_metadata": f"{card_id}|{channel or ''}|{ts or ''}",
             "title": {"type": "plain_text", "text": "Object"}, "submit": {"type": "plain_text", "text": "Send"},
             "close": {"type": "plain_text", "text": "Cancel"},
             "blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": _text(f"*{_esc(title)}*", 300)}},

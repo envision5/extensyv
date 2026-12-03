@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app import db  # noqa: E402
 from app.config import Settings  # noqa: E402
-from app.demo_data import MANDATES, meenoe_payload  # noqa: E402
+from app.demo_data import MANDATES, extensyv_payload  # noqa: E402
 from app.main import app  # noqa: E402
 from app.runtime import build_runtime, set_runtime  # noqa: E402
 
@@ -80,14 +80,14 @@ def main() -> int:
     with TestClient(app) as c:
         from app.devtools import seed_demo_people
         seed_demo_people()
-        m = c.post("/api/meenoes", json=meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=1)),
+        m = c.post("/api/extensyvs", json=extensyv_payload(datetime.now(timezone.utc) + timedelta(hours=1)),
                    headers=h("alice")).json()
         for uid, mandate in MANDATES.items():
-            c.put(f"/api/meenoes/{m['id']}/mandates/me", json=mandate, headers=h(uid))
+            c.put(f"/api/extensyvs/{m['id']}/mandates/me", json=mandate, headers=h(uid))
         for uid in MANDATES:
-            c.post(f"/api/meenoes/{m['id']}/mandates/me/lock", headers=h(uid))
-        c.post(f"/api/meenoes/{m['id']}/start", headers=h("alice"))
-        did = next(d["id"] for d in c.get(f"/api/meenoes/{m['id']}/decisions", headers=h("alice")).json()
+            c.post(f"/api/extensyvs/{m['id']}/mandates/me/lock", headers=h(uid))
+        c.post(f"/api/extensyvs/{m['id']}/start", headers=h("alice"))
+        did = next(d["id"] for d in c.get(f"/api/extensyvs/{m['id']}/decisions", headers=h("alice")).json()
                    if d["title"] == "Acme renewal")
 
         def card_for(iteration: int):

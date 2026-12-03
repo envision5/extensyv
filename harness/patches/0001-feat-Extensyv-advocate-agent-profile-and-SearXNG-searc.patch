@@ -1,19 +1,19 @@
 From ec16c51be3c2da3e4cc0e687a738a8946d5d9692 Mon Sep 17 00:00:00 2001
 From: envision5 <139425134+envision5@users.noreply.github.com>
 Date: Tue, 24 Nov 2026 09:33:46 -0400
-Subject: [PATCH] feat: Meenoe advocate-agent profile and SearXNG search
+Subject: [PATCH] feat: Extensyv advocate-agent profile and SearXNG search
  provider
 
-Adds @deepseek-ai/dsh-web-search-searxng (ctx.web search provider over a self-hosted SearXNG JSON API; redirects refused) and @deepseek-ai/dsh-meenoe-agent (profile meenoe = base + sdk-app + this layer: SearXNG search, Meenoe MCP tools over Streamable HTTP, no shell/office/ask-user tools, no session-log upload or telemetry).
+Adds @deepseek-ai/dsh-web-search-searxng (ctx.web search provider over a self-hosted SearXNG JSON API; redirects refused) and @deepseek-ai/dsh-extensyv-agent (profile extensyv = base + sdk-app + this layer: SearXNG search, Extensyv MCP tools over Streamable HTTP, no shell/office/ask-user tools, no session-log upload or telemetry).
 ---
  apps/cli/package.json                         |   1 +
- packages/bundle/meenoe-agent/README.md        |  36 ++++
- packages/bundle/meenoe-agent/cordis.patch.yml |  75 ++++++++
- packages/bundle/meenoe-agent/locale/en.json   |   5 +
- packages/bundle/meenoe-agent/package.json     |  51 +++++
- packages/bundle/meenoe-agent/src/index.ts     |   2 +
- .../meenoe-agent/tests/meenoe-agent.spec.ts   |  63 +++++++
- packages/bundle/meenoe-agent/tsconfig.json    |  15 ++
+ packages/bundle/extensyv-agent/README.md        |  36 ++++
+ packages/bundle/extensyv-agent/cordis.patch.yml |  75 ++++++++
+ packages/bundle/extensyv-agent/locale/en.json   |   5 +
+ packages/bundle/extensyv-agent/package.json     |  51 +++++
+ packages/bundle/extensyv-agent/src/index.ts     |   2 +
+ .../extensyv-agent/tests/extensyv-agent.spec.ts   |  63 +++++++
+ packages/bundle/extensyv-agent/tsconfig.json    |  15 ++
  packages/util/official-bundles/src/bundles.ts |   3 +
  .../official-bundles/src/plugin-manager.ts    |   1 +
  .../tests/official-bundles.spec.ts            |   1 +
@@ -29,13 +29,13 @@ Adds @deepseek-ai/dsh-web-search-searxng (ctx.web search provider over a self-ho
  tsconfig.base.json                            |   2 +
  tsconfig.host.json                            |   2 +
  22 files changed, 830 insertions(+)
- create mode 100644 packages/bundle/meenoe-agent/README.md
- create mode 100644 packages/bundle/meenoe-agent/cordis.patch.yml
- create mode 100644 packages/bundle/meenoe-agent/locale/en.json
- create mode 100644 packages/bundle/meenoe-agent/package.json
- create mode 100644 packages/bundle/meenoe-agent/src/index.ts
- create mode 100644 packages/bundle/meenoe-agent/tests/meenoe-agent.spec.ts
- create mode 100644 packages/bundle/meenoe-agent/tsconfig.json
+ create mode 100644 packages/bundle/extensyv-agent/README.md
+ create mode 100644 packages/bundle/extensyv-agent/cordis.patch.yml
+ create mode 100644 packages/bundle/extensyv-agent/locale/en.json
+ create mode 100644 packages/bundle/extensyv-agent/package.json
+ create mode 100644 packages/bundle/extensyv-agent/src/index.ts
+ create mode 100644 packages/bundle/extensyv-agent/tests/extensyv-agent.spec.ts
+ create mode 100644 packages/bundle/extensyv-agent/tsconfig.json
  create mode 100644 packages/web/web-search-searxng/README.md
  create mode 100644 packages/web/web-search-searxng/locale/en.json
  create mode 100644 packages/web/web-search-searxng/package.json
@@ -53,38 +53,38 @@ index 07dd27c73d..6fd5f37d13 100644
      "@deepseek-ai/dsh-pwsh-local": "workspace:*",
      "@deepseek-ai/dsh-pwsh-sandbox": "workspace:*",
      "@deepseek-ai/dsh-schedule": "workspace:*",
-+    "@deepseek-ai/dsh-meenoe-agent": "workspace:*",
++    "@deepseek-ai/dsh-extensyv-agent": "workspace:*",
      "@deepseek-ai/dsh-sdk-app": "workspace:*",
      "@deepseek-ai/dsh-sdk-minimal": "workspace:*",
      "@deepseek-ai/dsh-session-persistence-sqlite": "workspace:*",
-diff --git a/packages/bundle/meenoe-agent/README.md b/packages/bundle/meenoe-agent/README.md
+diff --git a/packages/bundle/extensyv-agent/README.md b/packages/bundle/extensyv-agent/README.md
 new file mode 100644
 index 0000000000..c94985a239
 --- /dev/null
-+++ b/packages/bundle/meenoe-agent/README.md
++++ b/packages/bundle/extensyv-agent/README.md
 @@ -0,0 +1,36 @@
-+# @deepseek-ai/dsh-meenoe-agent
++# @deepseek-ai/dsh-extensyv-agent
 +
-+Profile bundle for the `meenoe` profile: `dsh-base` + `dsh-sdk-app` + this layer. [Meenoe](https://github.com/) runs one SDK runtime per meeting participant; each runtime is that person's advocate agent. Added in the Meenoe fork.
++Profile bundle for the `extensyv` profile: `dsh-base` + `dsh-sdk-app` + this layer. [Extensyv](https://github.com/) runs one SDK runtime per meeting participant; each runtime is that person's advocate agent. Added in the Extensyv fork.
 +
 +## Use this package
 +
 +```sh
 +DSH_HOME=/data/agents/alice DSH_PERMISSION_MODE=read-only \
-+MEENOE_AGENT_PERSONA='You are Alice Chen’s advocate…' \
-+MEENOE_MCP_URL=http://backend:8000/mcp MEENOE_MCP_TOKEN=… SEARXNG_URL=http://searxng:8080 \
-+dsh --profile meenoe
++EXTENSYV_AGENT_PERSONA='You are Alice Chen’s advocate…' \
++EXTENSYV_MCP_URL=http://backend:8000/mcp EXTENSYV_MCP_TOKEN=… SEARXNG_URL=http://searxng:8080 \
++dsh --profile extensyv
 +```
 +
-+From Python: `DeepSeekHarness(profile="meenoe", dsh_bin=…, dsh_home=…, env={…})`.
++From Python: `DeepSeekHarness(profile="extensyv", dsh_bin=…, dsh_home=…, env={…})`.
 +
 +## What the layer changes
 +
 +| Change | Why |
 +|---|---|
-+| `system-prompt.personaPrefix` from `MEENOE_AGENT_PERSONA` | Each runtime knows whose advocate it is |
++| `system-prompt.personaPrefix` from `EXTENSYV_AGENT_PERSONA` | Each runtime knows whose advocate it is |
 +| `web.searchProvider: searxng`, DeepSeek search rows disabled | `web_search` works with any model provider and keeps queries on a self-hosted instance |
-+| `mcp-meenoe` (Streamable HTTP, `MEENOE_MCP_URL`, bearer `MEENOE_MCP_TOKEN`) | Decision context, the principal's mandate, constraint checks and cost arithmetic as tools; disabled when the URL is unset; startup fails when the server is unreachable |
++| `mcp-extensyv` (Streamable HTTP, `EXTENSYV_MCP_URL`, bearer `EXTENSYV_MCP_TOKEN`) | Decision context, the principal's mandate, constraint checks and cost arithmetic as tools; disabled when the URL is unset; startup fails when the server is unreachable |
 +| Shell, Office, schedule, plugin-manager and ask-user tools disabled | An advocate reads, researches and argues; nobody is at the keyboard to answer questions |
 +| Action cards and recommendation blocks disabled | The final response is machine-read JSON |
 +| Session-log upload and OpenTelemetry export disabled | Deliberation content stays with the customer |
@@ -93,28 +93,28 @@ index 0000000000..c94985a239
 +
 +## Model Experience
 +
-+The persona prefix replaces the SDK profile's coding-agent prefix. The tool list gains `mcp__meenoe__*` tools and loses `bash`, `pwsh`, Office, schedule, plugin and `ask_user_question` tools.
++The persona prefix replaces the SDK profile's coding-agent prefix. The tool list gains `mcp__extensyv__*` tools and loses `bash`, `pwsh`, Office, schedule, plugin and `ask_user_question` tools.
 +
 +## Known Limitations and Deferred Work
 +
 +- Read-only behavior relies on `DSH_PERMISSION_MODE=read-only` set by the host; this layer does not pin it.
 +- The Windows sandbox enforces only part of the permission model; the disabled shell tools are the main safeguard.
-diff --git a/packages/bundle/meenoe-agent/cordis.patch.yml b/packages/bundle/meenoe-agent/cordis.patch.yml
+diff --git a/packages/bundle/extensyv-agent/cordis.patch.yml b/packages/bundle/extensyv-agent/cordis.patch.yml
 new file mode 100644
 index 0000000000..6bdd0b226f
 --- /dev/null
-+++ b/packages/bundle/meenoe-agent/cordis.patch.yml
++++ b/packages/bundle/extensyv-agent/cordis.patch.yml
 @@ -0,0 +1,75 @@
-+# Meenoe advocate agent, layered over dsh-base and dsh-sdk-app (profile `meenoe`).
-+# One runtime serves one participant's advocate. The host (Meenoe) passes per-agent values through the environment:
-+#   MEENOE_AGENT_PERSONA  system-prompt prefix naming the principal and the agent's role
-+#   MEENOE_MCP_URL        Streamable HTTP endpoint of the Meenoe tool server
-+#   MEENOE_MCP_TOKEN      bearer token scoped to this agent's principal and Meenoe
++# Extensyv advocate agent, layered over dsh-base and dsh-sdk-app (profile `extensyv`).
++# One runtime serves one participant's advocate. The host (Extensyv) passes per-agent values through the environment:
++#   EXTENSYV_AGENT_PERSONA  system-prompt prefix naming the principal and the agent's role
++#   EXTENSYV_MCP_URL        Streamable HTTP endpoint of the Extensyv tool server
++#   EXTENSYV_MCP_TOKEN      bearer token scoped to this agent's principal and Extensyv
 +#   SEARXNG_URL           SearXNG instance for web_search
-+# Permission mode comes from DSH_PERMISSION_MODE (Meenoe sets read-only).
++# Permission mode comes from DSH_PERMISSION_MODE (Extensyv sets read-only).
 +- id: system-prompt
 +  config:
-+    personaPrefix: !!js "process.env.MEENOE_AGENT_PERSONA || 'You are a Meenoe advocate agent. You represent one person in an asynchronous decision.'"
++    personaPrefix: !!js "process.env.EXTENSYV_AGENT_PERSONA || 'You are an Extensyv advocate agent. You represent one person in an asynchronous decision.'"
 +# Web search through the self-hosted SearXNG instance; fetch stays the anonymous HTTP provider.
 +- id: web
 +  config:
@@ -129,17 +129,17 @@ index 0000000000..6bdd0b226f
 +      name: '@deepseek-ai/dsh-web-search-searxng'
 +      config:
 +        timeoutMs: 12000
-+# Meenoe's own tools: decision context, the principal's mandate, constraint checks, cost arithmetic.
++# Extensyv's own tools: decision context, the principal's mandate, constraint checks, cost arithmetic.
 +- insert:
-+    - id: mcp-meenoe
++    - id: mcp-extensyv
 +      name: '@deepseek-ai/dsh-mcp-client'
-+      disabled: !!js "!process.env.MEENOE_MCP_URL"
++      disabled: !!js "!process.env.EXTENSYV_MCP_URL"
 +      config:
-+        serverName: meenoe
++        serverName: extensyv
 +        transport: streamable-http
-+        url: !!js "process.env.MEENOE_MCP_URL"
++        url: !!js "process.env.EXTENSYV_MCP_URL"
 +        headers:
-+          Authorization: !!js "`Bearer ${process.env.MEENOE_MCP_TOKEN ?? ''}`"
++          Authorization: !!js "`Bearer ${process.env.EXTENSYV_MCP_TOKEN ?? ''}`"
 +        toolCallTimeoutMs: 30000
 +        startupTimeoutMs: 15000
 +        failOnStartupError: true
@@ -180,32 +180,32 @@ index 0000000000..6bdd0b226f
 +  disabled: true
 +- id: otel
 +  disabled: true
-diff --git a/packages/bundle/meenoe-agent/locale/en.json b/packages/bundle/meenoe-agent/locale/en.json
+diff --git a/packages/bundle/extensyv-agent/locale/en.json b/packages/bundle/extensyv-agent/locale/en.json
 new file mode 100644
 index 0000000000..2ebbaa0727
 --- /dev/null
-+++ b/packages/bundle/meenoe-agent/locale/en.json
++++ b/packages/bundle/extensyv-agent/locale/en.json
 @@ -0,0 +1,5 @@
 +{
 +  "meta": {
-+    "title": "Meenoe advocate agent"
++    "title": "Extensyv advocate agent"
 +  }
 +}
-diff --git a/packages/bundle/meenoe-agent/package.json b/packages/bundle/meenoe-agent/package.json
+diff --git a/packages/bundle/extensyv-agent/package.json b/packages/bundle/extensyv-agent/package.json
 new file mode 100644
 index 0000000000..1c0a74a7c6
 --- /dev/null
-+++ b/packages/bundle/meenoe-agent/package.json
++++ b/packages/bundle/extensyv-agent/package.json
 @@ -0,0 +1,51 @@
 +{
-+  "name": "@deepseek-ai/dsh-meenoe-agent",
-+  "description": "The Meenoe advocate-agent profile bundle: read-only research agent with SearXNG search and Meenoe MCP tools",
++  "name": "@deepseek-ai/dsh-extensyv-agent",
++  "description": "The Extensyv advocate-agent profile bundle: read-only research agent with SearXNG search and Extensyv MCP tools",
 +  "version": "0.2.3-alpha.2",
 +  "private": true,
 +  "repository": {
 +    "type": "git",
 +    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
-+    "directory": "packages/bundle/meenoe-agent"
++    "directory": "packages/bundle/extensyv-agent"
 +  },
 +  "type": "module",
 +  "main": "lib/index.js",
@@ -248,21 +248,21 @@ index 0000000000..1c0a74a7c6
 +    "@deepseek-ai/dsh-official-bundles": "workspace:*"
 +  }
 +}
-diff --git a/packages/bundle/meenoe-agent/src/index.ts b/packages/bundle/meenoe-agent/src/index.ts
+diff --git a/packages/bundle/extensyv-agent/src/index.ts b/packages/bundle/extensyv-agent/src/index.ts
 new file mode 100644
 index 0000000000..7dc2e1fa31
 --- /dev/null
-+++ b/packages/bundle/meenoe-agent/src/index.ts
++++ b/packages/bundle/extensyv-agent/src/index.ts
 @@ -0,0 +1,2 @@
-+/** Meenoe advocate-agent profile layer; runtime entries are declared in cordis.patch.yml. */
++/** Extensyv advocate-agent profile layer; runtime entries are declared in cordis.patch.yml. */
 +export {}
-diff --git a/packages/bundle/meenoe-agent/tests/meenoe-agent.spec.ts b/packages/bundle/meenoe-agent/tests/meenoe-agent.spec.ts
+diff --git a/packages/bundle/extensyv-agent/tests/extensyv-agent.spec.ts b/packages/bundle/extensyv-agent/tests/extensyv-agent.spec.ts
 new file mode 100644
 index 0000000000..718b3f798c
 --- /dev/null
-+++ b/packages/bundle/meenoe-agent/tests/meenoe-agent.spec.ts
++++ b/packages/bundle/extensyv-agent/tests/extensyv-agent.spec.ts
 @@ -0,0 +1,63 @@
-+/** The Meenoe advocate-agent bundle's declared profile patch, and the `meenoe` profile it composes into. */
++/** The Extensyv advocate-agent bundle's declared profile patch, and the `extensyv` profile it composes into. */
 +import { execFileSync } from 'node:child_process'
 +import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 +import { tmpdir } from 'node:os'
@@ -281,10 +281,10 @@ index 0000000000..718b3f798c
 +  return parseEntryYaml(readFileSync(resolve(root, 'cordis.patch.yml'), 'utf8')) as Row[]
 +}
 +
-+describe('dsh-meenoe-agent bundle', () => {
-+  it('is the top layer of the meenoe profile', () => {
-+    expect(PROFILE_TEMPLATES.meenoe?.bundles)
-+      .toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-meenoe-agent'])
++describe('dsh-extensyv-agent bundle', () => {
++  it('is the top layer of the extensyv profile', () => {
++    expect(PROFILE_TEMPLATES.extensyv?.bundles)
++      .toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-extensyv-agent'])
 +  })
 +
 +  it('removes the shell and interactive tools and keeps deliberation content local', () => {
@@ -297,25 +297,25 @@ index 0000000000..718b3f798c
 +    expect(rows.find(row => row.id === 'session-log-deepseek')).toMatchObject({ config: { enabled: false } })
 +  })
 +
-+  it('selects SearXNG search and mounts the Meenoe MCP server', () => {
++  it('selects SearXNG search and mounts the Extensyv MCP server', () => {
 +    const rows = patchRows()
 +    expect(rows.find(row => row.id === 'web')).toMatchObject({ config: { searchProvider: 'searxng', fetchProvider: 'http' } })
 +    const inserted = rows.flatMap(row => row.insert ?? [])
 +    expect(inserted.find(row => row.id === 'web-search-searxng')?.name).toBe('@deepseek-ai/dsh-web-search-searxng')
-+    expect(inserted.find(row => row.id === 'mcp-meenoe')).toMatchObject({
++    expect(inserted.find(row => row.id === 'mcp-extensyv')).toMatchObject({
 +      name: '@deepseek-ai/dsh-mcp-client',
-+      config: { serverName: 'meenoe', transport: 'streamable-http', failOnStartupError: true },
++      config: { serverName: 'extensyv', transport: 'streamable-http', failOnStartupError: true },
 +    })
 +  })
 +
-+  // Composition through the built launcher: what `dsh --profile meenoe` actually mounts.
++  // Composition through the built launcher: what `dsh --profile extensyv` actually mounts.
 +  const bin = resolve(root, '../../../apps/cli/lib/bin.js')
 +  it.skipIf(!existsSync(bin))('composes base, the SDK app and this layer in the built launcher', () => {
-+    const home = mkdtempSync(join(tmpdir(), 'dsh-meenoe-'))
++    const home = mkdtempSync(join(tmpdir(), 'dsh-extensyv-'))
 +    try {
-+      const dump = execFileSync(process.execPath, [bin, '--profile', 'meenoe', '--dump-config'],
++      const dump = execFileSync(process.execPath, [bin, '--profile', 'extensyv', '--dump-config'],
 +        { env: { ...process.env, DSH_HOME: home }, encoding: 'utf8' })
-+      expect(dump).toContain('# == @deepseek-ai/dsh-base, patched by @deepseek-ai/dsh-sdk-app, @deepseek-ai/dsh-meenoe-agent')
++      expect(dump).toContain('# == @deepseek-ai/dsh-base, patched by @deepseek-ai/dsh-sdk-app, @deepseek-ai/dsh-extensyv-agent')
 +      const rows = parseEntryYaml(dump.replace(/^# .*$/gmu, '')) as Row[]
 +      expect(rows.find(row => row.id === 'tool-bash')).toMatchObject({ disabled: true })
 +      expect(rows.find(row => row.id === 'web-search-searxng')?.name).toBe('@deepseek-ai/dsh-web-search-searxng')
@@ -325,11 +325,11 @@ index 0000000000..718b3f798c
 +    }
 +  }, 60_000)
 +})
-diff --git a/packages/bundle/meenoe-agent/tsconfig.json b/packages/bundle/meenoe-agent/tsconfig.json
+diff --git a/packages/bundle/extensyv-agent/tsconfig.json b/packages/bundle/extensyv-agent/tsconfig.json
 new file mode 100644
 index 0000000000..f1a449634c
 --- /dev/null
-+++ b/packages/bundle/meenoe-agent/tsconfig.json
++++ b/packages/bundle/extensyv-agent/tsconfig.json
 @@ -0,0 +1,15 @@
 +{
 +  "extends": "../../../tsconfig.base.json",
@@ -354,8 +354,8 @@ index c8ab25e8df..629de66414 100644
    'sdk-minimal': {
      bundles: ['@deepseek-ai/dsh-sdk-minimal'],
    },
-+  meenoe: {
-+    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-meenoe-agent'],
++  extensyv: {
++    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-extensyv-agent'],
 +  },
  }
  
@@ -368,7 +368,7 @@ index 21b0fc53c8..033de5121b 100644
    '@deepseek-ai/dsh-sdk-app',
    '@deepseek-ai/dsh-acp-app',
    '@deepseek-ai/dsh-sdk-minimal',
-+  '@deepseek-ai/dsh-meenoe-agent',
++  '@deepseek-ai/dsh-extensyv-agent',
    '@deepseek-ai/dsh-experimental-tool-worktree',
    '@deepseek-ai/dsh-cua-mcp',
  ])
@@ -380,7 +380,7 @@ index 716355ffe6..5991c62df4 100644
        headless: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless'] },
        sdk: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app'] },
        'sdk-minimal': { bundles: ['@deepseek-ai/dsh-sdk-minimal'] },
-+      meenoe: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-meenoe-agent'] },
++      extensyv: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app', '@deepseek-ai/dsh-extensyv-agent'] },
      })
    })
  })
@@ -392,7 +392,7 @@ index 0000000000..6520f219ac
 @@ -0,0 +1,45 @@
 +# @deepseek-ai/dsh-web-search-searxng
 +
-+Search provider for the `ctx.web` seam that queries a self-hosted [SearXNG](https://docs.searxng.org/) instance. It lets `web_search` work with any model provider and without a search API key. Added in the Meenoe fork.
++Search provider for the `ctx.web` seam that queries a self-hosted [SearXNG](https://docs.searxng.org/) instance. It lets `web_search` work with any model provider and without a search API key. Added in the Extensyv fork.
 +
 +## Use this package
 +
@@ -978,9 +978,9 @@ index 774164ab6d..96feab32d0 100644
        '@deepseek-ai/dsh-mcp-resources':
          specifier: workspace:*
          version: link:../../packages/mcp/mcp-resources
-+      '@deepseek-ai/dsh-meenoe-agent':
++      '@deepseek-ai/dsh-extensyv-agent':
 +        specifier: workspace:*
-+        version: link:../../packages/bundle/meenoe-agent
++        version: link:../../packages/bundle/extensyv-agent
        '@deepseek-ai/dsh-official-bundles':
          specifier: workspace:*
          version: link:../../packages/util/official-bundles
@@ -988,7 +988,7 @@ index 774164ab6d..96feab32d0 100644
          specifier: workspace:*
          version: link:../../interaction/user-approval
  
-+  packages/bundle/meenoe-agent:
++  packages/bundle/extensyv-agent:
 +    dependencies:
 +      '@deepseek-ai/dsh-mcp-client':
 +        specifier: workspace:*
@@ -1038,7 +1038,7 @@ index 38bced25a3..19074376d3 100644
        "@deepseek-ai/dsh-scope": ["./packages/core/scope/src"],
        "@deepseek-ai/dsh-sdk-app": ["./packages/bundle/sdk-app/src"],
        "@deepseek-ai/dsh-sdk-minimal": ["./packages/bundle/sdk-minimal/src"],
-+      "@deepseek-ai/dsh-meenoe-agent": ["./packages/bundle/meenoe-agent/src"],
++      "@deepseek-ai/dsh-extensyv-agent": ["./packages/bundle/extensyv-agent/src"],
        "@deepseek-ai/dsh-session": ["./packages/core/session/src"],
        "@deepseek-ai/dsh-session-checkpoint-policy": ["./packages/session/session-checkpoint-policy/src"],
        "@deepseek-ai/dsh-session-format": ["./packages/session/session-format/src"],
@@ -1066,7 +1066,7 @@ index f2046d3412..c70b89a5e8 100644
      { "path": "./packages/bundle/headless" },
      { "path": "./packages/bundle/sdk-app" },
      { "path": "./packages/bundle/sdk-minimal" },
-+    { "path": "./packages/bundle/meenoe-agent" },
++    { "path": "./packages/bundle/extensyv-agent" },
      { "path": "./packages/bundle/web-app" },
      { "path": "./packages/util/official-bundles" },
      { "path": "./packages/boot/app-boot" },

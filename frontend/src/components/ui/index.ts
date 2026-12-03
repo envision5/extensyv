@@ -1,4 +1,4 @@
-// Meenoe's UI primitives: thin, styled wrappers (Radix for behavior) on the tokens in src/index.css.
+// Extensyv's UI primitives: thin, styled wrappers (Radix for behavior) on the tokens in src/index.css.
 export { cn, ICON } from './cn'
 export { Button, ButtonAnchor, ButtonLink, IconButton, buttonClass, type Size, type Variant } from './Button'
 export { Checkbox, Field, Input, Select, Switch, Textarea } from './form'

@@ -43,7 +43,7 @@ function MailToggle({ id, s, set }: { id: string; s: PrepSession; set: (s?: Prep
   const { t } = useTranslation()
   const toggle = useMutation({ mutationFn: (on: boolean) => api.patchPrep(id, { mail: on }), onSuccess: (r) => set(r) })
   const connect = useMutation({
-    mutationFn: (p: 'google' | 'microsoft') => api.connectMine(p, `/meenoes/${id}/mandate`, true),
+    mutationFn: (p: 'google' | 'microsoft') => api.connectMine(p, `/extensyvs/${id}/mandate`, true),
     onSuccess: (r) => browser.go(r.authorize_url),
   })
   if (!s.mail.can_connect.length) return null
@@ -213,18 +213,18 @@ function ReadbackView({ id, s, set, onConfirmed }: { id: string; s: PrepSession;
 }
 // ----------------------------------------------------------------------------------------------- the wizard
 /** Guided preparation, above the mandate form. It drafts; the person confirms, and locks the mandate themselves. */
-export function PrepWizard({ meenoeId, onConfirmed }: { meenoeId: string; onConfirmed: () => void }) {
+export function PrepWizard({ extensyvId, onConfirmed }: { extensyvId: string; onConfirmed: () => void }) {
   const { t } = useTranslation()
-  const { q, set } = useSession(meenoeId)
+  const { q, set } = useSession(extensyvId)
   const [mode, setMode] = useState<PrepMode>('form')
   const [skipped, setSkipped] = useState(false)
-  const start = useMutation({ mutationFn: () => api.startPrep(meenoeId, mode), onSuccess: (s) => set(s) })
-  const switchMode = useMutation({ mutationFn: (m: PrepMode) => api.patchPrep(meenoeId, { mode: m }), onSuccess: (s) => set(s) })
-  const discard = useMutation({ mutationFn: () => api.discardPrep(meenoeId), onSuccess: () => set() })
-  const draft = useMutation({ mutationFn: () => api.draftPrep(meenoeId), onSuccess: (s) => set(s) })
+  const start = useMutation({ mutationFn: () => api.startPrep(extensyvId, mode), onSuccess: (s) => set(s) })
+  const switchMode = useMutation({ mutationFn: (m: PrepMode) => api.patchPrep(extensyvId, { mode: m }), onSuccess: (s) => set(s) })
+  const discard = useMutation({ mutationFn: () => api.discardPrep(extensyvId), onSuccess: () => set() })
+  const draft = useMutation({ mutationFn: () => api.draftPrep(extensyvId), onSuccess: (s) => set(s) })
   if (skipped) return null
   if (q.isPending) return <Panel><div className="p-5"><Skeleton className="h-5 w-64" /></div></Panel>
-  if (q.error) return null  // the endpoint is missing or the Meenoe is locked: the plain form is all there is
+  if (q.error) return null  // the endpoint is missing or the Extensyv is locked: the plain form is all there is
   const s = q.data
   const step = stepOf(s)
   const modes = MODES
@@ -262,22 +262,22 @@ export function PrepWizard({ meenoeId, onConfirmed }: { meenoeId: string; onConf
                   className={`h-7 rounded-sm px-3 text-sm ${s.mode === m ? 'bg-selected font-medium text-fg' : 'text-muted hover:text-fg'}`}>{t(`prep.mode.${m}`)}</button>
               ))}
             </div>
-            <Sources id={meenoeId} s={s} set={set} />
-            <MailToggle id={meenoeId} s={s} set={set} />
-            {s.mode === 'chat' ? <ChatPane id={meenoeId} s={s} set={set} />
-              : s.mode === 'voice' ? <VoiceMode id={meenoeId} session={s} refresh={set} />
-              : current ? <QuestionForm key={current.id} id={meenoeId} s={s} q={current} set={set} /> : null}
+            <Sources id={extensyvId} s={s} set={set} />
+            <MailToggle id={extensyvId} s={s} set={set} />
+            {s.mode === 'chat' ? <ChatPane id={extensyvId} s={s} set={set} />
+              : s.mode === 'voice' ? <VoiceMode id={extensyvId} session={s} refresh={set} />
+              : current ? <QuestionForm key={current.id} id={extensyvId} s={s} q={current} set={set} /> : null}
             {requiredLeft(s).length === 0 && (
               <div className="space-y-2">
                 <ErrorNote error={draft.error} />
                 <Button variant="primary" loading={draft.isPending} onClick={() => draft.mutate()} data-testid="prep-draft-button">{t('prep.draft.button')}</Button>
               </div>
             )}
-            <Answers id={meenoeId} s={s} set={set} />
+            <Answers id={extensyvId} s={s} set={set} />
           </div>
         )}
-        {step === 'draft' && <DraftView id={meenoeId} s={s} set={set} />}
-        {step === 'readback' && <ReadbackView id={meenoeId} s={s} set={set} onConfirmed={onConfirmed} />}
+        {step === 'draft' && <DraftView id={extensyvId} s={s} set={set} />}
+        {step === 'readback' && <ReadbackView id={extensyvId} s={s} set={set} onConfirmed={onConfirmed} />}
         {step === 'confirmed' && (
           <Notice tone="success" role="status" data-testid="prep-done"><span className="font-medium">{t('prep.done.title')}.</span> {t('prep.done.body')}</Notice>
         )}

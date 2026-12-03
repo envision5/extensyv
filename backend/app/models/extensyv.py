@@ -8,7 +8,7 @@ from ..util import new_id
 from .base import created_field, json_field, required_dt
 
 
-class Meenoe(SQLModel, table=True):
+class Extensyv(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
     title: str
     objective: str = ""

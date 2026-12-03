@@ -2,7 +2,7 @@ import { constraintLabel, decisionState, groupByRound, money } from './format'
 import type { Message } from '../types'
 
 const msg = (id: string, iteration: number, round: number, kind: Message['kind'], actor_kind: Message['actor_kind'] = 'agent'): Message => ({
-  id, seq: Number(id), meenoe_id: 'm', decision_id: 'd', actor_id: 'a', actor_kind, actor_name: 'A', iteration, round, kind,
+  id, seq: Number(id), extensyv_id: 'm', decision_id: 'd', actor_id: 'a', actor_kind, actor_name: 'A', iteration, round, kind,
   content: id, metadata: {}, created_at: '2026-01-01T00:00:00Z',
 })
 

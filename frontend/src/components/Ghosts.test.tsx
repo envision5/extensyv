@@ -17,13 +17,13 @@ describe('EmptyState', () => {
 
 describe('ErrorState', () => {
   it('keeps the real message and picks the hint by kind of failure', () => {
-    const { rerender } = render(<ErrorState error={new ApiError(0, 'Meenoe could not reach the server.')} />)
-    expect(screen.getByText('Meenoe could not reach the server.')).toBeInTheDocument()
+    const { rerender } = render(<ErrorState error={new ApiError(0, 'Extensyv could not reach the server.')} />)
+    expect(screen.getByText('Extensyv could not reach the server.')).toBeInTheDocument()
     expect(screen.getByText(/The server is not answering/)).toBeInTheDocument()
     rerender(<ErrorState error={new ApiError(403, 'Owner only')} />)
     expect(screen.getByText('Owner only')).toBeInTheDocument()
     expect(screen.getByText(/not on the guest list/)).toBeInTheDocument()
-    rerender(<ErrorState error={new ApiError(404, 'No such Meenoe')} />)
+    rerender(<ErrorState error={new ApiError(404, 'No such Extensyv')} />)
     expect(screen.getByText(/not where it used to be/)).toBeInTheDocument()
     rerender(<ErrorState error={new ApiError(500, 'Internal Server Error')} />)
     expect(screen.getByText(/plumbing gave up on the server side/)).toBeInTheDocument()
@@ -41,7 +41,7 @@ describe('NotFound', () => {
     )
     expect(screen.getByTestId('not-found')).toHaveTextContent('There is no page at /no/such/page')
     expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/')
-    expect(screen.getByRole('link', { name: 'Browse Meenoes' })).toHaveAttribute('href', '/meenoes')
+    expect(screen.getByRole('link', { name: 'Browse Extensyvs' })).toHaveAttribute('href', '/extensyvs')
   })
 })
 

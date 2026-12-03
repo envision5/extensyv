@@ -9,13 +9,13 @@ from ..models import CheckIn, Decision, Membership, User
 from ..runtime import Runtime
 from ..services import audit
 from ..services import knowledge as svc
-from ..services import meenoes as meenoe_svc
+from ..services import extensyvs as extensyv_svc
 from ..services.errors import Forbidden, Invalid
 from .deps import Auth, auth_context, ip_of, require_participant, runtime
 router = APIRouter(tags=["knowledge"])
 class SearchIn(BaseModel):
     q: str = Field(min_length=1, max_length=500)
-    meenoe_id: str | None = None
+    extensyv_id: str | None = None
     limit: int = Field(10, ge=1, le=20)
 class AnswerIn(BaseModel):
     answer: str = Field(min_length=1, max_length=2000)
@@ -33,26 +33,26 @@ def _read_upload(file: UploadFile) -> bytes:
         raise Invalid(f"The file is larger than {limit // 1_000_000} MB")
     return data
 # ----------------------------------------------------------------------------------------------- documents
-@router.post("/api/meenoes/{meenoe_id}/documents", status_code=201)
-def upload_to_meenoe(meenoe_id: str, file: UploadFile = File(...), visibility: str = Form("meenoe"),
+@router.post("/api/extensyvs/{extensyv_id}/documents", status_code=201)
+def upload_to_extensyv(extensyv_id: str, file: UploadFile = File(...), visibility: str = Form("extensyv"),
                      auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
-    require_participant(s, meenoe_id, auth)
-    if visibility not in ("meenoe", "private"):
-        raise Invalid("visibility must be meenoe or private (use /api/library/documents for org-wide files)")
-    doc = svc.ingest(s, org_id=auth.org.id, meenoe_id=meenoe_id, owner_id=auth.user.id, filename=file.filename,
+    require_participant(s, extensyv_id, auth)
+    if visibility not in ("extensyv", "private"):
+        raise Invalid("visibility must be extensyv or private (use /api/library/documents for org-wide files)")
+    doc = svc.ingest(s, org_id=auth.org.id, extensyv_id=extensyv_id, owner_id=auth.user.id, filename=file.filename,
                      content=_read_upload(file), mime=file.content_type, visibility=visibility)
     return svc.document_out(doc, _names(s, auth.org.id))
-@router.get("/api/meenoes/{meenoe_id}/documents")
-def list_meenoe_documents(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
-    require_participant(s, meenoe_id, auth)
+@router.get("/api/extensyvs/{extensyv_id}/documents")
+def list_extensyv_documents(extensyv_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    require_participant(s, extensyv_id, auth)
     names = _names(s, auth.org.id)
-    return [svc.document_out(d, names) for d in svc.list_documents(s, auth.org.id, auth.user.id, meenoe_id)]
+    return [svc.document_out(d, names) for d in svc.list_documents(s, auth.org.id, auth.user.id, extensyv_id)]
 @router.post("/api/library/documents", status_code=201)
 def upload_to_library(file: UploadFile = File(...), auth: Auth = Depends(auth_context),
                       s: Session = Depends(get_session)):
     if auth.role == "auditor":
         raise Forbidden("Auditors have read-only access")
-    doc = svc.ingest(s, org_id=auth.org.id, meenoe_id=None, owner_id=auth.user.id, filename=file.filename,
+    doc = svc.ingest(s, org_id=auth.org.id, extensyv_id=None, owner_id=auth.user.id, filename=file.filename,
                      content=_read_upload(file), mime=file.content_type, visibility="org")
     return svc.document_out(doc, _names(s, auth.org.id))
 @router.get("/api/library/documents")
@@ -61,10 +61,10 @@ def list_library(auth: Auth = Depends(auth_context), s: Session = Depends(get_se
     return [svc.document_out(d, names) for d in svc.list_documents(s, auth.org.id, auth.user.id, None)]
 @router.post("/api/documents/search")
 def search_documents(body: SearchIn, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
-    if body.meenoe_id:
-        require_participant(s, body.meenoe_id, auth)
+    if body.extensyv_id:
+        require_participant(s, body.extensyv_id, auth)
     return {"results": svc.search(s, org_id=auth.org.id, user_id=auth.user.id, query=body.q, limit=body.limit,
-                                  meenoe_id=body.meenoe_id)}
+                                  extensyv_id=body.extensyv_id)}
 @router.get("/api/documents/{document_id}")
 def get_document(document_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     doc = svc.get_visible(s, auth.org.id, document_id, auth.user.id)
@@ -75,7 +75,7 @@ def download_document(document_id: str, request: Request, auth: Auth = Depends(a
     doc = svc.get_visible(s, auth.org.id, document_id, auth.user.id)
     data = svc.read_original(doc)
     audit.record(auth.org.id, "document_downloaded", auth.user.id, target_id=doc.id,
-                 payload={"meenoe_id": doc.meenoe_id, "sha256": doc.sha256}, ip=ip_of(request))
+                 payload={"extensyv_id": doc.extensyv_id, "sha256": doc.sha256}, ip=ip_of(request))
     mime = "application/octet-stream" if doc.kind == "html" else doc.mime  # never render uploaded HTML
     return Response(data, media_type=mime, headers={
         "Content-Disposition": f"attachment; filename*=UTF-8''{quote(doc.filename)}",
@@ -112,26 +112,26 @@ async def answer_checkin(checkin_id: str, body: AnswerIn, auth: Auth = Depends(a
         await svc.deliver_late_answers(rt, c.id)  # a no-op while the agent is still waiting for it
         s.refresh(c)
     return svc.checkin_out(c, decision_title=_titles(s, {c.decision_id}).get(c.decision_id))
-@router.get("/api/meenoes/{meenoe_id}/checkins")
-def meenoe_checkins(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+@router.get("/api/extensyvs/{extensyv_id}/checkins")
+def extensyv_checkins(extensyv_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     """Participants see their own check-ins; the owner also sees counts by status (never others' questions or
     answers)."""
-    m, _ = require_participant(s, meenoe_id, auth)
-    rows = s.exec(select(CheckIn).where(CheckIn.meenoe_id == meenoe_id, CheckIn.user_id == auth.user.id)
+    m, _ = require_participant(s, extensyv_id, auth)
+    rows = s.exec(select(CheckIn).where(CheckIn.extensyv_id == extensyv_id, CheckIn.user_id == auth.user.id)
                   .order_by(CheckIn.asked_at.desc())).all()
     titles = _titles(s, {c.decision_id for c in rows})
     counts = None
     if auth.user.id == m.owner_id:
         counts = {st: n for st, n in s.exec(select(CheckIn.status, func.count(CheckIn.id))
-                                            .where(CheckIn.meenoe_id == meenoe_id).group_by(CheckIn.status)).all()}
+                                            .where(CheckIn.extensyv_id == extensyv_id).group_by(CheckIn.status)).all()}
     return {"mine": [svc.checkin_out(c, decision_title=titles.get(c.decision_id)) for c in rows], "counts": counts}
 # ----------------------------------------------------------------------------------------------- mandate amendments
-@router.patch("/api/meenoes/{meenoe_id}/mandates/me/amend")
-def amend_mandate(meenoe_id: str, body: MandateAmendIn, auth: Auth = Depends(auth_context),
+@router.patch("/api/extensyvs/{extensyv_id}/mandates/me/amend")
+def amend_mandate(extensyv_id: str, body: MandateAmendIn, auth: Auth = Depends(auth_context),
                   s: Session = Depends(get_session)):
-    """Amend my mandate, also while the Meenoe runs (locking only freezes the setup-time configuration). The
+    """Amend my mandate, also while the Extensyv runs (locking only freezes the setup-time configuration). The
     agent re-reads it with get_my_mandate on its next turn. The ledger records that it changed, not how."""
-    m, mandate = require_participant(s, meenoe_id, auth)
-    mandate = meenoe_svc.amend_mandate(s, m, mandate, auth.user.id, notes_append=body.notes_append,
+    m, mandate = require_participant(s, extensyv_id, auth)
+    mandate = extensyv_svc.amend_mandate(s, m, mandate, auth.user.id, notes_append=body.notes_append,
                                        red_lines_add=body.red_lines_add, priorities=body.priorities)
-    return meenoe_svc.mandate_out(mandate, full=True)
+    return extensyv_svc.mandate_out(mandate, full=True)

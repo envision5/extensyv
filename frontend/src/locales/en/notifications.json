@@ -1,6 +1,6 @@
 {
   "title": "How you are reached",
-  "lead": "Meenoe only asks you when a decision needs a person. Choose where it reaches you, in what order, and how long it waits.",
+  "lead": "Extensyv only asks you when a decision needs a person. Choose where it reaches you, in what order, and how long it waits.",
   "channels": {
     "title": "Your channels",
     "hint": "In the app and by e-mail always work. Add the others to be reached where you actually look.",
@@ -44,7 +44,7 @@
   },
   "ladder": {
     "title": "Who reaches you, in what order",
-    "hint": "When something is waiting for you, Meenoe tries the first step. If you have not looked at it after the wait, it tries the next. After the last step it tells the owner.",
+    "hint": "When something is waiting for you, Extensyv tries the first step. If you have not looked at it after the wait, it tries the next. After the last step it tells the owner.",
     "urgency": {
       "normal": "Due within a day",
       "high": "Due within two hours",

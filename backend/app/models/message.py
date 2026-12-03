@@ -13,7 +13,7 @@ class DeliberationMessage(SQLModel, table=True):
 
     id: str = Field(default_factory=new_id, primary_key=True)
     seq: int | None = Field(default=None, index=True)  # allocated on insert (see db.py)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str = Field(index=True)
     actor_id: str  # "agent:<user id>", a human user id, or "system"
     actor_kind: str  # agent | human | system

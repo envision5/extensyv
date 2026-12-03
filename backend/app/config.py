@@ -1,6 +1,6 @@
 """Runtime settings, read from environment variables, backend/.env, or secret files.
 
-Secrets can be mounted as files (Docker/Kubernetes secrets): set MEENOE_SECRETS_DIR (default /run/secrets) and
+Secrets can be mounted as files (Docker/Kubernetes secrets): set EXTENSYV_SECRETS_DIR (default /run/secrets) and
 name each file after the setting, e.g. /run/secrets/oidc_client_secret.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ STATION_NAMES = ("proposal", "evidence", "objection", "card", "convergence")
 
 
 def _secrets_dir() -> str | None:
-    d = os.environ.get("MEENOE_SECRETS_DIR", "/run/secrets")
+    d = os.environ.get("EXTENSYV_SECRETS_DIR", "/run/secrets")
     return d if os.path.isdir(d) else None
 
 
@@ -30,14 +30,14 @@ class Settings(BaseSettings):
     version: str = "1.0.0"
 
     # --- storage
-    db_url: str = "sqlite:///meenoe.db"
+    db_url: str = "sqlite:///extensyv.db"
     db_pool_size: int = 10
     cors_origins: str = ""  # only needed if the SPA is served from another origin; same-origin needs none
     redis_url: str = ""  # required in production: WebSocket fan-out across replicas and shared rate limits
 
     # --- identity (OpenID Connect relying party; Keycloak, Entra ID, Okta, Auth0, WorkOS, ...)
     oidc_issuer: str = ""
-    # Optional internal URL of the discovery document (e.g. http://keycloak:8080/realms/meenoe) when the backend
+    # Optional internal URL of the discovery document (e.g. http://keycloak:8080/realms/extensyv) when the backend
     # reaches the provider over a private network. The document must still name OIDC_ISSUER as its issuer.
     oidc_discovery_url: str = ""
     oidc_client_id: str = ""
@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     dev_login_enabled: bool = False  # local development only; refused in production
 
     # --- sessions
-    session_cookie_name: str = ""  # default: __Host-meenoe_session when secure, meenoe_session otherwise
+    session_cookie_name: str = ""  # default: __Host-extensyv_session when secure, extensyv_session otherwise
     cookie_secure: bool | None = None  # default: True when public_url is https
     session_idle_minutes: int = 120
     session_absolute_hours: int = 12
@@ -110,7 +110,7 @@ class Settings(BaseSettings):
     # --- abuse protection
     vapid_private_key: str = ""  # web push: base64url P-256 private key (python -m app.cli vapid-keys)
     vapid_public_key: str = ""  # web push: base64url uncompressed public key, handed to browsers
-    vapid_subject: str = "mailto:admin@meenoe.local"
+    vapid_subject: str = "mailto:admin@extensyv.local"
     twilio_account_sid: str = ""  # WhatsApp, SMS and voice go through Twilio
     twilio_auth_token: str = ""
     twilio_from_sms: str = ""  # +15551234567
@@ -142,7 +142,7 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_starttls: bool = True
-    email_from: str = "Meenoe <no-reply@meenoe.local>"
+    email_from: str = "Extensyv <no-reply@extensyv.local>"
 
     # --- workers
     run_worker: bool = True  # this process also runs deliberations and the scheduler
@@ -172,7 +172,7 @@ class Settings(BaseSettings):
     ollama_model: str = "llama3.1:8b"
 
     # --- agent engine. "stations": one structured LLM call per step. "harness": every advocate is a full agent
-    # (forked DeepSeek Harness, profile meenoe) with tools, web search, subagents and memory across rounds.
+    # (forked DeepSeek Harness, profile extensyv) with tools, web search, subagents and memory across rounds.
     agent_engine: Literal["stations", "harness"] = "stations"
     harness_entry: str = ""  # path to deepseek-harness/apps/cli/lib/bin.js (default: the sibling fork checkout)
     harness_node: str = "node"
@@ -182,7 +182,7 @@ class Settings(BaseSettings):
     harness_max_parallel: int = 2  # agents working at the same time (protects the provider's rate limit)
     harness_llm_retries: int = 10  # model-request retries inside an agent turn (rate limits, 5xx), with backoff
     harness_fallback: bool = True  # on a harness failure, the classic single-call station answers (and says so)
-    # effort modes (Meenoe.effort): per-turn harness time limits; "standard" uses harness_timeout_seconds
+    # effort modes (Extensyv.effort): per-turn harness time limits; "standard" uses harness_timeout_seconds
     harness_timeout_fast_seconds: float = 90.0
     harness_timeout_thorough_seconds: float = 360.0
     # --- the clerk: the agent a person asks about a card before they answer it (app/inquiry)
@@ -191,7 +191,7 @@ class Settings(BaseSettings):
     # --- meeting formats (services/formats)
     format_decider_weight: float = 2.0  # prioritization: weight of the decider's ranking in the weighted Borda count
     action_reminder_interval_seconds: float = 300.0  # how often the scheduler looks for due / overdue action items
-    mcp_internal_url: str = "http://127.0.0.1:8000/mcp/"  # how agent runtimes reach Meenoe's tool server
+    mcp_internal_url: str = "http://127.0.0.1:8000/mcp/"  # how agent runtimes reach Extensyv's tool server
     searxng_url: str = "http://127.0.0.1:8888"
 
     # --- message bus. "auto" uses SwarmChat when reachable and falls back to local.
@@ -277,7 +277,7 @@ class Settings(BaseSettings):
     def cookie_name(self) -> str:
         if self.session_cookie_name:
             return self.session_cookie_name
-        return "__Host-meenoe_session" if self.secure_cookies else "meenoe_session"
+        return "__Host-extensyv_session" if self.secure_cookies else "extensyv_session"
 
     @property
     def show_docs(self) -> bool:

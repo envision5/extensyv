@@ -28,10 +28,10 @@ async def _speak(provider: speech.SpeechProvider, text: str) -> dict[str, Any]:
     except speech.SpeechError as e:  # the text is still shown: voice failing never blocks the conversation
         return {"audio": None, "mime": None, "speech_error": str(e)}
     return {"audio": base64.b64encode(data).decode(), "mime": mime, "speech_error": None}
-async def turn(rt: Runtime, org_id: str, meenoe_id: str, user_id: str, audio: bytes, mime: str) -> dict[str, Any]:
+async def turn(rt: Runtime, org_id: str, extensyv_id: str, user_id: str, audio: bytes, mime: str) -> dict[str, Any]:
     """One spoken answer in, one spoken question out."""
     provider = _provider(org_id)
-    if not service.voice_ready(org_id, meenoe_id, user_id):
+    if not service.voice_ready(org_id, extensyv_id, user_id):
         raise Conflict("Voice needs your go-ahead first: say that you understand how it works")
     _check_audio(audio, mime)
     try:
@@ -40,15 +40,15 @@ async def turn(rt: Runtime, org_id: str, meenoe_id: str, user_id: str, audio: by
         raise Conflict(f"I could not turn that into text: {e}. You can type instead.") from e
     if not text.strip():
         raise Invalid("I could not hear anything. Try again, a little closer to the microphone.")
-    result = await service.chat(rt, org_id, meenoe_id, user_id, text, via="voice")
+    result = await service.chat(rt, org_id, extensyv_id, user_id, text, via="voice")
     return {"transcript": text, "reply": result["reply"], "answered": result["answered"], "done": result["done"],
             "session": result["session"], **await _speak(provider, result["reply"])}
-async def ask(org_id: str, meenoe_id: str, user_id: str) -> dict[str, Any]:
+async def ask(org_id: str, extensyv_id: str, user_id: str) -> dict[str, Any]:
     """Read the current question aloud (the first thing in a voice session)."""
     provider = _provider(org_id)
-    if not service.voice_ready(org_id, meenoe_id, user_id):
+    if not service.voice_ready(org_id, extensyv_id, user_id):
         raise Conflict("Voice needs your go-ahead first: say that you understand how it works")
-    text = service.current_question_text(org_id, meenoe_id, user_id)
+    text = service.current_question_text(org_id, extensyv_id, user_id)
     if text is None:
         return {"text": "", "audio": None, "mime": None, "speech_error": None}
     return {"text": text, **await _speak(provider, text)}

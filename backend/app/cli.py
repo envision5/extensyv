@@ -2,7 +2,7 @@
 
     python -m app.cli create-org --name "Globex" --slug globex --external-id globex --owner-email ceo@globex.com
     python -m app.cli add-member --org globex --email jane@globex.com --role admin [--functional legal]
-    python -m app.cli seed-demo            # development only: Acme Corp, Alice/Bob/Carol/Dana, the demo Meenoe
+    python -m app.cli seed-demo            # development only: Acme Corp, Alice/Bob/Carol/Dana, the demo Extensyv
     python -m app.cli seed-activities      # development only: the demo polls, course and signature request
     python -m app.cli verify-ledgers       # recompute every hash chain; non-zero exit if any is broken
 """
@@ -16,7 +16,7 @@ from sqlmodel import select
 
 from .config import get_settings
 from .db import init_db, session_scope
-from .models import Meenoe, Organization
+from .models import Extensyv, Organization
 from .services import audit, ledger, orgs
 
 
@@ -49,53 +49,53 @@ def add_member(a: argparse.Namespace) -> None:
 def seed_demo(a: argparse.Namespace) -> None:
     if get_settings().env == "production":
         sys.exit("seed-demo is for development only")
-    from .demo_data import MANDATES, meenoe_payload
+    from .demo_data import MANDATES, extensyv_payload
     from .devtools import seed_demo_people
-    from .services import meenoes as meenoe_svc
+    from .services import extensyvs as extensyv_svc
 
     with session_scope() as s:
         org = seed_demo_people(s)
         if a.people_only:
             print(f"Seeded people in {org.name}")
             return
-        p = meenoe_payload(datetime.now(timezone.utc) + timedelta(minutes=a.start_in_minutes))
-        m = meenoe_svc.create_meenoe(
+        p = extensyv_payload(datetime.now(timezone.utc) + timedelta(minutes=a.start_in_minutes))
+        m = extensyv_svc.create_extensyv(
             s, org.id, "alice", title=p["title"], objective=p["objective"], agenda=p["agenda"],
             constraint_list=p["constraints"], start_time=datetime.fromisoformat(p["start_time"]),
             duration_minutes=p["duration_minutes"], invitees=p["invitees"], decision_specs=p["decisions"])
         for uid, mandate in MANDATES.items():
-            meenoe_svc.set_mandate(s, m.id, uid, preferences=mandate["preferences"], rules=mandate["rules"],
+            extensyv_svc.set_mandate(s, m.id, uid, preferences=mandate["preferences"], rules=mandate["rules"],
                                    escalation_thresholds=mandate["escalation_thresholds"])
         from .models import Mandate
         from .util import utcnow
         for uid in ("alice", "carol"):  # Bob locks his own in the demo
-            row = s.exec(select(Mandate).where(Mandate.meenoe_id == m.id, Mandate.user_id == uid)).first()
+            row = s.exec(select(Mandate).where(Mandate.extensyv_id == m.id, Mandate.user_id == uid)).first()
             row.locked, row.locked_at = True, utcnow()
             s.add(row)
             s.commit()  # release the write lock before the ledger opens its own transaction
             ledger.record(m.id, "mandate_locked", uid, {"configured": True})
         print(f"Seeded '{m.title}' ({m.id}) in {org.name}. Sign in as alice@acme.example, bob@, carol@, dana@ (acme.example)")
-        print("When the Meenoe has started, add the demo polls, course and signature request:")
-        print(f"    python -m app.cli seed-activities --meenoe {m.id}")
+        print("When the Extensyv has started, add the demo polls, course and signature request:")
+        print(f"    python -m app.cli seed-activities --extensyv {m.id}")
 
 
 def seed_activities(a: argparse.Namespace) -> None:
-    """Add the demo follow-ups to a Meenoe that has started: a poll with a result, a poll still waiting,
+    """Add the demo follow-ups to an Extensyv that has started: a poll with a result, a poll still waiting,
     a course one learner has passed, and a document one person has signed. Everything goes through the
     real services, so the ledger holds the same events it would in production."""
     from .demo_activities import add
-    from .models import Course, Meenoe, Poll, SignatureRequest
+    from .models import Course, Extensyv, Poll, SignatureRequest
 
     with session_scope() as s:
-        m = s.get(Meenoe, a.meenoe) if a.meenoe else s.exec(
-            select(Meenoe).where(Meenoe.owner_id == a.actor).order_by(Meenoe.created_at.desc())).first()
+        m = s.get(Extensyv, a.extensyv) if a.extensyv else s.exec(
+            select(Extensyv).where(Extensyv.owner_id == a.actor).order_by(Extensyv.created_at.desc())).first()
         if m is None:
-            sys.exit("No Meenoe found. Run 'python -m app.cli seed-demo' first.")
+            sys.exit("No Extensyv found. Run 'python -m app.cli seed-demo' first.")
         title, status = m.title, m.status
         if status not in ("running", "closed"):
             sys.exit(f"'{title}' is {status}. Start it first (open it as {a.actor} and press 'Start now'), "
                      f"then run this again.")
-        already = sum(len(s.exec(select(t.id).where(t.meenoe_id == m.id)).all()) for t in (Poll, Course, SignatureRequest))
+        already = sum(len(s.exec(select(t.id).where(t.extensyv_id == m.id)).all()) for t in (Poll, Course, SignatureRequest))
         if already:
             print(f"'{title}' already carries {already} activit{'y' if already == 1 else 'ies'}. Nothing was added.")
             return
@@ -110,7 +110,7 @@ def seed_activities(a: argparse.Namespace) -> None:
 def verify_ledgers(_: argparse.Namespace) -> None:
     bad = 0
     with session_scope() as s:
-        for m in s.exec(select(Meenoe)).all():
+        for m in s.exec(select(Extensyv)).all():
             r = ledger.verify(s, m.id)
             if not r["ok"]:
                 bad += 1
@@ -119,7 +119,7 @@ def verify_ledgers(_: argparse.Namespace) -> None:
             r = audit.verify(s, org.id)
             if not r["ok"]:
                 bad += 1
-                ids = ", ".join(r["missing_meenoes"] + r["unregistered_meenoes"])
+                ids = ", ".join(r["missing_extensyvs"] + r["unregistered_extensyvs"])
                 print(f"BROKEN audit log {org.id}: {r['reason']}" + (f" at {r['broken_at']}" if r["broken_at"] else "")
                       + (f" ({ids})" if ids else ""))
     print("all chains verified" if not bad else f"{bad} broken chain(s)")
@@ -133,11 +133,11 @@ def anchor_chains(_: argparse.Namespace) -> None:
 
     with session_scope() as s:
         made = chain.anchor_missing_heads(s)
-    registered = audit.register_missing_meenoes()
+    registered = audit.register_missing_extensyvs()
     if made or registered:
-        audit.record(None, "chains_anchored", "system", payload={"chains": made, "meenoes_registered": registered})
-    print(f"anchored {made} chain(s), registered {registered} Meenoe(s)" if made or registered
-          else "every chain already has a recorded head and every Meenoe is registered")
+        audit.record(None, "chains_anchored", "system", payload={"chains": made, "extensyvs_registered": registered})
+    print(f"anchored {made} chain(s), registered {registered} Extensyv(s)" if made or registered
+          else "every chain already has a recorded head and every Extensyv is registered")
 
 
 def rewrap_keys(_: argparse.Namespace) -> None:
@@ -255,15 +255,15 @@ def main() -> None:
     m.add_argument("--functional", action="append")
     m.set_defaults(fn=add_member)
     d = sub.add_parser("seed-demo")
-    # Far enough ahead that the scheduler does not lock Bob's mandate and start the Meenoe while the demo is being
+    # Far enough ahead that the scheduler does not lock Bob's mandate and start the Extensyv while the demo is being
     # set up or filmed: the demo starts when Alice presses "Start now".
     d.add_argument("--start-in-minutes", type=int, default=600)
     d.add_argument("--people-only", action="store_true")
     d.set_defaults(fn=seed_demo)
     ac = sub.add_parser("seed-activities",
-                         help="add the demo polls, course and signature request to a Meenoe that has started")
-    ac.add_argument("--meenoe", help="the Meenoe to add them to (default: the newest one of the actor)")
-    ac.add_argument("--actor", default="alice", help="the owner of the Meenoe (default: alice)")
+                         help="add the demo polls, course and signature request to an Extensyv that has started")
+    ac.add_argument("--extensyv", help="the Extensyv to add them to (default: the newest one of the actor)")
+    ac.add_argument("--actor", default="alice", help="the owner of the Extensyv (default: alice)")
     ac.set_defaults(fn=seed_activities)
     v = sub.add_parser("verify-ledgers")
     v.set_defaults(fn=verify_ledgers)

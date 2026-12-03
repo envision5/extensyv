@@ -1,7 +1,7 @@
 {
-  "lead": "Votaciones, cursos y documentos para firmar. Cada una la hacen las personas y Meenoe la anota en el registro.",
+  "lead": "Votaciones, cursos y documentos para firmar. Cada una la hacen las personas y Extensyv la anota en el registro.",
   "empty": "Todavía no hay actividades",
-  "emptyBody": "Cuando el Meenoe haya empezado puedes pedir al grupo que vote, haga un curso o firme un documento.",
+  "emptyBody": "Cuando el Extensyv haya empezado puedes pedir al grupo que vote, haga un curso o firme un documento.",
   "emptyViewer": "Nadie ha pedido nada al grupo todavía.",
   "createdBy": "Pedido por {{name}}",
   "create": {
@@ -155,7 +155,7 @@
     "rightAnswer": "respuesta correcta",
     "noAnswer": "Sin respuesta",
     "certificate": "Certificado",
-    "certificateHint": "Una constancia de que completaste este curso. Lleva un sello que puede comprobar quien tenga acceso al Meenoe.",
+    "certificateHint": "Una constancia de que completaste este curso. Lleva un sello que puede comprobar quien tenga acceso al Extensyv.",
     "print": "Imprimir",
     "certifies": "Se certifica que",
     "completed": "completó",
@@ -296,7 +296,7 @@
     "sourceLabel": "Qué se firma",
     "source": {
       "text": "Un texto que escribo",
-      "minutes": "El acta de este Meenoe"
+      "minutes": "El acta de este Extensyv"
     },
     "bodyLabel": "Texto",
     "bodyHint": "Texto simple. Es exactamente lo que firma cada persona.",

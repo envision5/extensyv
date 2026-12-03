@@ -1,9 +1,9 @@
 ﻿"""Company knowledge for advocate agents and their people.
-Documents: uploaded (or imported by app/integrations through `ingest`) into a Meenoe or the organization library.
+Documents: uploaded (or imported by app/integrations through `ingest`) into an Extensyv or the organization library.
 The original file is stored encrypted (AES-256-GCM, one random data key per document, wrapped by the keyring);
 the extracted text is stored as overlapping chunks and searched with BM25 (pure Python, in-memory index per
-organization, rebuilt when the organization's documents change). Visibility: private (owner), meenoe
-(participants of that Meenoe), org (active members). Every read goes through `can_see`.
+organization, rebuilt when the organization's documents change). Visibility: private (owner), extensyv
+(participants of that Extensyv), org (active members). Every read goes through `can_see`.
 Check-ins: an agent asks its own principal a question its mandate does not cover (`create_checkin`), waits a
 little for the answer (`wait_for_answer`), otherwise proceeds with its default. Answers that arrive after the
 wait are posted into the decision as the person's directive (`deliver_late_answers`). `expire_checkins` and
@@ -35,12 +35,12 @@ from .. import crypto, tenancy
 from ..config import get_settings
 from ..db import session_scope
 from ..events import hub
-from ..models import CheckIn, Decision, Document, DocumentChunk, Mandate, Meenoe, User
+from ..models import CheckIn, Decision, Document, DocumentChunk, Mandate, Extensyv, User
 from ..models.knowledge import DOCUMENT_SOURCES, DOCUMENT_VISIBILITY
 from ..util import iso, to_utc, utcnow
 from . import audit, hooks, ledger, notify, webhooks
 from .errors import Conflict, Forbidden, Invalid, NotFound, TooMany
-log = logging.getLogger("meenoe.knowledge")
+log = logging.getLogger("extensyv.knowledge")
 CHUNK_CHARS = 1200
 CHUNK_OVERLAP = 200
 MAX_TEXT_CHARS = 5_000_000
@@ -265,7 +265,7 @@ def _seal_file(doc_id: str, content: bytes) -> tuple[bytes, str]:
 def read_original(doc: Document) -> bytes:
     blob = _path(doc.org_id, doc.id).read_bytes()
     if not blob.startswith(FILE_MAGIC):
-        raise crypto.CryptoError("not a Meenoe document file")
+        raise crypto.CryptoError("not an Extensyv document file")
     key = crypto.keyring().decrypt(doc.wrapped_key, f"document-key:{doc.id}")
     raw = blob[len(FILE_MAGIC):]
     return AESGCM(key).decrypt(raw[:12], raw[12:], doc.id.encode())
@@ -279,7 +279,7 @@ def access_predicate(s: Session, org_id: str, user_id: str) -> Callable[[Documen
     """Which documents of `org_id` `user_id` may see. Not an active member: none."""
     if not _active_member(s, org_id, user_id):
         return lambda d: False
-    mine = set(s.exec(select(Mandate.meenoe_id).where(Mandate.user_id == user_id)).all())
+    mine = set(s.exec(select(Mandate.extensyv_id).where(Mandate.user_id == user_id)).all())
     def ok(d: Document) -> bool:
         if d.org_id != org_id:
             return False
@@ -287,7 +287,7 @@ def access_predicate(s: Session, org_id: str, user_id: str) -> Callable[[Documen
             return True
         if d.visibility == "org":
             return True
-        return d.visibility == "meenoe" and d.meenoe_id is not None and d.meenoe_id in mine
+        return d.visibility == "extensyv" and d.extensyv_id is not None and d.extensyv_id in mine
     return ok
 def can_see(s: Session, doc: Document, user_id: str) -> bool:
     return access_predicate(s, doc.org_id, user_id)(doc)
@@ -296,14 +296,14 @@ def get_visible(s: Session, org_id: str, document_id: str, user_id: str) -> Docu
     if not doc or doc.org_id != org_id or not can_see(s, doc, user_id):
         raise NotFound("Document not found")
     return doc
-def list_documents(s: Session, org_id: str, user_id: str, meenoe_id: str | None) -> list[Document]:
-    """The Meenoe's documents (or, with None, the library) that `user_id` may see, newest first."""
+def list_documents(s: Session, org_id: str, user_id: str, extensyv_id: str | None) -> list[Document]:
+    """The Extensyv's documents (or, with None, the library) that `user_id` may see, newest first."""
     q = select(Document).where(Document.org_id == org_id)
-    q = q.where(Document.meenoe_id == meenoe_id) if meenoe_id else q.where(Document.meenoe_id == None)  # noqa: E711
+    q = q.where(Document.extensyv_id == extensyv_id) if extensyv_id else q.where(Document.extensyv_id == None)  # noqa: E711
     ok = access_predicate(s, org_id, user_id)
     return [d for d in s.exec(q.order_by(Document.created_at.desc())).all() if ok(d)]
 def document_out(doc: Document, names: dict[str, str] | None = None) -> dict[str, Any]:
-    return {"id": doc.id, "org_id": doc.org_id, "meenoe_id": doc.meenoe_id, "owner_id": doc.owner_id,
+    return {"id": doc.id, "org_id": doc.org_id, "extensyv_id": doc.extensyv_id, "owner_id": doc.owner_id,
             "owner_name": (names or {}).get(doc.owner_id), "filename": doc.filename, "mime": doc.mime,
             "kind": doc.kind, "size": doc.size, "sha256": doc.sha256, "source": doc.source,
             "source_ref": doc.source_ref, "visibility": doc.visibility, "status": doc.status,
@@ -328,11 +328,11 @@ def _announce(doc: Document, event: str) -> None:
     payload = {"type": event, "document_id": doc.id, "visibility": doc.visibility}
     if doc.visibility == "private":
         hub.publish(payload, to_users={doc.owner_id})
-    elif doc.meenoe_id:
-        hub.publish(payload, doc.meenoe_id)
-def ingest(s: Session, *, org_id: str, meenoe_id: str | None, owner_id: str, filename: str, content: bytes,
+    elif doc.extensyv_id:
+        hub.publish(payload, doc.extensyv_id)
+def ingest(s: Session, *, org_id: str, extensyv_id: str | None, owner_id: str, filename: str, content: bytes,
            mime: str | None, source: str = "upload", source_ref: str | None = None,
-           visibility: str = "meenoe") -> Document:
+           visibility: str = "extensyv") -> Document:
     """Store a document: validate, sniff, extract, chunk, encrypt the original, index. Raises ServiceError."""
     st = _settings()
     filename = _clean_filename(filename)
@@ -340,7 +340,7 @@ def ingest(s: Session, *, org_id: str, meenoe_id: str | None, owner_id: str, fil
         raise Invalid(f"source must be one of {list(DOCUMENT_SOURCES)}")
     if visibility not in DOCUMENT_VISIBILITY:
         raise Invalid(f"visibility must be one of {list(DOCUMENT_VISIBILITY)}")
-    if meenoe_id is None and visibility == "meenoe":
+    if extensyv_id is None and visibility == "extensyv":
         raise Invalid("Library documents are private or visible to the whole organization")
     if not content:
         raise Invalid("The file is empty")
@@ -348,16 +348,16 @@ def ingest(s: Session, *, org_id: str, meenoe_id: str | None, owner_id: str, fil
         raise Invalid(f"The file is larger than {st.knowledge_max_bytes // 1_000_000} MB")
     if not _active_member(s, org_id, owner_id):
         raise Forbidden("Only active members can add documents")
-    if meenoe_id is not None:
-        m = s.get(Meenoe, meenoe_id)
+    if extensyv_id is not None:
+        m = s.get(Extensyv, extensyv_id)
         if not m or m.org_id != org_id or s.exec(select(Mandate.id).where(
-                Mandate.meenoe_id == meenoe_id, Mandate.user_id == owner_id)).first() is None:
-            raise NotFound("Meenoe not found")
+                Mandate.extensyv_id == extensyv_id, Mandate.user_id == owner_id)).first() is None:
+            raise NotFound("Extensyv not found")
         if m.status == "closed":
-            raise Conflict("The Meenoe is closed")
+            raise Conflict("The Extensyv is closed")
     kind, mime = detect(filename, content, mime)
     pieces = chunk_text(extract_text(kind, content))
-    doc = Document(org_id=org_id, meenoe_id=meenoe_id, owner_id=owner_id, filename=filename, mime=mime, kind=kind,
+    doc = Document(org_id=org_id, extensyv_id=extensyv_id, owner_id=owner_id, filename=filename, mime=mime, kind=kind,
                    size=len(content), sha256=hashlib.sha256(content).hexdigest(), source=source,
                    source_ref=(source_ref or None) and source_ref[:500], visibility=visibility,
                    status="ready" if pieces else "no_text", chunk_count=len(pieces))
@@ -376,11 +376,11 @@ def ingest(s: Session, *, org_id: str, meenoe_id: str | None, owner_id: str, fil
         raise
     s.refresh(doc)
     invalidate(org_id)
-    if meenoe_id:
+    if extensyv_id:
         payload = {"document_id": doc.id, "visibility": visibility, "source": source}
         if visibility != "private":
             payload["filename"] = filename
-        ledger.record(meenoe_id, "document_added", owner_id, payload)
+        ledger.record(extensyv_id, "document_added", owner_id, payload)
     _announce(doc, "document_added")
     return doc
 def delete_document(s: Session, *, org_id: str, document_id: str, actor_id: str, is_admin: bool,
@@ -398,10 +398,10 @@ def delete_document(s: Session, *, org_id: str, document_id: str, actor_id: str,
     _path(org_id, snapshot.id).unlink(missing_ok=True)
     invalidate(org_id)
     audit.record(org_id, "document_deleted", actor_id, target_id=snapshot.id,
-                 payload={"meenoe_id": snapshot.meenoe_id, "visibility": snapshot.visibility,
+                 payload={"extensyv_id": snapshot.extensyv_id, "visibility": snapshot.visibility,
                           "sha256": snapshot.sha256}, ip=ip)
-    if snapshot.meenoe_id:
-        ledger.record(snapshot.meenoe_id, "document_removed", actor_id, {"document_id": snapshot.id})
+    if snapshot.extensyv_id:
+        ledger.record(snapshot.extensyv_id, "document_removed", actor_id, {"document_id": snapshot.id})
     _announce(snapshot, "document_removed")
 # ============================================================================================ BM25
 STOPWORDS = set("a an and are as at be by for from has have in is it its of on or that the this to was were will "
@@ -470,18 +470,18 @@ def _excerpt(text: str, terms: list[str], width: int = 320) -> str:
     start = max(0, pos - width // 3)
     snippet = re.sub(r"\s+", " ", text[start:start + width]).strip()
     return ("..." if start else "") + snippet + ("..." if start + width < len(text) else "")
-def search(s: Session, *, org_id: str, user_id: str, query: str, limit: int = 5, meenoe_id: str | None = None,
+def search(s: Session, *, org_id: str, user_id: str, query: str, limit: int = 5, extensyv_id: str | None = None,
            include_own: bool = False) -> list[dict[str, Any]]:
-    """BM25 passages from documents `user_id` may see. With `meenoe_id`, only that Meenoe's documents and the
+    """BM25 passages from documents `user_id` may see. With `extensyv_id`, only that Extensyv's documents and the
     library (plus, with `include_own`, the person's own documents anywhere)."""
     terms = tokenize(query)
     if not terms:
         return []
     ok = access_predicate(s, org_id, user_id)
     docs = {d.id: d for d in s.exec(select(Document).where(Document.org_id == org_id)).all() if ok(d)}
-    if meenoe_id is not None:
+    if extensyv_id is not None:
         docs = {k: d for k, d in docs.items()
-                if d.meenoe_id in (meenoe_id, None) or (include_own and d.owner_id == user_id)}
+                if d.extensyv_id in (extensyv_id, None) or (include_own and d.owner_id == user_id)}
     if not docs:
         return []
     idx = _index_for(s, org_id)
@@ -501,7 +501,7 @@ POLL_SECONDS = 0.5
 LATE_GRACE_SECONDS = 2.0  # a waiting agent polls at least this often; after it, nobody is waiting
 _tasks: set[asyncio.Task] = set()
 def checkin_out(c: CheckIn, *, with_answer: bool = True, decision_title: str | None = None) -> dict[str, Any]:
-    return {"id": c.id, "meenoe_id": c.meenoe_id, "decision_id": c.decision_id, "decision_title": decision_title,
+    return {"id": c.id, "extensyv_id": c.extensyv_id, "decision_id": c.decision_id, "decision_title": decision_title,
             "user_id": c.user_id, "question": c.question, "options": c.options, "default_answer": c.default_answer,
             "status": c.status, "answer": crypto.open_sealed(c.answer) if with_answer else None,
             "asked_at": iso(c.asked_at), "wait_until": iso(c.wait_until), "answered_at": iso(c.answered_at),
@@ -518,14 +518,14 @@ def _notify_checkin(c: CheckIn, decision_title: str) -> None:
                    f"If you do not answer within {wait} seconds it proceeds with: {c.default_answer}\n"
                    f"You can still answer later (until {iso(c.expires_at)}); the agent will be told.\n\n"
                    f"Answer here: {link}\n", c.org_id)
-    hub.publish({"type": "checkin_created", "checkin_id": c.id, "meenoe_id": c.meenoe_id,
+    hub.publish({"type": "checkin_created", "checkin_id": c.id, "extensyv_id": c.extensyv_id,
                  "decision_id": c.decision_id, "question": c.question, "options": c.options,
                  "default_answer": c.default_answer, "expires_at": iso(c.expires_at)}, to_users={c.user_id})
     # channels get no question text: it may reveal the person's private position
     webhooks.emit(c.org_id, "checkin_created", f"{user.name}'s agent has a question",
                   f"Decision: {decision_title}", "/checkins",
                   {"checkin_id": c.id, "decision_id": c.decision_id, "user_id": c.user_id})
-def create_checkin(s: Session, *, org_id: str, meenoe_id: str, decision_id: str, user_id: str, question: str,
+def create_checkin(s: Session, *, org_id: str, extensyv_id: str, decision_id: str, user_id: str, question: str,
                    default_answer: str, options: list[str] | None = None) -> CheckIn:
     question, default_answer = (question or "").strip(), (default_answer or "").strip()
     if not question or len(question) > 1500:
@@ -533,12 +533,12 @@ def create_checkin(s: Session, *, org_id: str, meenoe_id: str, decision_id: str,
     if not default_answer or len(default_answer) > 1000:
         raise Invalid("default_answer must be 1 to 1000 characters")
     opts = [o.strip()[:200] for o in (options or []) if isinstance(o, str) and o.strip()][:8]
-    d, m = s.get(Decision, decision_id), s.get(Meenoe, meenoe_id)
-    if not d or not m or d.meenoe_id != m.id or m.org_id != org_id:
+    d, m = s.get(Decision, decision_id), s.get(Extensyv, extensyv_id)
+    if not d or not m or d.extensyv_id != m.id or m.org_id != org_id:
         raise NotFound("decision not found")
     if d.status in ("decided", "failed"):
         raise Conflict("the decision is closed")
-    if s.exec(select(Mandate.id).where(Mandate.meenoe_id == meenoe_id, Mandate.user_id == user_id)).first() is None:
+    if s.exec(select(Mandate.id).where(Mandate.extensyv_id == extensyv_id, Mandate.user_id == user_id)).first() is None:
         raise NotFound("no mandate")
     open_count = s.exec(select(func.count(CheckIn.id)).where(
         CheckIn.user_id == user_id, CheckIn.decision_id == decision_id,
@@ -547,7 +547,7 @@ def create_checkin(s: Session, *, org_id: str, meenoe_id: str, decision_id: str,
         raise TooMany(f"You already have {MAX_OPEN_PER_DECISION} unanswered questions for your person on this "
                       "decision. Proceed with your defaults.")
     st, now = _settings(), utcnow()
-    c = CheckIn(org_id=org_id, meenoe_id=meenoe_id, decision_id=decision_id, user_id=user_id, question=question,
+    c = CheckIn(org_id=org_id, extensyv_id=extensyv_id, decision_id=decision_id, user_id=user_id, question=question,
                 options=opts, default_answer=default_answer, asked_at=now,
                 wait_until=now + timedelta(seconds=st.checkin_wait_seconds),
                 expires_at=now + timedelta(hours=st.checkin_ttl_hours))
@@ -556,7 +556,7 @@ def create_checkin(s: Session, *, org_id: str, meenoe_id: str, decision_id: str,
     s.refresh(c)
     title = d.title
     hooks.emit("checkin_created", checkin_id=c.id, user_id=user_id)
-    ledger.record(meenoe_id, "checkin_asked", f"agent:{user_id}", {"checkin_id": c.id}, decision_id)
+    ledger.record(extensyv_id, "checkin_asked", f"agent:{user_id}", {"checkin_id": c.id}, decision_id)
     _notify_checkin(c, title)
     return c
 def _peek(checkin_id: str) -> tuple[str, Any, Any]:
@@ -609,7 +609,7 @@ def answer_checkin(s: Session, checkin_id: str, user_id: str, answer: str) -> Ch
         raise Conflict("This question was closed in the meantime")
     s.refresh(c)
     # the ledger API reveals sealed values to every reader, so the answer itself is not ledgered
-    ledger.record(c.meenoe_id, "checkin_answered", user_id, {"checkin_id": c.id}, c.decision_id)
+    ledger.record(c.extensyv_id, "checkin_answered", user_id, {"checkin_id": c.id}, c.decision_id)
     hub.publish({"type": "checkin_answered", "checkin_id": c.id, "decision_id": c.decision_id},
                 to_users={user_id})
     if prior == "defaulted" or now > to_utc(c.wait_until) + timedelta(seconds=LATE_GRACE_SECONDS):

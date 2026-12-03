@@ -38,7 +38,7 @@ COURSE = {
 GOOD = {"q1": ["b"], "q2": ["a", "c"], "q3": ["false"],
         "q4": "Phishing is a deceptive email that tricks people into giving up credentials."}
 def base(mid):
-    return f"/api/meenoes/{mid}/courses"
+    return f"/api/extensyvs/{mid}/courses"
 def make(client, mid, **over):
     return post(client, "alice", base(mid), {**COURSE, **over}, 201).json()
 def learn(client, mid, cid, user, answers=None):
@@ -65,7 +65,7 @@ def test_questions_are_validated_and_normalised():
     with pytest.raises(Invalid):
         courses.norm_questions([COURSE["questions"][0], COURSE["questions"][0]])  # the same id twice
 def test_choice_questions_are_graded_by_code_with_optional_partial_credit():
-    c = Course(org_id="o", meenoe_id="m", title="t", created_by="x", questions=courses.norm_questions(COURSE["questions"]))
+    c = Course(org_id="o", extensyv_id="m", title="t", created_by="x", questions=courses.norm_questions(COURSE["questions"]))
     full = courses.grade_choices(c, {"q1": ["b"], "q2": ["a", "c"], "q3": ["false"]})
     assert [full[k]["points"] for k in ("q1", "q2", "q3")] == [1, 2, 1] and all(v["correct"] for v in full.values())
     part = courses.grade_choices(c, {"q1": ["a"], "q2": ["a", "b"], "q3": []})
@@ -133,7 +133,7 @@ def test_a_course_runs_from_draft_to_certificate_with_people_grading_the_free_te
         assert want in events
     payloads = json.dumps([e.payload for e in ledger_events(room) if e.event_type.startswith("course_")])
     assert KEY not in payloads and "Phishing is a deceptive" not in payloads and "Good, add where" not in payloads
-    assert client.get(f"/api/meenoes/{room}/ledger/verify", headers=h("alice")).json()["ok"] is True
+    assert client.get(f"/api/extensyvs/{room}/ledger/verify", headers=h("alice")).json()["ok"] is True
 def test_a_learner_who_runs_out_of_attempts_fails_and_the_course_can_close(client, room):
     c = make(client, room, questions=[COURSE["questions"][0]], max_attempts=2)
     post(client, "alice", f"{base(room)}/{c['id']}/publish", None, 200)
@@ -246,9 +246,9 @@ def test_the_answer_key_is_never_in_what_an_agent_reads(client, room):
     seen = json.dumps([ctx.brief(uid) for uid in ctx.mandates] + [ctx.brief(None)], default=str)
     assert KEY not in seen and "Phishing is a deceptive email that tricks people into giving up credentials." not in seen
     assert "model_answer" not in seen and "rubric" not in seen
-def test_questions_are_refused_in_a_learning_meenoes_config(client, people):
+def test_questions_are_refused_in_a_learning_extensyvs_config(client, people):
     from tests.test_formats import INVITEES
-    r = client.post("/api/meenoes", headers=h("alice"), json={
+    r = client.post("/api/extensyvs", headers=h("alice"), json={
         "title": "x", "format": "learning", "start_time": in_hours(1), "invitees": INVITEES,
         "format_config": {"modules": COURSE["modules"], "questions": COURSE["questions"]}})
     assert r.status_code == 422 and "questions" in json.dumps(r.json())

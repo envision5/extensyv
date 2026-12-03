@@ -1,4 +1,4 @@
-"""Setup: describe a meeting in words and get a draft (nothing is created), recurring Meenoes, and templates."""
+"""Setup: describe a meeting in words and get a draft (nothing is created), recurring Extensyvs, and templates."""
 from __future__ import annotations
 from datetime import datetime
 from typing import Any
@@ -29,7 +29,7 @@ class DraftIn(BaseModel):
 @router.post("/draft")
 async def make_draft(body: DraftIn, auth: Auth = Depends(auth_context), rt: Runtime = Depends(runtime),
                      s: Session = Depends(get_session)):
-    """A draft for the owner to review. Creates nothing: no Meenoe, no invitation, no limit."""
+    """A draft for the owner to review. Creates nothing: no Extensyv, no invitation, no limit."""
     _can_create(auth)
     cal = None
     if body.calendar is not None:
@@ -84,7 +84,7 @@ class SeriesIn(BaseModel):
     rule: dict[str, Any]
     lead_hours: int = 24
     draft: dict[str, Any] | None = None  # a draft from /draft or a template ...
-    meenoe_id: str | None = None  # ... or an existing Meenoe of yours
+    extensyv_id: str | None = None  # ... or an existing Extensyv of yours
 class SeriesPatch(BaseModel):
     rule: dict[str, Any] | None = None
     lead_hours: int | None = None
@@ -95,10 +95,10 @@ def list_series(auth: Auth = Depends(auth_context), s: Session = Depends(get_ses
 @router.post("/series", status_code=201)
 def create_series(body: SeriesIn, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     _can_create(auth)
-    if (body.draft is None) == (body.meenoe_id is None):
-        raise Invalid("Give either a draft or the id of one of your Meenoes")
-    if body.meenoe_id:
-        return series.create_from_meenoe(s, auth.org.id, auth.user.id, body.meenoe_id, rule=body.rule, lead_hours=body.lead_hours)
+    if (body.draft is None) == (body.extensyv_id is None):
+        raise Invalid("Give either a draft or the id of one of your Extensyvs")
+    if body.extensyv_id:
+        return series.create_from_extensyv(s, auth.org.id, auth.user.id, body.extensyv_id, rule=body.rule, lead_hours=body.lead_hours)
     return series.create(s, auth.org.id, auth.user.id, draft=body.draft or {}, rule=body.rule, lead_hours=body.lead_hours)
 @router.patch("/series/{series_id}")
 def patch_series(series_id: str, body: SeriesPatch, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):

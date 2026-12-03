@@ -15,15 +15,15 @@ from tests.test_integrations_fakes import Fake, connect, fake  # noqa: F401  (th
 from tests.test_prep import ans, start
 @pytest.fixture
 def fresh(client, demo):
-    from app.demo_data import meenoe_payload
-    r = client.post("/api/meenoes", json=meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=30)), headers=h("alice"))
+    from app.demo_data import extensyv_payload
+    r = client.post("/api/extensyvs", json=extensyv_payload(datetime.now(timezone.utc) + timedelta(hours=30)), headers=h("alice"))
     assert r.status_code == 201
     return r.json()["id"]
 @pytest.fixture
 def mock_speech(monkeypatch):
     monkeypatch.setattr(get_settings(), "speech_provider", "mock")
 def voice(client, mid: str, text: str, user: str = "bob", mime: str = "audio/mock", data: bytes | None = None):
-    return client.post(f"/api/meenoes/{mid}/prep/voice", files={"audio": ("a.webm", data if data is not None else text.encode(), mime)}, headers=h(user))
+    return client.post(f"/api/extensyvs/{mid}/prep/voice", files={"audio": ("a.webm", data if data is not None else text.encode(), mime)}, headers=h(user))
 def heard(r) -> str:
     body = r.json()
     assert body["audio"], body
@@ -32,21 +32,21 @@ def heard(r) -> str:
 def test_voice_says_plainly_when_the_server_cannot_do_it(client, fresh):
     assert client.get("/api/speech/status", headers=h("bob")).json()["configured"] is False
     start(client, fresh, "bob", "voice")
-    r = client.post(f"/api/meenoes/{fresh}/prep/voice/ask", headers=h("bob"))
+    r = client.post(f"/api/extensyvs/{fresh}/prep/voice/ask", headers=h("bob"))
     assert r.status_code == 409 and "not set up" in r.json()["detail"] and "type" in r.json()["detail"]
     assert voice(client, fresh, "hello").status_code == 409
-    assert client.get(f"/api/meenoes/{fresh}/prep", headers=h("bob")).json()["voice"] == {"configured": False, "notice_given": False}
+    assert client.get(f"/api/extensyvs/{fresh}/prep", headers=h("bob")).json()["voice"] == {"configured": False, "notice_given": False}
 def test_the_person_is_told_how_voice_works_before_anything_is_heard(client, fresh, mock_speech):
     s = start(client, fresh, "bob", "voice")
     assert s["voice"] == {"configured": True, "notice_given": False}
-    for r in (voice(client, fresh, "no notes"), client.post(f"/api/meenoes/{fresh}/prep/voice/ask", headers=h("bob"))):
+    for r in (voice(client, fresh, "no notes"), client.post(f"/api/extensyvs/{fresh}/prep/voice/ask", headers=h("bob"))):
         assert r.status_code == 409 and "go-ahead" in r.json()["detail"]
-    assert client.post(f"/api/meenoes/{fresh}/prep/voice/notice", headers=h("bob")).json()["voice"]["notice_given"] is True
+    assert client.post(f"/api/extensyvs/{fresh}/prep/voice/notice", headers=h("bob")).json()["voice"]["notice_given"] is True
     assert voice(client, fresh, "no notes").status_code == 200
 def test_a_spoken_answer_is_the_same_answer_as_a_typed_one(client, fresh, mock_speech):
     start(client, fresh, "bob", "voice")
-    client.post(f"/api/meenoes/{fresh}/prep/voice/notice", headers=h("bob"))
-    ask = client.post(f"/api/meenoes/{fresh}/prep/voice/ask", headers=h("bob")).json()
+    client.post(f"/api/extensyvs/{fresh}/prep/voice/notice", headers=h("bob"))
+    ask = client.post(f"/api/extensyvs/{fresh}/prep/voice/ask", headers=h("bob")).json()
     assert "anything else I should read" in ask["text"] and base64.b64decode(ask["audio"]).decode() == f"MOCKAUDIO:{ask['text']}"
     r = voice(client, fresh, "No notes, nothing else to read")
     body = r.json()
@@ -56,7 +56,7 @@ def test_a_spoken_answer_is_the_same_answer_as_a_typed_one(client, fresh, mock_s
     assert r.json()["answered"] == "priorities" and r.json()["session"]["answers"]["priorities"][:3] == ["flexibility", "cost", "risk"]
     r = voice(client, fresh, "I am not sure about that")
     assert r.json()["answered"] is None and heard(r).startswith("I could not use that")
-    sess = client.get(f"/api/meenoes/{fresh}/prep", headers=h("bob")).json()
+    sess = client.get(f"/api/extensyvs/{fresh}/prep", headers=h("bob")).json()
     assert sess["modes_used"] == ["voice"] and sess["transcript"][0]["via"] == "voice"
     # the audio itself is nowhere: only sealed text is stored
     with session_scope() as s:
@@ -65,7 +65,7 @@ def test_a_spoken_answer_is_the_same_answer_as_a_typed_one(client, fresh, mock_s
         assert "MOCKAUDIO" not in raw and "flexibility" not in raw
 def test_bad_recordings_and_failing_speech_do_not_break_the_conversation(client, fresh, mock_speech, monkeypatch):
     start(client, fresh, "bob", "voice")
-    client.post(f"/api/meenoes/{fresh}/prep/voice/notice", headers=h("bob"))
+    client.post(f"/api/extensyvs/{fresh}/prep/voice/notice", headers=h("bob"))
     assert voice(client, fresh, "x", mime="text/plain").status_code == 422
     assert voice(client, fresh, "", data=b"").status_code in (422, 400)
     assert voice(client, fresh, "x", data=b"a" * (speech.MAX_AUDIO_BYTES + 1)).status_code in (413, 422)
@@ -85,9 +85,9 @@ def test_bad_recordings_and_failing_speech_do_not_break_the_conversation(client,
     assert r.json()["reply"] and r.json()["session"]["answers"]["notes"] is None  # the answer still counted
 def test_voice_is_private_to_the_person(client, fresh, mock_speech):
     start(client, fresh, "bob", "voice")
-    assert client.post(f"/api/meenoes/{fresh}/prep/voice/notice", headers=h("dana")).status_code == 404
+    assert client.post(f"/api/extensyvs/{fresh}/prep/voice/notice", headers=h("dana")).status_code == 404
     assert voice(client, fresh, "hello", user="dana").status_code == 404
-    assert client.post(f"/api/meenoes/{fresh}/prep/voice/notice", headers=h("carol")).status_code == 404  # carol has no session of her own yet
+    assert client.post(f"/api/extensyvs/{fresh}/prep/voice/notice", headers=h("carol")).status_code == 404  # carol has no session of her own yet
 def test_the_openai_compatible_provider_sends_what_the_api_expects(monkeypatch):
     import asyncio
     seen: list[httpx.Request] = []
@@ -135,15 +135,15 @@ def test_mail_is_offered_only_when_the_server_can_ask_for_it_and_never_read_befo
     assert s["mail"] == {"enabled": False, "connected": None, "can_connect": ["google", "microsoft"], "count": 0}
     gmail(fake)
     grant_mail("bob")
-    s = client.get(f"/api/meenoes/{fresh}/prep", headers=h("bob")).json()
+    s = client.get(f"/api/extensyvs/{fresh}/prep", headers=h("bob")).json()
     assert s["mail"]["connected"] == "google" and s["mail"]["enabled"] is False
-    assert not fake.find("GET", "gmail")  # connected, but nothing is read until they say so for this Meenoe
+    assert not fake.find("GET", "gmail")  # connected, but nothing is read until they say so for this Extensyv
     assert not any(x["kind"] == "mail" for x in s["sources"])
 def test_opting_in_reads_previews_only_and_lists_each_message_as_a_source_that_can_be_removed(client, fresh, fake):
     start(client, fresh, "bob")
     gmail(fake)
     grant_mail("bob")
-    r = client.patch(f"/api/meenoes/{fresh}/prep", json={"mail": True}, headers=h("bob"))
+    r = client.patch(f"/api/extensyvs/{fresh}/prep", json={"mail": True}, headers=h("bob"))
     assert r.status_code == 200, r.text
     s = r.json()
     mail = next(x for x in s["sources"] if x["kind"] == "mail")
@@ -152,55 +152,55 @@ def test_opting_in_reads_previews_only_and_lists_each_message_as_a_source_that_c
     listing, message = fake.find("GET", "/messages")[0], fake.find("GET", "/messages/m1")[0]
     assert "Acme" in str(listing.url) and listing.headers["authorization"].startswith("Bearer ")  # searches the first decision's title
     assert "format=metadata" in str(message.url) and "format=full" not in str(message.url)  # headers and a preview, never the body
-    r = client.patch(f"/api/meenoes/{fresh}/prep", json={"exclude": [mail["id"]]}, headers=h("bob")).json()
+    r = client.patch(f"/api/extensyvs/{fresh}/prep", json={"exclude": [mail["id"]]}, headers=h("bob")).json()
     assert next(x for x in r["sources"] if x["kind"] == "mail")["included"] is False
-    r = client.patch(f"/api/meenoes/{fresh}/prep", json={"mail": False}, headers=h("bob")).json()
+    r = client.patch(f"/api/extensyvs/{fresh}/prep", json={"mail": False}, headers=h("bob")).json()
     assert not any(x["kind"] == "mail" for x in r["sources"]) and r["mail"]["enabled"] is False and r["mail"]["count"] == 0
 def test_mail_stays_in_the_persons_own_sealed_session(client, fresh, fake):
     start(client, fresh, "bob")
     gmail(fake, snippet="Our price is 240000 and the ZORBLAX clause stays")
     grant_mail("bob")
-    client.patch(f"/api/meenoes/{fresh}/prep", json={"mail": True}, headers=h("bob"))
+    client.patch(f"/api/extensyvs/{fresh}/prep", json={"mail": True}, headers=h("bob"))
     with session_scope() as s:
         row = s.exec(select(PrepSession).where(PrepSession.user_id == "bob")).one()
         assert "ZORBLAX" not in json.dumps(row.briefing_sealed) and "Acme renewal terms" not in json.dumps(row.briefing_sealed)
         assert not [e for e in s.exec(select(AuditEvent)).all() if "ZORBLAX" in json.dumps(e.payload)]
-    assert client.get(f"/api/meenoes/{fresh}/prep", headers=h("alice")).json()["status"] == "none"
-    assert "ZORBLAX" not in json.dumps(client.get(f"/api/meenoes/{fresh}/prep/overview", headers=h("alice")).json())
+    assert client.get(f"/api/extensyvs/{fresh}/prep", headers=h("alice")).json()["status"] == "none"
+    assert "ZORBLAX" not in json.dumps(client.get(f"/api/extensyvs/{fresh}/prep/overview", headers=h("alice")).json())
     assert not any(x["kind"] == "mail" for x in start(client, fresh, "carol")["sources"])  # nobody else's mail leaks into theirs
 def test_the_assistant_reads_the_preview_when_it_plans(client, fresh, fake, monkeypatch):
     from app.prep import context
-    from app.models import Meenoe
+    from app.models import Extensyv
     start(client, fresh, "bob")
     gmail(fake, snippet="Acme will hold the price")
     grant_mail("bob")
-    client.patch(f"/api/meenoes/{fresh}/prep", json={"mail": True}, headers=h("bob"))
+    client.patch(f"/api/extensyvs/{fresh}/prep", json={"mail": True}, headers=h("bob"))
     from app.prep import service
     with session_scope() as s:
         p = service.require(s, fresh, "bob")
         brief = service._briefing(s, p)["briefing"]
     assert [m["excerpt"] for m in brief["mails"]] == ["Acme will hold the price"] and brief["mails"][0]["from"] == "sales@acme.example"
-    _ = (context, Meenoe)
+    _ = (context, Extensyv)
 def test_mail_needs_a_grant_for_mail_not_just_a_calendar_connection(client, fresh, fake):
     start(client, fresh, "bob")
     gmail(fake)
     connect("google", owner_key="bob")  # calendar-only scopes
-    r = client.patch(f"/api/meenoes/{fresh}/prep", json={"mail": True}, headers=h("bob"))
+    r = client.patch(f"/api/extensyvs/{fresh}/prep", json={"mail": True}, headers=h("bob"))
     assert r.status_code == 409 and "Connect your mail" in r.json()["detail"] and not fake.find("GET", "gmail")
 def test_a_mail_provider_error_is_said_out_loud_and_nothing_is_kept(client, fresh, fake):
     start(client, fresh, "bob")
     fake.json("GET", r"https://www\.googleapis\.com/gmail/v1/users/me/messages", {"error": "boom"}, status=500)
     grant_mail("bob")
-    r = client.patch(f"/api/meenoes/{fresh}/prep", json={"mail": True}, headers=h("bob"))
+    r = client.patch(f"/api/extensyvs/{fresh}/prep", json={"mail": True}, headers=h("bob"))
     assert r.status_code == 409 and "could not be read" in r.json()["detail"]
-    assert client.get(f"/api/meenoes/{fresh}/prep", headers=h("bob")).json()["mail"]["enabled"] is False
+    assert client.get(f"/api/extensyvs/{fresh}/prep", headers=h("bob")).json()["mail"]["enabled"] is False
 def test_microsoft_mail_uses_graph_search_and_the_body_preview(client, fresh, fake):
     start(client, fresh, "bob")
     fake.json("GET", r"https://graph\.microsoft\.com/v1\.0/me/messages", {"value": [{
         "id": "AAA", "subject": "Beta quote", "from": {"emailAddress": {"address": "beta@example.test"}},
         "receivedDateTime": "2030-06-03T09:00:00Z", "bodyPreview": "Our best quote is attached"}]})
     grant_mail("bob", "microsoft")
-    r = client.patch(f"/api/meenoes/{fresh}/prep", json={"mail": True}, headers=h("bob")).json()
+    r = client.patch(f"/api/extensyvs/{fresh}/prep", json={"mail": True}, headers=h("bob")).json()
     assert next(x for x in r["sources"] if x["kind"] == "mail")["title"] == "Beta quote" and r["mail"]["connected"] == "microsoft"
     req = fake.find("GET", "/me/messages")[0]
     assert "%24search" in str(req.url) or "$search" in str(req.url) and "bodyPreview" in str(req.url)

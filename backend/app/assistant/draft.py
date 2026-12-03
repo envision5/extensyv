@@ -1,4 +1,4 @@
-"""The setup assistant: a few words become a draft Meenoe that the owner reviews. It creates nothing.
+"""The setup assistant: a few words become a draft Extensyv that the owner reviews. It creates nothing.
 
 Everything the model returns is checked here, in code, before the owner sees it:
 - only members of the organization can be invited (by id, never invented),
@@ -46,7 +46,7 @@ class SuggestedConstraint(BaseModel):
 class DraftInvitee(BaseModel):
     user_id: str = Field(max_length=100)
     authority_level: str = "consulted"
-class MeenoeDraft(BaseModel):
+class ExtensyvDraft(BaseModel):
     title: str = Field(default="", max_length=200)
     objective: str = Field(default="", max_length=2000)
     agenda: list[str] = Field(default_factory=list, max_length=20)
@@ -222,12 +222,12 @@ def _short_title(text: str, limit: int = 80) -> str:
     if len(text) <= limit:
         return text
     return text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:") + "..."
-def offline_draft(intent: str, members: list[dict[str, Any]], owner_id: str, default_minutes: int = 30) -> MeenoeDraft:
+def offline_draft(intent: str, members: list[dict[str, Any]], owner_id: str, default_minutes: int = 30) -> ExtensyvDraft:
     intent = (intent or "").strip()
     first = _sentences(intent)[0] if intent else ""
     title, options, yes_no = extract_options(intent)
     fmt = _detect_format(intent)
-    d = MeenoeDraft(title=_short_title(title or first or "New Meenoe"), objective=first[:2000], format=fmt,
+    d = ExtensyvDraft(title=_short_title(title or first or "New Extensyv"), objective=first[:2000], format=fmt,
                     duration_minutes=_duration(intent, default_minutes))
     bullets = [re.sub(r"^[-*\d.)\s]+", "", ln).strip() for ln in intent.splitlines() if re.match(r"^\s*(?:[-*]|\d+[.)])\s+", ln)]
     d.agenda = bullets[:20]
@@ -284,7 +284,7 @@ def _keep_constraints(items: list[SuggestedConstraint], source: str, notes: list
         out.append({"kind": parsed.kind, "params": parsed.params, "label": parsed.label, "quote": c.quote.strip(),
                     "reason": c.reason or f"You wrote: \"{c.quote.strip()[:200]}\"", "suggested": True})
     return out
-def check(d: MeenoeDraft, *, source: str, members: list[dict[str, Any]], owner_id: str, signals: str = "") -> dict[str, Any]:
+def check(d: ExtensyvDraft, *, source: str, members: list[dict[str, Any]], owner_id: str, signals: str = "") -> dict[str, Any]:
     """The draft the owner sees. `source` is what the owner wrote, `signals` adds other words that bear on the type of meeting
     (such as a calendar title)."""
     notes = list(d.notes)
@@ -314,7 +314,7 @@ def check(d: MeenoeDraft, *, source: str, members: list[dict[str, Any]], owner_i
     live, live_reason = d.live_recommended, d.live_reason
     if is_relational(source + "\n" + signals):
         fmt, live = "conversation_prep", True
-        live_reason = live_reason or ("This is a conversation about a person. It needs the people in the room, so Meenoe prepares each "
+        live_reason = live_reason or ("This is a conversation about a person. It needs the people in the room, so Extensyv prepares each "
                                       "person privately and suggests a short live conversation instead of letting agents deliberate.")
         if decisions:
             notes.append("Decisions were removed: a conversation about a person is not decided by agents.")
@@ -330,7 +330,7 @@ def check(d: MeenoeDraft, *, source: str, members: list[dict[str, Any]], owner_i
         notes.append(f"The {fmt} format could not be set up from your words ({e.message}), so this is a plain decision.")
         fmt, config = "decision", {}
         config = formats.validate_config("decision", {}, objective=d.objective, has_decisions=bool(decisions))
-    return {"title": d.title.strip() or "New Meenoe", "objective": d.objective, "agenda": [a.strip() for a in d.agenda if a.strip()],
+    return {"title": d.title.strip() or "New Extensyv", "objective": d.objective, "agenda": [a.strip() for a in d.agenda if a.strip()],
             "format": fmt, "format_config": config, "duration_minutes": d.duration_minutes, "start_time": None,
             "decisions": decisions, "invitees": invitees, "unmatched": unmatched[:60],
             "suggested_constraints": _keep_constraints(d.suggested_constraints, source, notes),
@@ -345,7 +345,7 @@ def members_of(s: Session, org_id: str) -> list[dict[str, Any]]:
 def merge_calendar(draft: dict[str, Any], cal: dict[str, Any]) -> dict[str, Any]:
     """Facts from the calendar event (time, length, attendees) win; the owner's words decide the decisions and limits."""
     out = dict(draft)
-    out["title"] = draft["title"] if draft["title"] != "New Meenoe" else cal.get("title", draft["title"])
+    out["title"] = draft["title"] if draft["title"] != "New Extensyv" else cal.get("title", draft["title"])
     out["start_time"] = cal.get("start_time")
     out["duration_minutes"] = cal.get("duration_minutes") or draft["duration_minutes"]
     out["source"] = {**draft.get("source", {}), "calendar": cal.get("source", {})}
@@ -371,7 +371,7 @@ async def draft(llm: Any, s: Session, org_id: str, owner_id: str, intent: str, *
                            "members": [{"user_id": m["user_id"], "name": m["name"], "title": m["title"]} for m in members],
                            "owner_id": owner_id}, default=str, indent=2)
         try:
-            chosen = await llm.structured(station="meenoe_setup", system=load_prompt("meenoe_setup"), user=user, schema=MeenoeDraft,
+            chosen = await llm.structured(station="extensyv_setup", system=load_prompt("extensyv_setup"), user=user, schema=ExtensyvDraft,
                                           offline=lambda: offline)
             source = "assistant"
         except Exception as e:  # noqa: BLE001 - the owner is told, and gets the plain reading of their words

@@ -8,7 +8,7 @@ import pytest
 from sqlmodel import select
 from app.config import get_settings
 from app.db import session_scope
-from app.demo_data import MANDATES, meenoe_payload
+from app.demo_data import MANDATES, extensyv_payload
 from app.llm import choice, metering
 from app.models import AiModel, AuditEvent, Mandate
 from app.services import ai_catalog, ai_settings, ledger, llm_config
@@ -64,17 +64,17 @@ def add(client, provider_id: str, *models: tuple, user="alice") -> list[dict]:
 def row(client, model_id: str, provider_id: str | None = None) -> dict:
     return next(m for m in client.get("/api/org/ai/models", headers=h("alice")).json()
                 if m["model_id"] == model_id and (provider_id is None or m["provider_id"] == provider_id))
-def make_meenoe(client, **extra) -> dict:
-    body = {**meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=30)), **extra}
-    r = client.post("/api/meenoes", json=body, headers=h("alice"))
+def make_extensyv(client, **extra) -> dict:
+    body = {**extensyv_payload(datetime.now(timezone.utc) + timedelta(hours=30)), **extra}
+    r = client.post("/api/extensyvs", json=body, headers=h("alice"))
     assert r.status_code == 201, r.text
     m = r.json()
     for uid, mandate in MANDATES.items():
-        assert client.put(f"/api/meenoes/{m['id']}/mandates/me", json=mandate, headers=h(uid)).status_code == 200
+        assert client.put(f"/api/extensyvs/{m['id']}/mandates/me", json=mandate, headers=h(uid)).status_code == 200
     return m
 def mandate_of(mid: str, uid: str) -> Mandate:
     with session_scope() as s:
-        return s.exec(select(Mandate).where(Mandate.meenoe_id == mid, Mandate.user_id == uid)).one()
+        return s.exec(select(Mandate).where(Mandate.extensyv_id == mid, Mandate.user_id == uid)).one()
 # ----------------------------------------------------------------------------------------------- what a provider's models are for
 @pytest.mark.parametrize("name,kind", [
     ("gpt-4o", "text"), ("llama3.1:8b", "text"), ("claude-3-5-sonnet", "text"), ("whisper-1", "stt"), ("gpt-4o-transcribe", "stt"),
@@ -271,48 +271,48 @@ def offered(client, people):
     add(client, p["id"], ("fast-model", "text", {"user_selectable": True}), ("deep-model", "text", {"user_selectable": True}), ("private-model", "text"))
     return {"fast": row(client, "fast-model")["id"], "deep": row(client, "deep-model")["id"], "private": row(client, "private-model")["id"], "provider": p["id"]}
 def test_a_member_picks_their_agents_model_and_it_is_theirs_alone_to_see(client, people, offered):
-    m = make_meenoe(client)
-    r = client.put(f"/api/meenoes/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["deep"]}, headers=h("bob"))
+    m = make_extensyv(client)
+    r = client.put(f"/api/extensyvs/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["deep"]}, headers=h("bob"))
     assert r.status_code == 200 and r.json()["agent_model_id"] == offered["deep"]
-    assert client.get(f"/api/meenoes/{m['id']}/mandates/me", headers=h("bob")).json()["agent_model_id"] == offered["deep"]
-    assert offered["deep"] not in client.get(f"/api/meenoes/{m['id']}", headers=h("carol")).text  # others see authority and lock, not the model
-    kept = client.put(f"/api/meenoes/{m['id']}/mandates/me", json=MANDATES["bob"], headers=h("bob"))  # saving the rest leaves the choice alone
+    assert client.get(f"/api/extensyvs/{m['id']}/mandates/me", headers=h("bob")).json()["agent_model_id"] == offered["deep"]
+    assert offered["deep"] not in client.get(f"/api/extensyvs/{m['id']}", headers=h("carol")).text  # others see authority and lock, not the model
+    kept = client.put(f"/api/extensyvs/{m['id']}/mandates/me", json=MANDATES["bob"], headers=h("bob"))  # saving the rest leaves the choice alone
     assert kept.json()["agent_model_id"] == offered["deep"]
-    cleared = client.put(f"/api/meenoes/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": None}, headers=h("bob"))
+    cleared = client.put(f"/api/extensyvs/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": None}, headers=h("bob"))
     assert cleared.json()["agent_model_id"] is None
 def test_only_what_the_organization_offers_can_be_picked(client, people, offered):
-    m = make_meenoe(client)
+    m = make_extensyv(client)
     for bad in (offered["private"], "nope"):
-        r = client.put(f"/api/meenoes/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": bad}, headers=h("bob"))
+        r = client.put(f"/api/extensyvs/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": bad}, headers=h("bob"))
         assert r.status_code == 422, bad
     stt = add(client, offered["provider"], ("whisper-1", "stt"))[0]["id"] if False else None
     assert stt is None  # voice models are not agents: see test_models_are_checked_when_added_and_changed
-def test_the_owner_picks_their_own_agents_model_when_setting_up_the_meenoe(client, people, offered):
-    m = make_meenoe(client, agent_model_id=offered["fast"])
+def test_the_owner_picks_their_own_agents_model_when_setting_up_the_extensyv(client, people, offered):
+    m = make_extensyv(client, agent_model_id=offered["fast"])
     assert mandate_of(m["id"], "alice").agent_model_id == offered["fast"] and mandate_of(m["id"], "bob").agent_model_id is None
-    bad = client.post("/api/meenoes", json={**meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=30)), "agent_model_id": offered["private"]}, headers=h("alice"))
+    bad = client.post("/api/extensyvs", json={**extensyv_payload(datetime.now(timezone.utc) + timedelta(hours=30)), "agent_model_id": offered["private"]}, headers=h("alice"))
     assert bad.status_code == 422
 def test_locking_fixes_the_choice_and_the_ledger_says_which_model_argued(client, people, offered):
-    m = make_meenoe(client)
-    client.put(f"/api/meenoes/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["fast"]}, headers=h("bob"))
-    assert client.post(f"/api/meenoes/{m['id']}/mandates/me/lock", headers=h("bob")).status_code == 200
-    r = client.put(f"/api/meenoes/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["deep"]}, headers=h("bob"))
+    m = make_extensyv(client)
+    client.put(f"/api/extensyvs/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["fast"]}, headers=h("bob"))
+    assert client.post(f"/api/extensyvs/{m['id']}/mandates/me/lock", headers=h("bob")).status_code == 200
+    r = client.put(f"/api/extensyvs/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["deep"]}, headers=h("bob"))
     assert r.status_code == 409  # locked: the agent runs with what was locked
     with session_scope() as s:
         events = [e for e in ledger.list_events(s, m["id"]) if e.event_type == "mandate_locked"]
         assert events[-1].payload["agent_model"] == {"model": "fast-model", "provider": "Alpha"}
         assert "api" not in str(events[-1].payload).lower() and "key" not in str(events[-1].payload).lower()
 def test_a_model_switched_off_before_the_lock_has_to_be_replaced(client, people, offered):
-    m = make_meenoe(client)
-    client.put(f"/api/meenoes/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["fast"]}, headers=h("bob"))
+    m = make_extensyv(client)
+    client.put(f"/api/extensyvs/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["fast"]}, headers=h("bob"))
     client.patch(f"/api/org/ai/models/{offered['fast']}", json={"enabled": False}, headers=h("alice"))
-    r = client.post(f"/api/meenoes/{m['id']}/mandates/me/lock", headers=h("bob"))
+    r = client.post(f"/api/extensyvs/{m['id']}/mandates/me/lock", headers=h("bob"))
     assert r.status_code == 409 and "no longer offered" in r.text
-    client.put(f"/api/meenoes/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["deep"]}, headers=h("bob"))
-    assert client.post(f"/api/meenoes/{m['id']}/mandates/me/lock", headers=h("bob")).status_code == 200
-def test_the_model_in_a_running_meenoe_cannot_be_removed(client, people, offered):
-    m = make_meenoe(client)
-    client.put(f"/api/meenoes/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["fast"]}, headers=h("bob"))
+    client.put(f"/api/extensyvs/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["deep"]}, headers=h("bob"))
+    assert client.post(f"/api/extensyvs/{m['id']}/mandates/me/lock", headers=h("bob")).status_code == 200
+def test_the_model_in_a_running_extensyv_cannot_be_removed(client, people, offered):
+    m = make_extensyv(client)
+    client.put(f"/api/extensyvs/{m['id']}/mandates/me", json={**MANDATES["bob"], "agent_model_id": offered["fast"]}, headers=h("bob"))
     assert client.delete(f"/api/org/ai/models/{offered['fast']}", headers=h("alice")).status_code == 409
     assert row(client, "fast-model")["in_use"] == 1
 # ----------------------------------------------------------------------------------------------- voice from the catalog

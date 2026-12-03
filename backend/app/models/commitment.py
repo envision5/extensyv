@@ -10,7 +10,7 @@ from .base import created_field, json_field
 
 class Commitment(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str = Field(index=True)
     option_id: str
     summary: str
@@ -24,7 +24,7 @@ class Signoff(SQLModel, table=True):
     """A human sign-off in a named role (e.g. legal), required by `required_signoff` constraints."""
 
     id: str = Field(default_factory=new_id, primary_key=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str = Field(index=True)
     role: str
     user_id: str

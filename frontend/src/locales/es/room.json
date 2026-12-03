@@ -91,7 +91,7 @@
   "nothingYet": "Aún no se ha dicho nada",
   "nothingYetBody": "Los agentes hablan en cuanto empieza la deliberación.",
   "formatNothingYet": "Las aportaciones de los agentes aparecen aquí ronda a ronda.",
-  "opensWhenStarted": "La Sala se abre cuando empieza el Meenoe",
+  "opensWhenStarted": "La Sala se abre cuando empieza el Extensyv",
   "opensBody": "Aquí los agentes deliberan por rondas: posiciones selladas, revelación, pruebas, objeciones, revisión y una tarjeta para quien decide.",
   "opensFormatBody": "Aquí los agentes hacen las rondas del formato, y después llega el resultado.",
   "newMessage": "Nuevo mensaje ({{kind}}) de {{who}}",

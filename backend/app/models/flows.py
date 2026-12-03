@@ -1,4 +1,4 @@
-"""Flows: the follow-through after a Meenoe (workstream: flows). A Flow is a graph of steps, each waiting for the ones
+"""Flows: the follow-through after an Extensyv (workstream: flows). A Flow is a graph of steps, each waiting for the ones
 it depends on. Every table carries `org_id` (row-level security in PostgreSQL)."""
 from __future__ import annotations
 from datetime import datetime
@@ -27,12 +27,12 @@ class Flow(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("anchor_ref", name="uq_flow_anchor_ref"),)
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str | None = Field(default=None, index=True)
     template_key: str = ""
     title: str = ""
     status: str = Field(default="proposing", index=True)
-    anchor_ref: str  # "decision:<id>" or "outcome:<meenoe id>": one flow per authorizing event
+    anchor_ref: str  # "decision:<id>" or "outcome:<extensyv id>": one flow per authorizing event
     anchor_event_type: str = ""
     anchor_event_hash: str = ""  # hash of the ledger event that authorized this flow
     proposed_by: str = "system"
@@ -48,7 +48,7 @@ class FlowStep(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
     flow_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     key: str
     kind: str = Field(index=True)
     title: str = ""

@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlmodel import Session, select
 
 from app import db
-from app.demo_data import ACME, MANDATES, meenoe_payload
+from app.demo_data import ACME, MANDATES, extensyv_payload
 from app.models import LedgerEvent
 from app.runtime import get_runtime
 from app.services import messages
@@ -19,29 +19,29 @@ from tests.test_flow import ledger_types, room, wait_card_iteration
 
 def event_types(client, mid, decision_id=None):
     params = {"decision_id": decision_id} if decision_id else {}
-    return [e["event_type"] for e in client.get(f"/api/meenoes/{mid}/ledger", params=params, headers=h("alice")).json()]
+    return [e["event_type"] for e in client.get(f"/api/extensyvs/{mid}/ledger", params=params, headers=h("alice")).json()]
 
 
 # ------------------------------------------------------------------------------------------ constraints
 def test_decision_creation_enforces_owner_constraints(client, demo):
     mid = demo["id"]
     base = {"title": "T", "options": [{"label": "Big", "amount": 90000, "term_months": 12}]}
-    r = client.post(f"/api/meenoes/{mid}/decisions", headers=h("alice"), json={**base, "decider_id": "bob"})
+    r = client.post(f"/api/extensyvs/{mid}/decisions", headers=h("alice"), json={**base, "decider_id": "bob"})
     assert r.status_code == 409 and r.json()["violations"][0]["kind"] == "approval_above"  # bob lacks the right
-    r = client.post(f"/api/meenoes/{mid}/decisions", headers=h("alice"),
+    r = client.post(f"/api/extensyvs/{mid}/decisions", headers=h("alice"),
                     json={"title": "T", "options": [{"label": "Long", "amount": 10, "term_months": 36}]})
     assert r.status_code == 409 and r.json()["violations"][0]["kind"] == "max_term_months"
-    r = client.post(f"/api/meenoes/{mid}/decisions", headers=h("alice"), json={**base, "decider_id": "nobody"})
+    r = client.post(f"/api/extensyvs/{mid}/decisions", headers=h("alice"), json={**base, "decider_id": "nobody"})
     assert r.status_code == 422
-    r = client.post(f"/api/meenoes/{mid}/decisions", headers=h("bob"), json=base)
+    r = client.post(f"/api/extensyvs/{mid}/decisions", headers=h("bob"), json=base)
     assert r.status_code == 403  # only the owner adds decisions
-    assert client.post(f"/api/meenoes/{mid}/decisions", headers=h("alice"), json=base).status_code == 201
+    assert client.post(f"/api/extensyvs/{mid}/decisions", headers=h("alice"), json=base).status_code == 201
 
 
 def test_invalid_constraint_is_rejected_at_creation(client, people):
-    payload = meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=1), with_decisions=False)
+    payload = extensyv_payload(datetime.now(timezone.utc) + timedelta(hours=1), with_decisions=False)
     payload["constraints"] = [{"kind": "max_amount", "params": {}}]
-    assert client.post("/api/meenoes", json=payload, headers=h("alice")).status_code == 422
+    assert client.post("/api/extensyvs", json=payload, headers=h("alice")).status_code == 422
 
 
 def test_amendment_that_breaks_a_constraint_is_rejected_before_admission(client, demo):
@@ -80,7 +80,7 @@ def test_agents_cannot_exceed_their_principals_rights(client, demo):
 
 def test_informed_participants_are_silent_observers(client, demo):
     mid, did = demo["id"], demo["decisions"]["Acme renewal"]["id"]
-    assert client.post(f"/api/meenoes/{mid}/invite", headers=h("alice"),
+    assert client.post(f"/api/extensyvs/{mid}/invite", headers=h("alice"),
                        json={"user_id": "carol", "authority_level": "informed"}).status_code == 200
     lock_everyone_and_start(client, mid)
     wait_card(client, "alice", did)
@@ -93,8 +93,8 @@ def test_informed_participants_are_silent_observers(client, demo):
 # ------------------------------------------------------------------------------------------ intervention
 def test_frozen_agent_sits_out_and_only_principal_or_owner_can_freeze(client, demo):
     mid, did = demo["id"], demo["decisions"]["Acme renewal"]["id"]
-    assert client.post(f"/api/meenoes/{mid}/agents/alice/freeze", headers=h("carol")).status_code == 403
-    assert client.post(f"/api/meenoes/{mid}/agents/bob/freeze", headers=h("bob")).status_code == 200
+    assert client.post(f"/api/extensyvs/{mid}/agents/alice/freeze", headers=h("carol")).status_code == 403
+    assert client.post(f"/api/extensyvs/{mid}/agents/bob/freeze", headers=h("bob")).status_code == 200
     lock_everyone_and_start(client, mid)
     wait_card(client, "alice", did)
     msgs = room(client, did)
@@ -136,7 +136,7 @@ def test_takeover_then_decide_directly_is_ledgered(client, demo):
     r = client.post(f"/api/decisions/{did}/decide", headers=h("alice"),
                     json={"option_id": "two-carriers", "note": "my call"})
     assert r.status_code == 200 and r.json()["status"] == "decided"
-    made = [e for e in client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()
+    made = [e for e in client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()
             if e["event_type"] == "decision_made"][0]
     assert made["payload"]["via"] == "direct" and made["payload"]["card_shown"] is None
 
@@ -166,27 +166,27 @@ def test_object_requires_a_reason(client, demo):
 
 # ------------------------------------------------------------------------------------------ scheduling
 def test_scheduler_locks_mandates_and_starts_at_start_time(client, people):
-    payload = meenoe_payload(datetime.now(timezone.utc) + timedelta(seconds=1.2))
-    m = client.post("/api/meenoes", json=payload, headers=h("alice")).json()
+    payload = extensyv_payload(datetime.now(timezone.utc) + timedelta(seconds=1.2))
+    m = client.post("/api/extensyvs", json=payload, headers=h("alice")).json()
     assert m["status"] == "setup"
-    wait_for(lambda: client.get(f"/api/meenoes/{m['id']}", headers=h("alice")).json()["status"] == "running",
-             what="the scheduler to start the Meenoe")
+    wait_for(lambda: client.get(f"/api/extensyvs/{m['id']}", headers=h("alice")).json()["status"] == "running",
+             what="the scheduler to start the Extensyv")
     types = event_types(client, m["id"])
-    assert types.count("mandate_locked") == 3 and "meenoe_started" in types  # unconfigured agents run on defaults
+    assert types.count("mandate_locked") == 3 and "extensyv_started" in types  # unconfigured agents run on defaults
     wait_card(client, "alice")
 
 
-def test_overdue_decisions_fail_and_the_meenoe_closes(client, people):
-    payload = meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=1), with_decisions=False)
+def test_overdue_decisions_fail_and_the_extensyv_closes(client, people):
+    payload = extensyv_payload(datetime.now(timezone.utc) + timedelta(hours=1), with_decisions=False)
     payload["decisions"] = [{**ACME, "deadline": (datetime.now(timezone.utc) + timedelta(seconds=1.5)).isoformat()}]
-    m = client.post("/api/meenoes", json=payload, headers=h("alice")).json()
+    m = client.post("/api/extensyvs", json=payload, headers=h("alice")).json()
     for uid, mandate in MANDATES.items():
-        client.put(f"/api/meenoes/{m['id']}/mandates/me", json=mandate, headers=h(uid))
+        client.put(f"/api/extensyvs/{m['id']}/mandates/me", json=mandate, headers=h(uid))
     lock_everyone_and_start(client, m["id"])
-    wait_for(lambda: client.get(f"/api/meenoes/{m['id']}", headers=h("alice")).json()["status"] == "closed",
-             what="expiry to close the Meenoe")
+    wait_for(lambda: client.get(f"/api/extensyvs/{m['id']}", headers=h("alice")).json()["status"] == "closed",
+             what="expiry to close the Extensyv")
     did = m["decision_summaries"][0]["id"] if m["decision_summaries"] else \
-        client.get(f"/api/meenoes/{m['id']}/decisions", headers=h("alice")).json()[0]["id"]
+        client.get(f"/api/extensyvs/{m['id']}/decisions", headers=h("alice")).json()[0]["id"]
     assert client.get(f"/api/decisions/{did}", headers=h("alice")).json()["status"] == "failed"
     assert pending_cards(client, "alice") == []
 
@@ -196,10 +196,10 @@ def test_ledger_is_append_only_and_tamper_evident(client, demo):
     mid = demo["id"]
     lock_everyone_and_start(client, mid)
     wait_card(client, "alice", demo["decisions"]["Acme renewal"]["id"])
-    assert client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("alice")).json()["ok"] is True
+    assert client.get(f"/api/extensyvs/{mid}/ledger/verify", headers=h("alice")).json()["ok"] is True
 
     with Session(db.get_engine()) as s:  # the ORM refuses edits and deletes
-        ev = s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == mid)).first()
+        ev = s.exec(select(LedgerEvent).where(LedgerEvent.extensyv_id == mid)).first()
         ev.actor_id = "mallory"
         s.add(ev)
         with pytest.raises(RuntimeError, match="append-only"):
@@ -216,8 +216,8 @@ def test_ledger_is_append_only_and_tamper_evident(client, demo):
     tamper = create_engine(db.normalise_url(PG_URL)) if PG_URL else db.get_engine()
     with tamper.begin() as c:
         c.execute(text("UPDATE ledgerevent SET actor_id='mallory' WHERE seq = "
-                       "(SELECT min(seq) FROM ledgerevent WHERE meenoe_id = :m)"), {"m": mid})
-    v = client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("alice")).json()
+                       "(SELECT min(seq) FROM ledgerevent WHERE extensyv_id = :m)"), {"m": mid})
+    v = client.get(f"/api/extensyvs/{mid}/ledger/verify", headers=h("alice")).json()
     assert v["ok"] is False and v["broken_at"]
 
 
@@ -237,17 +237,17 @@ def people_org(client) -> str:
     return DEMO_ORG["id"]
 
 
-def test_non_participants_cannot_see_a_meenoe(client, demo):
+def test_non_participants_cannot_see_a_extensyv(client, demo):
     from app.db import session_scope
     from app.services import orgs
-    with session_scope() as s:  # Eve is in the same organization but not invited to this Meenoe
+    with session_scope() as s:  # Eve is in the same organization but not invited to this Extensyv
         orgs.add_member(s, people_org(client), orgs.ensure_user(s, "eve@acme.example", "Eve", user_id="eve"))
     mid, did = demo["id"], demo["decisions"]["Acme renewal"]["id"]
-    for path in (f"/api/meenoes/{mid}", f"/api/decisions/{did}", f"/api/decisions/{did}/messages",
-                 f"/api/meenoes/{mid}/ledger"):
+    for path in (f"/api/extensyvs/{mid}", f"/api/decisions/{did}", f"/api/decisions/{did}/messages",
+                 f"/api/extensyvs/{mid}/ledger"):
         assert client.get(path, headers=h("eve")).status_code == 404, path
-    assert client.get("/api/meenoes", headers=h("eve")).json() == []
-    assert client.get("/api/meenoes").status_code == 401
+    assert client.get("/api/extensyvs", headers=h("eve")).json() == []
+    assert client.get("/api/extensyvs").status_code == 401
 
 
 # ------------------------------------------------------------------------------------------ websocket

@@ -1,6 +1,6 @@
 {
   "title": "Never without me",
-  "hint": "Things your agent and Meenoe never do on their own. They stop and ask you first.",
+  "hint": "Things your agent and Extensyv never do on their own. They stop and ask you first.",
   "enforced": "Enforced",
   "judged": "Judged",
   "enforcedHint": "Matched by code. It cannot be bypassed.",

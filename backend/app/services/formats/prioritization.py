@@ -52,7 +52,7 @@ def aggregate(items: list[dict], scores: dict[str, dict[str, int]], *, decider_i
 
 
 async def run(eng: Engine) -> None:
-    mid = eng.meenoe_id
+    mid = eng.extensyv_id
     ctx = eng.ctx()
     st = eng.station("scores")
     users = advocates(ctx)

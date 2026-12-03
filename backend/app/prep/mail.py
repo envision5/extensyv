@@ -1,5 +1,5 @@
-"""Mail for prep: read-only, only when the person connected it and opted in for this Meenoe, and only what a search for the
-Meenoe's topic returns (sender, subject, date and the provider's short preview). Message bodies are never fetched. What was
+"""Mail for prep: read-only, only when the person connected it and opted in for this Extensyv, and only what a search for the
+Extensyv's topic returns (sender, subject, date and the provider's short preview). Message bodies are never fetched. What was
 found is kept in the person's own sealed session and deleted with it; turning mail off removes it at once."""
 from __future__ import annotations
 import logging
@@ -10,7 +10,7 @@ from ..integrations import connections, providers
 from ..integrations import http as ihttp
 from ..models import IntegrationConnection
 from ..services.errors import Conflict
-log = logging.getLogger("meenoe.prep")
+log = logging.getLogger("extensyv.prep")
 MAX_MESSAGES = 5
 PROVIDERS = ("google", "microsoft")
 def mail_connection(s: Session, org_id: str, user_id: str) -> IntegrationConnection | None:
@@ -29,7 +29,7 @@ def can_connect() -> list[str]:
     return [p for p in PROVIDERS if providers.configured(p) and providers.mail_scopes(p)]
 def search_text(brief: dict[str, Any]) -> str:
     decisions = brief.get("decisions") or []
-    return (decisions[0]["title"] if decisions else brief["meenoe"]["title"])[:120]
+    return (decisions[0]["title"] if decisions else brief["extensyv"]["title"])[:120]
 async def fetch(conn_id: str, provider: str, query: str, limit: int = MAX_MESSAGES) -> list[dict[str, Any]]:
     """Messages about `query`: id, subject, sender, date and a short preview."""
     st = get_settings()

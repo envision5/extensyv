@@ -14,19 +14,19 @@ import {
   useToast,
 } from '../components/ui'
 import { formatLabel } from '../lib/format'
-import { isDecisionFormat } from '../lib/meenoe'
-import { useFormatView, useMeenoe } from './MeenoePage'
+import { isDecisionFormat } from '../lib/extensyv'
+import { useFormatView, useExtensyv } from './ExtensyvPage'
 
-function ApproveButton({ meenoeId }: { meenoeId: string }) {
+function ApproveButton({ extensyvId }: { extensyvId: string }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const approve = useMutation({
-    mutationFn: () => api.approveOutcome(meenoeId, note.trim()),
+    mutationFn: () => api.approveOutcome(extensyvId, note.trim()),
     onSuccess: () => { setOpen(false); toast(t('formats.approve.done'), 'success') },
-    onSettled: () => { for (const k of ['outcome', 'format', 'meenoe', 'meenoes', 'ledger']) qc.invalidateQueries({ queryKey: [k] }) },
+    onSettled: () => { for (const k of ['outcome', 'format', 'extensyv', 'extensyvs', 'ledger']) qc.invalidateQueries({ queryKey: [k] }) },
   })
   return (
     <>
@@ -44,13 +44,13 @@ function ApproveButton({ meenoeId }: { meenoeId: string }) {
 }
 
 /** The artifact a non-decision format produces, rendered by kind, with approve, run again and the action items. */
-export default function MeenoeOutcome() {
+export default function ExtensyvOutcome() {
   const { t } = useTranslation()
   const { id = '' } = useParams()
   const me = useMyId()
   const qc = useQueryClient()
   const poll = usePollWhenOffline()
-  const { data: m } = useMeenoe(id)
+  const { data: m } = useExtensyv(id)
   const f = useFormatView(id, !!m && !isDecisionFormat(m))
   const hasOutcome = !!f.data?.outcome
   const outcome = useQuery({ queryKey: ['outcome', id], queryFn: () => api.outcome(id), enabled: hasOutcome, refetchInterval: poll })
@@ -74,7 +74,7 @@ export default function MeenoeOutcome() {
   const open = m.status !== 'closed' && !approved
   const nameOf = (u: string | null | undefined) => (u ? m.participants.find((p) => p.user_id === u)?.name ?? u : '—')
   const ctx: OutcomeCtx = {
-    meenoeId: id, me, isOwner, open, nameOf, people: m.participants.map((p) => ({ id: p.user_id, name: p.name })),
+    extensyvId: id, me, isOwner, open, nameOf, people: m.participants.map((p) => ({ id: p.user_id, name: p.name })),
     decisions: m.decision_summaries.map((d) => ({ id: d.id, title: d.title })), ledger: ledger.data,
   }
   const canRerun = isOwner && m.status === 'running' && !approved && (v.state === 'outcome_ready' || v.state === 'failed')
@@ -96,7 +96,7 @@ export default function MeenoeOutcome() {
             </div>
             <div className="flex flex-wrap gap-2">
               {canRerun && <Button onClick={() => rerun.mutate()} loading={rerun.isPending} data-testid="run-again"><RotateCcw aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('formats.runAgain')}</Button>}
-              {o && !approved && o.approver_id === me && m.status !== 'closed' && <ApproveButton meenoeId={id} />}
+              {o && !approved && o.approver_id === me && m.status !== 'closed' && <ApproveButton extensyvId={id} />}
             </div>
           </div>
           <div className="px-4 py-4 sm:px-5">
@@ -106,7 +106,7 @@ export default function MeenoeOutcome() {
             ) : v.state === 'failed' ? (
               <EmptyState compact icon={CircleX} title={t('formats.empty.failed')} action={canRerun && <Button onClick={() => rerun.mutate()} loading={rerun.isPending}>{t('formats.runAgain')}</Button>}>{t('formats.empty.failedBody')}</EmptyState>
             ) : (
-              <EmptyState compact icon={LoaderCircle} title={t('formats.empty.running')} action={<ButtonLink to={`/meenoes/${id}/room`} size="sm">{t('formats.empty.watch')}</ButtonLink>}>
+              <EmptyState compact icon={LoaderCircle} title={t('formats.empty.running')} action={<ButtonLink to={`/extensyvs/${id}/room`} size="sm">{t('formats.empty.watch')}</ButtonLink>}>
                 {t('formats.empty.runningBody', { count: v.entries.length })}
               </EmptyState>
             )}
@@ -123,7 +123,7 @@ export default function MeenoeOutcome() {
         <aside className="min-w-0">
           <Panel className="lg:sticky lg:top-0">
             <PanelHeader title={t(m.format === 'status' ? 'formats.update.title' : 'formats.update.retroTitle')} />
-            <div className="p-4"><UpdateComposer meenoeId={id} format={m.format as 'status' | 'retro'} /></div>
+            <div className="p-4"><UpdateComposer extensyvId={id} format={m.format as 'status' | 'retro'} /></div>
           </Panel>
         </aside>
       )}

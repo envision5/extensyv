@@ -1,4 +1,4 @@
-"""People workstream: external guests (one Meenoe, magic links, lock-out) and trust measurement."""
+"""People workstream: external guests (one Extensyv, magic links, lock-out) and trust measurement."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ from sqlmodel import select
 from app.agents import agent_token
 from app.config import get_settings
 from app.db import session_scope
-from app.demo_data import meenoe_payload
+from app.demo_data import extensyv_payload
 from app.models import (
     AuditEvent,
     DecisionOutcome,
@@ -36,7 +36,7 @@ def magic_token(email: str = GUEST) -> str:
 
 
 def invite(client, mid: str, email: str = GUEST, **kw) -> dict:
-    r = client.post(f"/api/meenoes/{mid}/guests", headers=h("alice"),
+    r = client.post(f"/api/extensyvs/{mid}/guests", headers=h("alice"),
                     json={"email": email, "name": "Erin Vendor", "authority_level": "consulted", **kw})
     assert r.status_code == 201, r.text
     return r.json()
@@ -57,9 +57,9 @@ def strip(headers: dict) -> dict:
     return {k: v for k, v in headers.items() if not k.startswith("_")}
 
 
-def second_meenoe(client) -> str:
+def second_extensyv(client) -> str:
     start = datetime.now(timezone.utc) + timedelta(hours=2)
-    r = client.post("/api/meenoes", json={**meenoe_payload(start, with_decisions=False), "title": "Internal only"},
+    r = client.post("/api/extensyvs", json={**extensyv_payload(start, with_decisions=False), "title": "Internal only"},
                     headers=h("alice"))
     assert r.status_code == 201, r.text
     return r.json()["id"]
@@ -71,29 +71,29 @@ def audit_types() -> list[str]:
 
 
 # ----------------------------------------------------------------------------------------------- guests
-def test_guest_magic_link_opens_only_the_granted_meenoe(client, demo):
-    mid, other = demo["id"], second_meenoe(client)
+def test_guest_magic_link_opens_only_the_granted_extensyv(client, demo):
+    mid, other = demo["id"], second_extensyv(client)
     grant = invite(client, mid)
     assert grant["status"] == "active" and grant["authority_level"] == "consulted"
     with session_scope() as s:  # only the hash of the link is stored
         assert s.exec(select(MagicLinkToken)).one().id != magic_token()
-        # a stray mandate in another Meenoe must not open it
-        s.add(Mandate(meenoe_id=other, user_id=grant["user_id"], authority_level="informed"))
+        # a stray mandate in another Extensyv must not open it
+        s.add(Mandate(extensyv_id=other, user_id=grant["user_id"], authority_level="informed"))
         s.commit()
 
     g = guest_login(client, magic_token())
-    assert g["_location"] == f"/meenoes/{mid}"
+    assert g["_location"] == f"/extensyvs/{mid}"
     me = g["_me"]
     assert me["membership"]["role"] == "guest" and me["session"]["method"] == "magic"
     lifetime = datetime.fromisoformat(me["session"]["expires_at"]) - datetime.now(timezone.utc)
     assert lifetime <= timedelta(hours=8, minutes=1)
     gh = strip(g)
 
-    assert client.get(f"/api/meenoes/{mid}", headers=gh).status_code == 200
-    assert client.get(f"/api/meenoes/{other}", headers=gh).status_code == 404
-    assert client.get(f"/api/meenoes/{other}/ledger", headers=gh).status_code == 404
-    assert client.get(f"/api/meenoes/{mid}/decisions", headers=gh).status_code == 200
-    put = client.put(f"/api/meenoes/{mid}/mandates/me", headers=gh,
+    assert client.get(f"/api/extensyvs/{mid}", headers=gh).status_code == 200
+    assert client.get(f"/api/extensyvs/{other}", headers=gh).status_code == 404
+    assert client.get(f"/api/extensyvs/{other}/ledger", headers=gh).status_code == 404
+    assert client.get(f"/api/extensyvs/{mid}/decisions", headers=gh).status_code == 200
+    put = client.put(f"/api/extensyvs/{mid}/mandates/me", headers=gh,
                      json={"preferences": {"priorities": ["delivery dates"]}, "rules": [], "escalation_thresholds": {}})
     assert put.status_code == 200, put.text
 
@@ -103,13 +103,13 @@ def test_guest_magic_link_opens_only_the_granted_meenoe(client, demo):
     for path in ("/api/org/members", "/api/org/audit", "/api/ledger", "/api/library/documents", "/api/integrations",
                  "/api/me/integrations", "/api/org"):
         assert client.get(path, headers=gh).status_code in (403, 404), path
-    assert client.post("/api/meenoes", headers=gh, json=meenoe_payload(datetime.now(timezone.utc))).status_code == 403
-    assert client.get(f"/api/meenoes/{mid}/guests", headers=gh).status_code == 403
+    assert client.post("/api/extensyvs", headers=gh, json=extensyv_payload(datetime.now(timezone.utc))).status_code == 403
+    assert client.get(f"/api/extensyvs/{mid}/guests", headers=gh).status_code == 403
     assert client.get("/scim/v2/Users", headers=gh).status_code == 401  # SCIM takes tokens, not sessions
 
     # members do not see guests in the directory
     assert grant["user_id"] not in {u["id"] for u in client.get("/api/users", headers=h("bob")).json()}
-    listed = client.get(f"/api/meenoes/{mid}/guests", headers=h("bob")).json()
+    listed = client.get(f"/api/extensyvs/{mid}/guests", headers=h("bob")).json()
     assert [x["user_id"] for x in listed] == [grant["user_id"]]
 
     # the link worked once
@@ -119,11 +119,11 @@ def test_guest_magic_link_opens_only_the_granted_meenoe(client, demo):
 
 
 def test_guest_list_endpoint_scope(client, demo):
-    """The Meenoe list relies on mandates (api/meenoes.py); a guest's stray mandate elsewhere is still not openable."""
+    """The Extensyv list relies on mandates (api/extensyvs.py); a guest's stray mandate elsewhere is still not openable."""
     mid = demo["id"]
     invite(client, mid)
     gh = strip(guest_login(client, magic_token()))
-    assert [m["id"] for m in client.get("/api/meenoes", headers=gh).json()] == [mid]
+    assert [m["id"] for m in client.get("/api/extensyvs", headers=gh).json()] == [mid]
 
 
 def test_magic_link_expires(client, demo):
@@ -146,9 +146,9 @@ def test_revoked_or_expired_grant_locks_the_guest_out(client, demo):
     uid = invite(client, mid)["user_id"]
     gh = strip(guest_login(client, magic_token()))
     assert client.get("/api/me", headers=gh).status_code == 200
-    assert client.post(f"/api/meenoes/{mid}/guests/{uid}/link", headers=h("bob")).status_code == 403
-    assert client.delete(f"/api/meenoes/{mid}/guests/{uid}", headers=h("bob")).status_code == 403
-    r = client.delete(f"/api/meenoes/{mid}/guests/{uid}", headers=h("alice"))
+    assert client.post(f"/api/extensyvs/{mid}/guests/{uid}/link", headers=h("bob")).status_code == 403
+    assert client.delete(f"/api/extensyvs/{mid}/guests/{uid}", headers=h("bob")).status_code == 403
+    r = client.delete(f"/api/extensyvs/{mid}/guests/{uid}", headers=h("alice"))
     assert r.status_code == 200 and r.json()["status"] == "revoked"
     assert client.get("/api/me", headers=gh).status_code == 401
     with session_scope() as s:
@@ -157,41 +157,41 @@ def test_revoked_or_expired_grant_locks_the_guest_out(client, demo):
 
     invite(client, mid)  # invited again: a new link, the agent is back
     gh = strip(guest_login(client, magic_token()))
-    assert client.get(f"/api/meenoes/{mid}", headers=gh).status_code == 200
+    assert client.get(f"/api/extensyvs/{mid}", headers=gh).status_code == 200
     with session_scope() as s:
         g = s.exec(select(GuestGrant).where(GuestGrant.user_id == uid)).one()
         g.expires_at = utcnow() - timedelta(minutes=1)
         s.add(g)
         s.commit()
-    assert client.get(f"/api/meenoes/{mid}", headers=gh).status_code == 401
+    assert client.get(f"/api/extensyvs/{mid}", headers=gh).status_code == 401
     assert client.get("/api/me", headers=gh).status_code == 401
-    listed = client.get(f"/api/meenoes/{mid}/guests", headers=h("alice")).json()
+    listed = client.get(f"/api/extensyvs/{mid}/guests", headers=h("alice")).json()
     assert listed[0]["status"] == "expired"
 
 
 def test_guest_is_never_a_decider_and_member_paths_refuse_guests(client, demo):
-    mid, other = demo["id"], second_meenoe(client)
-    r = client.post(f"/api/meenoes/{mid}/guests", headers=h("alice"),
+    mid, other = demo["id"], second_extensyv(client)
+    r = client.post(f"/api/extensyvs/{mid}/guests", headers=h("alice"),
                     json={"email": GUEST, "authority_level": "decider"})
     assert r.status_code == 422
-    assert client.post(f"/api/meenoes/{mid}/guests", headers=h("bob"), json={"email": GUEST}).status_code == 403
-    assert client.post(f"/api/meenoes/{mid}/guests", headers=h("alice"),
+    assert client.post(f"/api/extensyvs/{mid}/guests", headers=h("bob"), json={"email": GUEST}).status_code == 403
+    assert client.post(f"/api/extensyvs/{mid}/guests", headers=h("alice"),
                        json={"email": "bob@acme.example"}).status_code == 409  # members are invited as members
     uid = invite(client, mid)["user_id"]
 
-    # the member-invite paths: no other Meenoe, never decider/approver
-    assert client.post(f"/api/meenoes/{other}/invite", headers=h("alice"), json={"user_id": uid}).status_code == 422
-    assert client.post(f"/api/meenoes/{mid}/invite", headers=h("alice"),
+    # the member-invite paths: no other Extensyv, never decider/approver
+    assert client.post(f"/api/extensyvs/{other}/invite", headers=h("alice"), json={"user_id": uid}).status_code == 422
+    assert client.post(f"/api/extensyvs/{mid}/invite", headers=h("alice"),
                        json={"user_id": uid, "authority_level": "decider"}).status_code == 422
     opt = [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]
-    assert client.post(f"/api/meenoes/{mid}/decisions", headers=h("alice"),
+    assert client.post(f"/api/extensyvs/{mid}/decisions", headers=h("alice"),
                        json={"title": "X", "options": opt, "decider_id": uid}).status_code == 422
-    assert client.post(f"/api/meenoes/{mid}/decisions", headers=h("alice"),
+    assert client.post(f"/api/extensyvs/{mid}/decisions", headers=h("alice"),
                        json={"title": "X", "options": opt, "rule": "approvers",
                              "approver_ids": ["alice", uid]}).status_code == 422
-    payload = {**meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=1), with_decisions=False),
+    payload = {**extensyv_payload(datetime.now(timezone.utc) + timedelta(hours=1), with_decisions=False),
                "invitees": [{"user_id": uid, "authority_level": "consulted"}]}
-    assert client.post("/api/meenoes", headers=h("alice"), json=payload).status_code == 422
+    assert client.post("/api/extensyvs", headers=h("alice"), json=payload).status_code == 422
     # an organization admin cannot turn a guest into a member, or invite someone as guest
     assert client.patch(f"/api/org/members/{uid}", headers=h("alice"), json={"role": "member"}).status_code == 409
     assert client.post("/api/org/members", headers=h("alice"),
@@ -312,7 +312,7 @@ def test_mismatch_suggestions(client, demo):
         d = s.get(Decision, did)
         top = o.per_agent["bob"]["top_choice"]
         other = next(x["id"] for x in d.options if x["id"] != top)
-        s.add(Vote(meenoe_id=d.meenoe_id, decision_id=did, user_id="bob", choice="approve", option_id=other))
+        s.add(Vote(extensyv_id=d.extensyv_id, decision_id=did, user_id="bob", choice="approve", option_id=other))
         s.commit()
     sug = client.get("/api/trust/suggestions", headers=h("bob")).json()
     assert sug["based_on"]["mismatches"] == 1 and sug["suggestions"]
@@ -343,7 +343,7 @@ def test_guest_agent_token_works_only_with_a_live_grant(client, demo):
     acme = demo["decisions"]["Acme renewal"]["id"]
     token = agent_token.mint("acme-org", mid, acme, uid, 600)
     assert call(client, token, "my_track_record")["ratings_count"] == 0
-    client.delete(f"/api/meenoes/{mid}/guests/{uid}", headers=h("alice"))
+    client.delete(f"/api/extensyvs/{mid}/guests/{uid}", headers=h("alice"))
     # the tool server itself (AgentAuth) refuses the revoked guest's agent token, for every tool
     assert rpc(client, token, "tools/call", {"name": "my_track_record", "arguments": {}}).status_code == 401
     assert rpc(client, token, "tools/list").status_code == 401

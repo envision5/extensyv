@@ -26,8 +26,8 @@ from ..util import iso, random_token, utcnow
 from . import audit, outbound
 from .errors import Invalid, NotFound
 
-log = logging.getLogger("meenoe.webhooks")
-EVENTS = ("card_created", "decision_made", "decision_failed", "meenoe_started", "outcome_ready", "action_item_due",
+log = logging.getLogger("extensyv.webhooks")
+EVENTS = ("card_created", "decision_made", "decision_failed", "extensyv_started", "outcome_ready", "action_item_due",
           "checkin_created", "poll_closed", "signature_completed", "course_completed")
 KINDS = {
     "slack": ("hooks.slack.com",),
@@ -100,7 +100,7 @@ def emit(org_id: str | None, event: str, title: str, text: str, path: str, data:
 def render(w: Webhook, d: WebhookDelivery, secret: str | None) -> tuple[bytes, dict[str, str]]:
     p = d.payload
     if w.kind == "slack":
-        body: dict[str, Any] = {"text": f"*{p['title']}*\n{p['text']}\n<{p['url']}|Open in Meenoe>"}
+        body: dict[str, Any] = {"text": f"*{p['title']}*\n{p['text']}\n<{p['url']}|Open in Extensyv>"}
     elif w.kind == "teams":
         body = {"type": "message", "attachments": [{
             "contentType": "application/vnd.microsoft.card.adaptive", "contentUrl": None,
@@ -108,16 +108,16 @@ def render(w: Webhook, d: WebhookDelivery, secret: str | None) -> tuple[bytes, d
                         "version": "1.4",
                         "body": [{"type": "TextBlock", "text": p["title"], "weight": "Bolder", "wrap": True},
                                  {"type": "TextBlock", "text": p["text"], "wrap": True}],
-                        "actions": [{"type": "Action.OpenUrl", "title": "Open in Meenoe", "url": p["url"]}]}}]}
+                        "actions": [{"type": "Action.OpenUrl", "title": "Open in Extensyv", "url": p["url"]}]}}]}
     else:
         body = {"id": d.id, "event": d.event, "org_id": d.org_id, "created_at": iso(d.created_at), **p}
     raw = json.dumps(body, separators=(",", ":")).encode()
-    headers = {"Content-Type": "application/json", "User-Agent": "Meenoe-Webhooks/1.0", "X-Meenoe-Event": d.event,
-               "X-Meenoe-Delivery": d.id}
+    headers = {"Content-Type": "application/json", "User-Agent": "Extensyv-Webhooks/1.0", "X-Extensyv-Event": d.event,
+               "X-Extensyv-Delivery": d.id}
     if secret:
         ts = str(int(time.time()))
         sig = hmac.new(secret.encode(), ts.encode() + b"." + raw, hashlib.sha256).hexdigest()
-        headers["X-Meenoe-Signature"] = f"t={ts},v1={sig}"
+        headers["X-Extensyv-Signature"] = f"t={ts},v1={sig}"
     return raw, headers
 
 

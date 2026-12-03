@@ -229,7 +229,7 @@ def create_webhook(body: WebhookIn, request: Request, auth: Auth = Depends(requi
                                 events=body.events, ip=ip_of(request))
     out = webhooks.webhook_out(w)
     if secret:
-        out["signing_secret"] = secret  # shown once; verify X-Meenoe-Signature with it
+        out["signing_secret"] = secret  # shown once; verify X-Extensyv-Signature with it
     return out
 
 
@@ -245,7 +245,7 @@ def delete_webhook(webhook_id: str, request: Request, auth: Auth = Depends(requi
 def test_webhook(webhook_id: str, auth: Auth = Depends(require_admin), s: Session = Depends(get_session)):
     from ..services import webhooks
     w = webhooks.get(s, auth.org.id, webhook_id)
-    queued = webhooks.emit(auth.org.id, "test", "Meenoe test notification",
+    queued = webhooks.emit(auth.org.id, "test", "Extensyv test notification",
                            f"{auth.user.name} sent a test from {auth.org.name}.", "/", only=w.id)
     return {"queued": queued}
 

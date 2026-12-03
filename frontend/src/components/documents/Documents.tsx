@@ -28,8 +28,8 @@ interface Job { id: number; name: string; size: number; progress: number; state:
 /** Drag and drop (or pick) files; each uploads with its own progress bar. Files over the server limit are refused here. */
 export function Uploader({ path, visibilityChoices, onUploaded, maxBytes = MAX_UPLOAD_BYTES }: {
   path: string
-  /** meenoe | private for a Meenoe; omit for the library (org) */
-  visibilityChoices?: ('meenoe' | 'private')[]
+  /** extensyv | private for an Extensyv; omit for the library (org) */
+  visibilityChoices?: ('extensyv' | 'private')[]
   onUploaded?: (d: LibraryDocument) => void
   maxBytes?: number
 }) {
@@ -201,13 +201,13 @@ export function Highlight({ text, query }: { text: string; query: string }) {
     : <Fragment key={i}>{part}</Fragment>))}</>
 }
 
-/** Full-text search over the documents this person may read (a Meenoe's and the library), with excerpts. */
-export function DocSearch({ meenoeId }: { meenoeId?: string }) {
+/** Full-text search over the documents this person may read (an Extensyv's and the library), with excerpts. */
+export function DocSearch({ extensyvId }: { extensyvId?: string }) {
   const { t } = useTranslation()
   const [q, setQ] = useState('')
   const [asked, setAsked] = useState('')
   const [preview, setPreview] = useState<string | null>(null)
-  const res = useQuery({ queryKey: ['doc-search', meenoeId ?? 'all', asked], queryFn: () => api.searchDocuments(asked, meenoeId), enabled: !!asked })
+  const res = useQuery({ queryKey: ['doc-search', extensyvId ?? 'all', asked], queryFn: () => api.searchDocuments(asked, extensyvId), enabled: !!asked })
   return (
     <div data-testid="doc-search">
       <form role="search" className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setAsked(q.trim()) }}>
@@ -250,7 +250,7 @@ export function useFileProviders(): ('google' | 'microsoft')[] {
   return (q.data ?? []).filter((c) => c.connected && c.kinds.includes('files')).map((c) => c.provider as 'google' | 'microsoft')
 }
 
-export function DriveImport({ meenoeId, providers }: { meenoeId: string; providers: ('google' | 'microsoft')[] }) {
+export function DriveImport({ extensyvId, providers }: { extensyvId: string; providers: ('google' | 'microsoft')[] }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -260,8 +260,8 @@ export function DriveImport({ meenoeId, providers }: { meenoeId: string; provide
   const [picked, setPicked] = useState<string[]>([])
   const files = useQuery({ queryKey: ['drive-files', provider, asked], queryFn: () => api.driveFiles(provider, asked || undefined), enabled: open })
   const imp = useMutation({
-    mutationFn: () => api.importFiles({ provider, file_ids: picked, meenoe_id: meenoeId, visibility: 'meenoe' }),
-    onSuccess: () => { setPicked([]); qc.invalidateQueries({ queryKey: ['meenoe-documents', meenoeId] }) },
+    mutationFn: () => api.importFiles({ provider, file_ids: picked, extensyv_id: extensyvId, visibility: 'extensyv' }),
+    onSuccess: () => { setPicked([]); qc.invalidateQueries({ queryKey: ['extensyv-documents', extensyvId] }) },
   })
   if (!providers.length) return null
   const label = (p: string) => t(`documents.import.${p}`)

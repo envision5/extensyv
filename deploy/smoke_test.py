@@ -1,8 +1,8 @@
 """Post-deploy smoke test: real SSO sign-in through Keycloak's login form, then authenticated API calls.
 
-    python deploy/smoke_test.py --app https://meenoe.example.com --email you@acme.com --password '...'
+    python deploy/smoke_test.py --app https://extensyv.example.com --email you@acme.com --password '...'
 
-Needs a Keycloak user that belongs to an organization known to Meenoe (see deploy/keycloak/bootstrap-org.sh and
+Needs a Keycloak user that belongs to an organization known to Extensyv (see deploy/keycloak/bootstrap-org.sh and
 `python -m app.cli create-org`). Exits non-zero on the first failed check.
 """
 from __future__ import annotations
@@ -53,18 +53,18 @@ def sign_in(c: httpx.Client, login_url: str, email: str, password: str) -> httpx
 
 
 def deliberate(c: httpx.Client, app: str, csrf: dict, user_id: str, timeout: float = 120) -> None:
-    """Start a one-person Meenoe now and wait for the worker tier to put a card in the inbox."""
+    """Start a one-person Extensyv now and wait for the worker tier to put a card in the inbox."""
     import time
     from datetime import datetime, timedelta, timezone
     body = {"title": "Smoke deliberation", "start_time": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
             "decisions": [{"title": "Pick a vendor", "decider_id": user_id, "decision_type": "vote", "options": [
                 {"id": "a", "label": "Vendor A", "amount": 1000, "term_months": 12},
                 {"id": "b", "label": "Vendor B", "amount": 1200, "term_months": 6}]}]}
-    m = c.post(f"{app}/api/meenoes", headers=csrf, json=body).json()
-    check(c.post(f"{app}/api/meenoes/{m['id']}/start", headers=csrf).status_code == 200, "start deliberation")
+    m = c.post(f"{app}/api/extensyvs", headers=csrf, json=body).json()
+    check(c.post(f"{app}/api/extensyvs/{m['id']}/start", headers=csrf).status_code == 200, "start deliberation")
     end = time.time() + timeout
     while time.time() < end:
-        cards = [x for x in c.get(f"{app}/api/cards", params={"status": "pending"}).json() if x["meenoe_id"] == m["id"]]
+        cards = [x for x in c.get(f"{app}/api/cards", params={"status": "pending"}).json() if x["extensyv_id"] == m["id"]]
         if cards:
             check(True, f"worker produced a decision card ({cards[0]['card_type']})")
             return
@@ -106,10 +106,10 @@ def main() -> None:
         print(f"     signed in as {me['user']['email']} in {me['org']['name']} ({me['membership']['role']})")
         csrf = {"X-CSRF-Token": me["csrf_token"]}
         body = {"title": "Smoke test", "start_time": "2030-01-01T00:00:00Z"}
-        check(c.post(f"{app}/api/meenoes", json=body).status_code == 403, "mutation without CSRF token is refused")
-        r = c.post(f"{app}/api/meenoes", headers=csrf, json=body)
-        check(r.status_code == 201, "create a Meenoe")
-        check(c.get(f"{app}/api/meenoes/{r.json()['id']}/ledger/verify").json()["ok"], "ledger chain verifies")
+        check(c.post(f"{app}/api/extensyvs", json=body).status_code == 403, "mutation without CSRF token is refused")
+        r = c.post(f"{app}/api/extensyvs", headers=csrf, json=body)
+        check(r.status_code == 201, "create an Extensyv")
+        check(c.get(f"{app}/api/extensyvs/{r.json()['id']}/ledger/verify").json()["ok"], "ledger chain verifies")
         check(c.get(f"{app}/api/org/audit/verify").json()["ok"], "audit chain verifies")
         if a.deliberate:
             deliberate(c, app, csrf, me["user"]["id"])

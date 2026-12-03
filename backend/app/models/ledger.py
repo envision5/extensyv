@@ -15,7 +15,7 @@ class LedgerEvent(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
     seq: int | None = Field(default=None, index=True)  # allocated from the database sequence (db.allocate_seq)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str | None = Field(default=None, index=True)
     event_type: str = Field(index=True)
     actor_id: str
@@ -26,7 +26,7 @@ class LedgerEvent(SQLModel, table=True):
 
 
 class ChainHead(SQLModel, table=True):
-    """The recorded length and head hash of one hash chain ("ledger:<meenoe_id>" or "audit:<org_id>"), kept with a
+    """The recorded length and head hash of one hash chain ("ledger:<extensyv_id>" or "audit:<org_id>"), kept with a
     keyed MAC. Without it a chain with its newest rows deleted is still internally consistent. Rewritten on every
     append, in the same transaction, so unlike the events it is not append-only."""
     __tablename__ = "chain_heads"

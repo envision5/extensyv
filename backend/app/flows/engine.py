@@ -23,7 +23,7 @@ from .. import crypto, tenancy
 from ..db import session_scope
 from ..events import hub
 from ..models import (
-    ActionItem, Decision, Flow, FlowStep, FlowTemplate, IntegrationJob, LedgerEvent, Meenoe, Membership,
+    ActionItem, Decision, Flow, FlowStep, FlowTemplate, IntegrationJob, LedgerEvent, Extensyv, Membership,
     Organization, User,
 )
 from ..orchestrator import constraints
@@ -36,7 +36,7 @@ from . import kinds, render, stations, templates
 from . import builtin  # noqa: E402  (after the names it reads from this module)
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime
-log = logging.getLogger("meenoe.flows")
+log = logging.getLogger("extensyv.flows")
 MAX_ATTEMPTS = 5
 BACKOFF_SECONDS = (30, 120, 600, 1800)
 STALE_RUNNING = timedelta(minutes=10)
@@ -50,13 +50,13 @@ def enabled(s: Session, org_id: str) -> bool:
     return bool(org) and (org.settings or {}).get("flows_enabled", True) is not False
 def _record(flow: Flow, event: str, actor: str, extra: dict[str, Any] | None = None) -> None:
     """Every flow event repeats the hash of the event that authorized the flow. No free text goes in."""
-    ledger.record(flow.meenoe_id, event, actor, {"flow_id": flow.id, "anchor": flow.anchor_event_hash,
+    ledger.record(flow.extensyv_id, event, actor, {"flow_id": flow.id, "anchor": flow.anchor_event_hash,
                                                  "anchor_event": flow.anchor_event_type, **(extra or {})},
                   flow.decision_id)
 def _publish(flow: Flow, extra: dict[str, Any] | None = None) -> None:
-    hub.publish({"type": "flow_updated", "flow_id": flow.id, **(extra or {})}, flow.meenoe_id)
-def _anchor(s: Session, meenoe_id: str, event_type: str, decision_id: str | None = None) -> LedgerEvent | None:
-    q = select(LedgerEvent).where(LedgerEvent.meenoe_id == meenoe_id, LedgerEvent.event_type == event_type)
+    hub.publish({"type": "flow_updated", "flow_id": flow.id, **(extra or {})}, flow.extensyv_id)
+def _anchor(s: Session, extensyv_id: str, event_type: str, decision_id: str | None = None) -> LedgerEvent | None:
+    q = select(LedgerEvent).where(LedgerEvent.extensyv_id == extensyv_id, LedgerEvent.event_type == event_type)
     if decision_id:
         q = q.where(LedgerEvent.decision_id == decision_id)
     return s.exec(q.order_by(LedgerEvent.seq.desc()).limit(1)).first()
@@ -78,8 +78,8 @@ def _chosen_option(d: Decision | None) -> dict[str, Any]:
         return {}
     return next((dict(o) for o in d.options if o.get("id") == d.chosen_option_id), {})
 def scope_of(s: Session, flow: Flow, steps: list[FlowStep] | None = None) -> dict[str, Any]:
-    """What placeholders can read: the decision (with the chosen option), the Meenoe, and finished steps' outputs."""
-    m = s.get(Meenoe, flow.meenoe_id)
+    """What placeholders can read: the decision (with the chosen option), the Extensyv, and finished steps' outputs."""
+    m = s.get(Extensyv, flow.extensyv_id)
     d = s.get(Decision, flow.decision_id) if flow.decision_id else None
     option = _chosen_option(d)
     if d is None:
@@ -89,18 +89,18 @@ def scope_of(s: Session, flow: Flow, steps: list[FlowStep] | None = None) -> dic
     else:
         decision = {"title": d.title, "description": d.description, "type": d.decision_type, "option": option}
     decision["option_label"] = decision["option"].get("label", "")
-    out: dict[str, Any] = {"decision": decision, "meenoe": {"title": m.title, "objective": m.objective}, "steps": {}}
+    out: dict[str, Any] = {"decision": decision, "extensyv": {"title": m.title, "objective": m.objective}, "steps": {}}
     for st in steps if steps is not None else s.exec(select(FlowStep).where(FlowStep.flow_id == flow.id)).all():
         if st.status in SATISFIED:
             out["steps"][st.key] = st.output or {}
     return out
 # ----------------------------------------------------------------------------------------------- requesting a flow
-def _request(anchor_ref: str, meenoe_id: str, decision_id: str | None, event_type: str, event_hash: str,
+def _request(anchor_ref: str, extensyv_id: str, decision_id: str | None, event_type: str, event_hash: str,
              org_id: str) -> str | None:
     with session_scope() as s:
         if s.exec(select(Flow.id).where(Flow.anchor_ref == anchor_ref)).first():
             return None
-        flow = Flow(org_id=org_id, meenoe_id=meenoe_id, decision_id=decision_id, anchor_ref=anchor_ref,
+        flow = Flow(org_id=org_id, extensyv_id=extensyv_id, decision_id=decision_id, anchor_ref=anchor_ref,
                     anchor_event_type=event_type, anchor_event_hash=event_hash, status="proposing")
         s.add(flow)
         try:
@@ -115,30 +115,30 @@ def request_for_decision(decision_id: str) -> str | None:
         d = s.get(Decision, decision_id)
         if d is None or d.status != "decided":
             return None
-        m = s.get(Meenoe, d.meenoe_id)
+        m = s.get(Extensyv, d.extensyv_id)
         with tenancy.as_tenant(m.org_id):
             if not enabled(s, m.org_id):
                 return None
         ev = _anchor(s, m.id, "decision_made", decision_id)
         if ev is None:
             return None
-        org_id, meenoe_id = m.org_id, m.id
+        org_id, extensyv_id = m.org_id, m.id
         event_hash = ev.hash
-    return _request(f"decision:{decision_id}", meenoe_id, decision_id, "decision_made", event_hash, org_id)
-def request_for_outcome(meenoe_id: str) -> str | None:
+    return _request(f"decision:{decision_id}", extensyv_id, decision_id, "decision_made", event_hash, org_id)
+def request_for_outcome(extensyv_id: str) -> str | None:
     """Hook `outcome_approved`."""
     with session_scope() as s:
-        m = s.get(Meenoe, meenoe_id)
+        m = s.get(Extensyv, extensyv_id)
         if m is None or not enabled(s, m.org_id):
             return None
-        ev = _anchor(s, meenoe_id, "outcome_approved")
+        ev = _anchor(s, extensyv_id, "outcome_approved")
         if ev is None:
             return None
         org_id, event_hash = m.org_id, ev.hash
-    return _request(f"outcome:{meenoe_id}", meenoe_id, None, "outcome_approved", event_hash, org_id)
+    return _request(f"outcome:{extensyv_id}", extensyv_id, None, "outcome_approved", event_hash, org_id)
 # ----------------------------------------------------------------------------------------------- proposing
-def _resolve_owner(s: Session, org_id: str, alias: str, m: Meenoe, d: Decision | None) -> tuple[str, str | None]:
-    """(user id, role) for a step owner. A role with no holder falls back to the Meenoe owner, and keeps the role so
+def _resolve_owner(s: Session, org_id: str, alias: str, m: Extensyv, d: Decision | None) -> tuple[str, str | None]:
+    """(user id, role) for a step owner. A role with no holder falls back to the Extensyv owner, and keeps the role so
     anyone who later holds it can act."""
     alias = alias or "owner"
     if alias == "decider":
@@ -150,16 +150,16 @@ def _resolve_owner(s: Session, org_id: str, alias: str, m: Meenoe, d: Decision |
     if alias in ("owner", "participants"):
         return m.owner_id, None
     return (alias if _member(s, org_id, alias) else m.owner_id), None
-def _instantiate(s: Session, flow: Flow, steps: list[dict], scope: dict[str, Any], m: Meenoe,
+def _instantiate(s: Session, flow: Flow, steps: list[dict], scope: dict[str, Any], m: Extensyv,
                  d: Decision | None) -> list[dict[str, Any]]:
     out = []
     for spec in steps:
         spec = dict(spec)
-        params = render.render(spec.get("params") or {}, scope, only=("decision", "meenoe"))
+        params = render.render(spec.get("params") or {}, scope, only=("decision", "extensyv"))
         owner_id, role = _resolve_owner(s, flow.org_id, str(spec.get("owner") or "owner"), m, d)
         if role and "role" not in params:
             params["role"] = role
-        out.append({**spec, "title": render.render(spec.get("title") or spec["key"], scope, only=("decision", "meenoe")),
+        out.append({**spec, "title": render.render(spec.get("title") or spec["key"], scope, only=("decision", "extensyv")),
                     "params": params, "owner_id": owner_id})
     return out
 def _apply_change(steps: list[dict], change: stations.FlowChange, allowed: set[str]) -> list[dict]:
@@ -206,10 +206,10 @@ async def build_proposal(rt: "Runtime", flow_id: str) -> str | None:
         org_id = flow.org_id
     with tenancy.as_tenant(org_id), session_scope() as s:
         flow = s.get(Flow, flow_id)
-        m = s.get(Meenoe, flow.meenoe_id)
+        m = s.get(Extensyv, flow.extensyv_id)
         d = s.get(Decision, flow.decision_id) if flow.decision_id else None
         option = _chosen_option(d)
-        meenoe_id, decision_id = m.id, flow.decision_id
+        extensyv_id, decision_id = m.id, flow.decision_id
         outcome_ev = _anchor(s, m.id, "outcome_approved") if d is None else None
         kind = (outcome_ev.payload or {}).get("kind") if outcome_ev else None
         facts = {"format": m.format, "decision_type": d.decision_type if d else None, "outcome_kind": kind,
@@ -223,7 +223,7 @@ async def build_proposal(rt: "Runtime", flow_id: str) -> str | None:
         brief = {"template": {"key": key, "name": name, "steps": [
                      {k: v for k, v in st.items() if k in ("key", "kind", "title", "params", "depends_on", "owner",
                                                            "due_days", "locked")} for st in steps]},
-                 "decision": scope["decision"], "meenoe": scope["meenoe"], "allowed_kinds": sorted(kinds.KINDS),
+                 "decision": scope["decision"], "extensyv": scope["extensyv"], "allowed_kinds": sorted(kinds.KINDS),
                  "people": people}
     proposer: dict[str, Any] = {"status": "ok", "note": ""}
     from ..llm import metering
@@ -234,7 +234,7 @@ async def build_proposal(rt: "Runtime", flow_id: str) -> str | None:
         added = [st for st in steps2 if "owner_id" not in st]  # the proposer's steps need their owner resolved too
         if added:
             with tenancy.as_tenant(org_id), session_scope() as s:
-                m = s.get(Meenoe, meenoe_id)
+                m = s.get(Extensyv, extensyv_id)
                 d = s.get(Decision, decision_id) if decision_id else None
                 done = _instantiate(s, s.get(Flow, flow_id), added, scope, m, d)
             for st, fresh in zip(added, done):
@@ -264,7 +264,7 @@ async def build_proposal(rt: "Runtime", flow_id: str) -> str | None:
         if flow.status != "proposing":
             return None
         for st in steps:
-            s.add(FlowStep(org_id=org_id, flow_id=flow_id, meenoe_id=flow.meenoe_id, key=st["key"], kind=st["kind"],
+            s.add(FlowStep(org_id=org_id, flow_id=flow_id, extensyv_id=flow.extensyv_id, key=st["key"], kind=st["kind"],
                            title=str(st.get("title") or st["key"])[:300],
                            params={**(st.get("params") or {}), "due_days": st.get("due_days", 7)},
                            depends_on=list(st.get("depends_on") or []), owner_id=st.get("owner_id"),
@@ -287,13 +287,13 @@ async def build_proposal(rt: "Runtime", flow_id: str) -> str | None:
     return "proposed"
 # ----------------------------------------------------------------------------------------------- people decide about flows
 def _can_steer(s: Session, flow: Flow, user_id: str) -> bool:
-    """The Meenoe owner, or the decider of the decision the flow follows."""
-    m = s.get(Meenoe, flow.meenoe_id)
+    """The Extensyv owner, or the decider of the decision the flow follows."""
+    m = s.get(Extensyv, flow.extensyv_id)
     d = s.get(Decision, flow.decision_id) if flow.decision_id else None
     return user_id == m.owner_id or (d is not None and user_id == d.decider_id)
 def _require_steer(s: Session, flow: Flow, user_id: str, action: str) -> None:
     if not _can_steer(s, flow, user_id):
-        raise AuthorityError(user_id, action, "only the owner or the decider of this Meenoe can do that")
+        raise AuthorityError(user_id, action, "only the owner or the decider of this Extensyv can do that")
 def get_flow(s: Session, flow_id: str) -> Flow:
     f = s.get(Flow, flow_id)
     if f is None:
@@ -473,14 +473,14 @@ async def _execute(rt: "Runtime", step_id: str, now: datetime) -> str:
     with session_scope() as s:
         st = s.get(FlowStep, step_id)
         flow = s.get(Flow, st.flow_id)
-        m = s.get(Meenoe, flow.meenoe_id)
+        m = s.get(Extensyv, flow.extensyv_id)
         steps = s.exec(select(FlowStep).where(FlowStep.flow_id == flow.id)).all()
         scope = scope_of(s, flow, steps)
-        org_id, meenoe_owner, constraint_list = flow.org_id, m.owner_id, constraints.parse(m.constraints)
+        org_id, extensyv_owner, constraint_list = flow.org_id, m.owner_id, constraints.parse(m.constraints)
         raw_params, raw_title, kind, key, owner_id = dict(st.params), st.title, st.kind, st.key, st.owner_id
         approval = (st.hold or {}).get("approval")
         attempts = st.attempts
-        flow_snapshot = (flow.id, flow.meenoe_id, flow.decision_id)
+        flow_snapshot = (flow.id, flow.extensyv_id, flow.decision_id)
     def fail(msg: str, *, retry: bool = False) -> str:
         return _finish(step_id, "failed", error=msg, retry=retry, attempts=attempts, now=now)
     try:
@@ -488,11 +488,11 @@ async def _execute(rt: "Runtime", step_id: str, now: datetime) -> str:
         title = str(render.render(raw_title, scope))
     except render.Unresolved as e:
         return fail(str(e))
-    owner_for_gate = [meenoe_owner] + ([owner_id] if owner_id and owner_id != meenoe_owner else [])
+    owner_for_gate = [extensyv_owner] + ([owner_id] if owner_id and owner_id != extensyv_owner else [])
     k = kinds.KINDS[kind]
     outside: list[str] = []
     if kind == "notify":
-        _, outside = kinds.external_recipients(org_id, flow_snapshot[1], meenoe_owner, flow_snapshot[2], params)
+        _, outside = kinds.external_recipients(org_id, flow_snapshot[1], extensyv_owner, flow_snapshot[2], params)
     capability = kinds.capability_for(kind, params, has_outside_recipients=bool(outside))
     phash = kinds.params_hash(kind, {"title": title, "params": params, "owner": owner_id})
     from ..llm import metering
@@ -505,7 +505,7 @@ async def _execute(rt: "Runtime", step_id: str, now: datetime) -> str:
     if result.status == gate.HELD:
         with session_scope() as s:
             st = s.get(FlowStep, step_id)
-            approvers = _approvers(s, result, st, meenoe_owner)
+            approvers = _approvers(s, result, st, extensyv_owner)
         held_info = {"classes": list(result.classes), "modes": list(result.modes),
                      "matches": [x.out() for x in result.matches], "approvers": approvers, "params_hash": phash,
                      "human": k.human, "capability": capability}
@@ -531,7 +531,7 @@ async def _execute(rt: "Runtime", step_id: str, now: datetime) -> str:
         flow = s.get(Flow, flow_snapshot[0])
         _record(flow, "flow_step_started", "system", {"step_id": step_id, "key": key, "kind": kind, "attempt": attempts})
     h = kinds.Handle(rt=rt, org_id=org_id, flow_id=flow_snapshot[0], step_id=step_id, key=key, kind=kind, title=title,
-                     params=params, owner_id=owner_id, meenoe_id=flow_snapshot[1], meenoe_owner_id=meenoe_owner,
+                     params=params, owner_id=owner_id, extensyv_id=flow_snapshot[1], extensyv_owner_id=extensyv_owner,
                      decision_id=flow_snapshot[2], scope=scope, now=now, hold=held_info)
     try:
         out = await k.handler(h)
@@ -550,7 +550,7 @@ def _hold(step_id: str, info: dict[str, Any], now: datetime, title: str) -> str:
         _record(flow, "flow_step_held", "system", {"step_id": step_id, "key": st.key, "classes": info["classes"],
                                                   "modes": info["modes"], "approvers": info["approvers"]})
     hooks.emit("flow_step_held", step_id=step_id)
-    hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.meenoe_id)
+    hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.extensyv_id)
     return "held"
 def _finish(step_id: str, status: str, *, output: dict | None = None, error: str | None = None, retry: bool = False,
             attempts: int = 1, now: datetime, wake: dict | None = None, due_at: datetime | None = None,
@@ -590,7 +590,7 @@ def _finish(step_id: str, status: str, *, output: dict | None = None, error: str
             _record(flow, "flow_step_assigned", "system", {**extra, "owner_id": st.owner_id,
                                                            "classes": (hold or {}).get("classes", [])})
         uid = st.owner_id
-    hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.meenoe_id)
+    hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.extensyv_id)
     if status == "awaiting_human":
         hooks.emit("flow_step_awaiting", step_id=step_id, user_id=uid)
     return status
@@ -602,11 +602,11 @@ def _step_flow(s: Session, step_id: str) -> tuple[FlowStep, Flow]:
     return st, s.get(Flow, st.flow_id)
 def _may_act(s: Session, flow: Flow, st: FlowStep, user_id: str) -> bool:
     """Who may answer or release a step: the people the hold names; for an approval with a role, role holders;
-    otherwise the step's owner or the Meenoe owner."""
-    m = s.get(Meenoe, flow.meenoe_id)
+    otherwise the step's owner or the Extensyv owner."""
+    m = s.get(Extensyv, flow.extensyv_id)
     hold = st.hold or {}
     role = (st.params or {}).get("role")
-    if st.kind == "approval" and role:  # a role's approval is the role's, not the Meenoe owner's
+    if st.kind == "approval" and role:  # a role's approval is the role's, not the Extensyv owner's
         return user_id == st.owner_id or user_id in _role_holders(s, flow.org_id, role)
     if hold.get("approvers"):
         return user_id in hold["approvers"]
@@ -624,7 +624,7 @@ def _complete(step_id: str, actor_id: str, status: str, output: dict, event: str
         s.refresh(st)
         _record(flow, event, actor_id, {"step_id": step_id, "key": st.key, "kind": st.kind,
                                         "classes": (st.hold or {}).get("classes", []), **(extra or {})})
-    hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.meenoe_id)
+    hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.extensyv_id)
     return st
 def complete_waiting(step_id: str, actor_id: str, status: str, output: dict, event: str, extra: dict | None = None) -> bool:
     """`_complete` for a step that waits on people, safe when two workers (or a hook and the scheduler) try at once: the
@@ -640,7 +640,7 @@ def complete_waiting(step_id: str, actor_id: str, status: str, output: dict, eve
             return False
         _record(flow, event, actor_id, {"step_id": step_id, "key": st.key, "kind": st.kind,
                                         "classes": (st.hold or {}).get("classes", []), **(extra or {})})
-    hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.meenoe_id)
+    hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.extensyv_id)
     return True
 def answer_step(step_id: str, actor_id: str, answer: str, note: str | None = None) -> FlowStep:
     """A person finishes a task (`done`), an approval (`approve` | `reject`) or a check (`yes` | `no`)."""
@@ -721,7 +721,7 @@ def release(step_id: str, actor_id: str, action: str, note: str | None = None) -
                                                            "classes": hold["classes"],
                                                            "params_hash": hold["params_hash"],
                                                            "note": sealed})
-        hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.meenoe_id)
+        hub.publish({"type": "flow_step_updated", "flow_id": flow.id, "step_id": step_id}, flow.extensyv_id)
         return st
     if action == "did_it":
         if registry.HUMAN_DOES not in modes:
@@ -884,9 +884,9 @@ def step_out(st: FlowStep, names: dict[str, str], viewer_id: str | None = None, 
 def flow_out(s: Session, flow: Flow, viewer_id: str | None = None) -> dict[str, Any]:
     steps = s.exec(select(FlowStep).where(FlowStep.flow_id == flow.id)
                    .order_by(FlowStep.created_at, FlowStep.id)).all()
-    m = s.get(Meenoe, flow.meenoe_id)
+    m = s.get(Extensyv, flow.extensyv_id)
     names = _names(s, [x.owner_id for x in steps] + [flow.accepted_by, m.owner_id])
-    return {"id": flow.id, "meenoe_id": flow.meenoe_id, "meenoe_title": m.title, "decision_id": flow.decision_id,
+    return {"id": flow.id, "extensyv_id": flow.extensyv_id, "extensyv_title": m.title, "decision_id": flow.decision_id,
             "template": flow.template_key, "title": flow.title, "status": flow.status,
             "anchor": {"event": flow.anchor_event_type, "hash": flow.anchor_event_hash},
             "proposer": (flow.meta or {}).get("proposer"), "accepted_by": flow.accepted_by,
@@ -894,22 +894,22 @@ def flow_out(s: Session, flow: Flow, viewer_id: str | None = None) -> dict[str, 
             "completed_at": iso(flow.completed_at),
             "can_steer": bool(viewer_id and _can_steer(s, flow, viewer_id)),
             "steps": [step_out(x, names, viewer_id, flow, s) for x in steps]}
-def for_meenoe(s: Session, meenoe_id: str, viewer_id: str | None) -> list[dict[str, Any]]:
-    flows = s.exec(select(Flow).where(Flow.meenoe_id == meenoe_id, Flow.status != "proposing")
+def for_extensyv(s: Session, extensyv_id: str, viewer_id: str | None) -> list[dict[str, Any]]:
+    flows = s.exec(select(Flow).where(Flow.extensyv_id == extensyv_id, Flow.status != "proposing")
                    .order_by(Flow.created_at, Flow.id)).all()
     return [flow_out(s, f, viewer_id) for f in flows]
 def waiting(s: Session, org_id: str, user_id: str) -> dict[str, list[dict[str, Any]]]:
-    """Steps waiting on this person, and steps in their Meenoes waiting on someone else."""
+    """Steps waiting on this person, and steps in their Extensyvs waiting on someone else."""
     rows = s.exec(select(FlowStep, Flow).where(FlowStep.flow_id == Flow.id, Flow.org_id == org_id,
                                                Flow.status.in_(["active", "blocked"]),
                                                FlowStep.status.in_(list(HUMAN_WAIT)))).all()
     mine, theirs = [], []
     names = _names(s, [st.owner_id for st, _ in rows])
     for st, flow in rows:
-        item = {**step_out(st, names, user_id, flow, s), "flow_title": flow.title, "meenoe_id": flow.meenoe_id,
-                "meenoe_title": s.get(Meenoe, flow.meenoe_id).title}
+        item = {**step_out(st, names, user_id, flow, s), "flow_title": flow.title, "extensyv_id": flow.extensyv_id,
+                "extensyv_title": s.get(Extensyv, flow.extensyv_id).title}
         if item["can_act"]:
             mine.append(item)
-        elif s.get(Meenoe, flow.meenoe_id).owner_id == user_id:
+        elif s.get(Extensyv, flow.extensyv_id).owner_id == user_id:
             theirs.append(item)
     return {"waiting_on_me": mine, "i_am_waiting_on": theirs}

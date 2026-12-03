@@ -19,7 +19,7 @@ from ..util import to_utc, utcnow
 if TYPE_CHECKING:  # pragma: no cover
     from ..models import Organization
 
-log = logging.getLogger("meenoe.email")
+log = logging.getLogger("extensyv.email")
 MAX_ATTEMPTS = 6
 
 
@@ -38,18 +38,18 @@ def _link(path: str) -> str:
 # ----------------------------------------------------------------------------------------------- templates
 def org_invitation(org: "Organization", user: User, inviter: User | None) -> None:
     who = inviter.name if inviter else "An administrator"
-    enqueue(user.email, f"You're invited to {org.name} on Meenoe",
-            f"{who} invited you to join {org.name} on Meenoe.\n\nSign in with your work account to accept:\n"
+    enqueue(user.email, f"You're invited to {org.name} on Extensyv",
+            f"{who} invited you to join {org.name} on Extensyv.\n\nSign in with your work account to accept:\n"
             f"{_link('/')}\n", org.id)
 
 
-def meenoe_invitation(org_id: str, user_id: str, meenoe_title: str, meenoe_id: str, inviter_name: str) -> None:
+def extensyv_invitation(org_id: str, user_id: str, extensyv_title: str, extensyv_id: str, inviter_name: str) -> None:
     with session_scope() as s:
         user = s.get(User, user_id)
     if user:
-        enqueue(user.email, f"Set your mandate: {meenoe_title}",
-                f"{inviter_name} added you to \"{meenoe_title}\".\nTell your agent what matters to you and lock "
-                f"your mandate before it starts:\n{_link(f'/meenoes/{meenoe_id}/mandate')}\n", org_id)
+        enqueue(user.email, f"Set your mandate: {extensyv_title}",
+                f"{inviter_name} added you to \"{extensyv_title}\".\nTell your agent what matters to you and lock "
+                f"your mandate before it starts:\n{_link(f'/extensyvs/{extensyv_id}/mandate')}\n", org_id)
 
 
 def card_waiting(org_id: str, user_id: str, decision_title: str) -> None:

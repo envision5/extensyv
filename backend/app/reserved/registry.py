@@ -9,7 +9,7 @@ or a takeover, and a mandate changes through the person's own request.
 """
 from __future__ import annotations
 from dataclasses import dataclass
-HUMAN_DOES = "human_does"  # a person performs it outside Meenoe and records that it is done
+HUMAN_DOES = "human_does"  # a person performs it outside Extensyv and records that it is done
 HUMAN_AUTHORIZES = "human_authorizes"  # a person approves the exact step, then the system performs it
 MODES = (HUMAN_DOES, HUMAN_AUTHORIZES)
 @dataclass(frozen=True)

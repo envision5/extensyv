@@ -13,7 +13,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 from ..orchestrator.constraints import _NEGATIONS, _STOP, _words
 from .service import Rule
-log = logging.getLogger("meenoe.reserved")
+log = logging.getLogger("extensyv.reserved")
 class RuleVerdict(BaseModel):
     rule_id: str
     applies: bool

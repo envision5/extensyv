@@ -27,16 +27,16 @@ def test_erasure_crypto_shreds_ledger_text_and_keeps_the_chain(client, demo):
     with session_scope() as s:
         raw = s.exec(select(LedgerEvent).where(LedgerEvent.event_type == "signoff_recorded")).one().payload
     assert secret not in json.dumps(raw) and crypto.is_sealed(raw["note"])  # stored encrypted
-    shown = [e for e in client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()
+    shown = [e for e in client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()
              if e["event_type"] == "signoff_recorded"][0]
     assert shown["payload"]["note"] == secret  # readable while the person exists
 
     assert client.post("/api/org/members/carol/erase", headers=h("alice")).status_code == 200
-    shown = [e for e in client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()
+    shown = [e for e in client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()
              if e["event_type"] == "signoff_recorded"][0]
     assert shown["payload"]["note"] == crypto.ERASED
-    assert client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("alice")).json()["ok"]
-    exported = client.get(f"/api/meenoes/{mid}/ledger/export", headers=h("alice")).json()
+    assert client.get(f"/api/extensyvs/{mid}/ledger/verify", headers=h("alice")).json()["ok"]
+    exported = client.get(f"/api/extensyvs/{mid}/ledger/export", headers=h("alice")).json()
     assert secret not in json.dumps(exported)
 
 
@@ -55,7 +55,7 @@ def test_key_rotation_rewraps_without_losing_data(client, demo, monkeypatch):
     rewrap_keys(None)
     monkeypatch.setattr(st, "data_encryption_keys", second)  # the old key is gone
     crypto.reset()
-    contents = [e["payload"].get("content") for e in client.get(f"/api/meenoes/{demo['id']}/ledger",
+    contents = [e["payload"].get("content") for e in client.get(f"/api/extensyvs/{demo['id']}/ledger",
                                                                  headers=h("alice")).json()
                 if e["event_type"] == "human_intervention"]
     assert "sealed with k1" in contents
@@ -120,12 +120,12 @@ def test_signed_webhooks_are_delivered_for_decision_events(client, demo):
         lambda req: received.append(req) or httpx.Response(204)))
     try:
         r = client.post("/api/org/webhooks", headers=h("alice"), json={
-            "kind": "generic", "name": "SIEM", "url": "https://hooks.internal.test/meenoe",
-            "events": ["card_created", "meenoe_started"]})
+            "kind": "generic", "name": "SIEM", "url": "https://hooks.internal.test/extensyv",
+            "events": ["card_created", "extensyv_started"]})
         assert r.status_code == 201
         hook = r.json()
         secret = hook["signing_secret"]
-        assert "hooks.internal.test" in hook["url_hint"] and "/meenoe" not in hook["url_hint"]
+        assert "hooks.internal.test" in hook["url_hint"] and "/extensyv" not in hook["url_hint"]
         listed = client.get("/api/org/webhooks", headers=h("alice")).json()["webhooks"]
         assert "signing_secret" not in listed[0]
 
@@ -134,10 +134,10 @@ def test_signed_webhooks_are_delivered_for_decision_events(client, demo):
 
         def delivered():
             asyncio.run(webhooks.deliver_pending())
-            return {json.loads(x.content)["event"] for x in received} >= {"card_created", "meenoe_started"}
+            return {json.loads(x.content)["event"] for x in received} >= {"card_created", "extensyv_started"}
         wait_for(delivered, what="webhook deliveries")
         req = received[0]
-        ts, sig = (p.split("=", 1)[1] for p in req.headers["x-meenoe-signature"].split(","))
+        ts, sig = (p.split("=", 1)[1] for p in req.headers["x-extensyv-signature"].split(","))
         expected = hmac.new(secret.encode(), ts.encode() + b"." + req.content, hashlib.sha256).hexdigest()
         assert sig == expected
         body = json.loads(req.content)
@@ -170,9 +170,9 @@ def test_slack_and_teams_message_formats():
                         payload={"title": "Decision needed: Acme", "text": "Card waiting", "url": "https://x/inbox"})
     slack, _ = webhooks.render(Webhook(org_id="o", kind="slack", name="s", url_enc="", url_hint="", created_by="u"),
                                d, None)
-    assert json.loads(slack) == {"text": "*Decision needed: Acme*\nCard waiting\n<https://x/inbox|Open in Meenoe>"}
+    assert json.loads(slack) == {"text": "*Decision needed: Acme*\nCard waiting\n<https://x/inbox|Open in Extensyv>"}
     teams, headers = webhooks.render(Webhook(org_id="o", kind="teams", name="t", url_enc="", url_hint="",
                                              created_by="u"), d, None)
     card = json.loads(teams)["attachments"][0]
     assert card["contentType"] == "application/vnd.microsoft.card.adaptive"
-    assert card["content"]["actions"][0]["url"] == "https://x/inbox" and "x-meenoe-signature" not in headers
+    assert card["content"]["actions"][0]["url"] == "https://x/inbox" and "x-extensyv-signature" not in headers

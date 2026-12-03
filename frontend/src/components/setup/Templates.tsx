@@ -6,7 +6,7 @@ import { api } from '../../api/client'
 import { Badge, Button, Checkbox, ErrorNote, IconButton, Input, Switch, useToast } from '../ui'
 import { formatLabel } from '../../lib/format'
 
-/** Save what is on the Setup form as a template. A template holds the Meenoe, never a mandate. */
+/** Save what is on the Setup form as a template. A template holds the Extensyv, never a mandate. */
 export function SaveTemplate({ draft, disabled }: { draft: () => unknown; disabled?: boolean }) {
   const { t } = useTranslation()
   const qc = useQueryClient()

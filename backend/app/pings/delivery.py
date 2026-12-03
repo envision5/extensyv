@@ -1,7 +1,7 @@
 """Putting a ping on one channel. Each send writes a `PingDelivery` row with the hash of exactly the text shown, so the
 ledger can say what a person saw when they answered inside a message.
 What a channel carries follows its trust level (`channels.py`):
-  every channel      the title, when an answer is due, and a link that opens the item in Meenoe
+  every channel      the title, when an answer is due, and a link that opens the item in Extensyv
   a channel that can show a whole card and has replies switched on     the card itself and how to answer
 Mandates, notes and what the agents argued never travel outside the app."""
 from __future__ import annotations
@@ -20,7 +20,7 @@ from ..util import iso, to_utc, utcnow
 from . import channels as ch
 from . import prefs as prefs_svc
 from . import push, replies, twilio
-log = logging.getLogger("meenoe.pings")
+log = logging.getLogger("extensyv.pings")
 def link_for(ping: Ping) -> str:
     sep = "&" if "?" in ping.path else "?"
     return f"{get_settings().public_url.rstrip('/')}{ping.path}{sep}ping={ping.id}"
@@ -40,7 +40,7 @@ def card_text(view: dict[str, Any]) -> str:
     """The whole card, as a message: what the web card and the Slack card show."""
     p = view["payload"]
     return "\n".join(filter(None, [
-        f"Decision needed: {view['decision_title']}", view.get("meenoe_title", ""), "",
+        f"Decision needed: {view['decision_title']}", view.get("extensyv_title", ""), "",
         f"Summary: {p.get('summary', '')}", f"Recommendation: {p.get('recommendation', '')}",
         f"Strongest objection: {p.get('strongest_objection', '')}"]))
 def compose(ping: Ping, spec: ch.ChannelSpec, tz: str, offer: replies.Offer | None) -> str:
@@ -95,11 +95,11 @@ async def send(ping_id: str, channel_kind: str, rung: int, *, digest: list[Ping]
         s.refresh(d)
         # copy out what the send needs, so no session is held across the network call
         snap = {"org_id": ping.org_id, "user_id": ping.user_id, "title": ping.title, "urgency": ping.urgency,
-                "meenoe_id": ping.meenoe_id, "path": ping.path, "email": user.email if user else None,
+                "extensyv_id": ping.extensyv_id, "path": ping.path, "email": user.email if user else None,
                 "address": prefs_svc.address_of(row) if row else None, "row_id": row.id if row else None,
                 "notify_on": privileges["notify"]}
         link = link_for(ping)
-        ping_copy = Ping(**{k: getattr(ping, k) for k in ("id", "org_id", "user_id", "kind", "ref_type", "ref_id", "meenoe_id",
+        ping_copy = Ping(**{k: getattr(ping, k) for k in ("id", "org_id", "user_id", "kind", "ref_type", "ref_id", "extensyv_id",
                                                            "title", "path", "urgency", "respond_by")})
     status, ref, error = "failed", None, None
     try:
@@ -107,7 +107,7 @@ async def send(ping_id: str, channel_kind: str, rung: int, *, digest: list[Ping]
             error = "this channel is switched off"
         elif channel_kind == "in_app":
             hub.publish({"type": "ping", "ping_id": ping.id, "title": snap["title"], "path": snap["path"],
-                         "urgency": snap["urgency"]}, snap["meenoe_id"], {snap["user_id"]})
+                         "urgency": snap["urgency"]}, snap["extensyv_id"], {snap["user_id"]})
             status = "delivered"
         elif channel_kind == "email":
             if not snap["email"]:
@@ -136,7 +136,7 @@ async def send(ping_id: str, channel_kind: str, rung: int, *, digest: list[Ping]
             ref = await twilio.send_message(st, channel_kind, snap["address"], text, cb)
             status = "sent"
         elif channel_kind == "voice":
-            ref = await twilio.place_call(st, snap["address"], f"Meenoe. {snap['title']}. Open the Meenoe app to respond.")
+            ref = await twilio.place_call(st, snap["address"], f"Extensyv. {snap['title']}. Open the Extensyv app to respond.")
             status = "sent"
         else:
             error = "unknown channel"
@@ -156,7 +156,7 @@ async def send(ping_id: str, channel_kind: str, rung: int, *, digest: list[Ping]
     return d
 async def send_digest(user_id: str, org_id: str, pings: list[Ping], channel_kind: str, tz: str) -> None:
     """One e-mail (or in-app notice) that lists what is waiting, instead of a message for each."""
-    lines = [f"{len(pings)} thing(s) are waiting for you in Meenoe:", ""]
+    lines = [f"{len(pings)} thing(s) are waiting for you in Extensyv:", ""]
     for p in pings:
         lines.append(f"- {p.title}  {link_for(p)}")
     text = "\n".join(lines)

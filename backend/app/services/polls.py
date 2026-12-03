@@ -1,4 +1,4 @@
-"""Polls: a question put to named people of a Meenoe. People vote; software never does.
+"""Polls: a question put to named people of an Extensyv. People vote; software never does.
 A poll is advisory. Its result is ledgered, and a flow step or a person can act on it, but it never closes a decision (only
 `services/decisions.py` does that). `cast` takes the voter's own id and nothing else, so there is no way to vote for someone
 else. Ballots are open (the result shows who chose what) or secret (choices are sealed with the voter's key and the result
@@ -12,7 +12,7 @@ from sqlalchemy import update
 from sqlmodel import Session, select
 from .. import crypto
 from ..db import session_scope
-from ..models import POLL_KINDS, POLL_RULES, Meenoe, Poll, PollVote
+from ..models import POLL_KINDS, POLL_RULES, Extensyv, Poll, PollVote
 from ..orchestrator.authority import AuthorityError
 from ..util import iso, to_utc, utcnow
 from . import followups, ledger
@@ -104,12 +104,12 @@ def content_of(p: Poll) -> dict[str, Any]:
     return {"title": p.title, "detail": p.detail, "kind": p.kind, "options": p.options, "max_choices": p.max_choices,
             "secret": p.secret, "rule": p.rule, "threshold": p.threshold, "quorum": p.quorum,
             "electorate": sorted(p.electorate)}
-def create(s: Session, *, meenoe_id: str, actor_id: str, title: str, options: list[Any] | None = None, kind: str = "single",
+def create(s: Session, *, extensyv_id: str, actor_id: str, title: str, options: list[Any] | None = None, kind: str = "single",
            detail: str = "", max_choices: int = 1, secret: bool = False, allow_change: bool = True,
            show_progress: bool = False, auto_close: bool = True, rule: str = "plurality", threshold: float | None = None,
            quorum: int = 0, voters: list[str] | None = None, closes_at: datetime | None = None,
            flow_step_id: str | None = None) -> Poll:
-    m = followups.for_owner(s, meenoe_id, actor_id, "create_poll")
+    m = followups.for_owner(s, extensyv_id, actor_id, "create_poll")
     if kind not in POLL_KINDS:
         raise Invalid(f"kind must be one of {list(POLL_KINDS)}")
     if rule not in POLL_RULES:
@@ -134,7 +134,7 @@ def create(s: Session, *, meenoe_id: str, actor_id: str, title: str, options: li
     electorate = followups.people(s, m, voters)
     if not electorate:
         raise Invalid("A poll needs at least one voter")
-    p = Poll(org_id=m.org_id, meenoe_id=m.id, flow_step_id=flow_step_id,
+    p = Poll(org_id=m.org_id, extensyv_id=m.id, flow_step_id=flow_step_id,
              title=followups.clean_text(title, "title", 300, required=True),
              detail=followups.clean_text(detail, "detail", 4000), kind=kind, options=opts, max_choices=max_choices,
              secret=secret, allow_change=allow_change, show_progress=show_progress, auto_close=auto_close, rule=rule,
@@ -207,16 +207,16 @@ def cast(s: Session, poll_id: str, user_id: str, options: list[str]) -> PollVote
     stored = crypto.seal(user_id, json.dumps({"options": options})) if p.secret else {"options": options}
     receipt = _receipt(p, user_id, options, revision, now)
     if row is None:
-        row = PollVote(org_id=p.org_id, meenoe_id=p.meenoe_id, poll_id=p.id, user_id=user_id, choice=stored,
+        row = PollVote(org_id=p.org_id, extensyv_id=p.extensyv_id, poll_id=p.id, user_id=user_id, choice=stored,
                        receipt=receipt, revision=1, cast_at=now, updated_at=now)
     else:
         row.choice, row.receipt, row.revision, row.updated_at = stored, receipt, revision, now
     s.add(row)
     s.commit()
-    ledger.record(p.meenoe_id, "poll_vote_cast", user_id, {
+    ledger.record(p.extensyv_id, "poll_vote_cast", user_id, {
         "poll_id": p.id, "revision": revision, "receipt": receipt, "content_hash": p.content_hash,
         **({} if p.secret else {"options": options})}, None)
-    followups.changed("poll", p.id, p.meenoe_id, p.flow_step_id, event="voted")
+    followups.changed("poll", p.id, p.extensyv_id, p.flow_step_id, event="voted")
     if p.auto_close and len(_ballots(s, p.id)) >= len(p.electorate):
         close(p.id, "system", "all_voted")
     return row
@@ -239,23 +239,23 @@ def close(poll_id: str, actor_id: str, reason: str) -> Poll | None:
             return None
         s.expire_all()
         p = s.get(Poll, poll_id)
-        meenoe_id, step_id, org_id, title = p.meenoe_id, p.flow_step_id, p.org_id, p.title
-        owner = s.get(Meenoe, meenoe_id).owner_id
-    ledger.record(meenoe_id, "poll_closed", actor_id, {
+        extensyv_id, step_id, org_id, title = p.extensyv_id, p.flow_step_id, p.org_id, p.title
+        owner = s.get(Extensyv, extensyv_id).owner_id
+    ledger.record(extensyv_id, "poll_closed", actor_id, {
         "poll_id": poll_id, "reason": reason, "content_hash": p.content_hash, "result": result})
     with session_scope() as s:
-        m = s.get(Meenoe, meenoe_id)
+        m = s.get(Extensyv, extensyv_id)
         followups.tell(s, m, [owner], f"Poll closed: {title}", f"The poll \"{title}\" has closed.")
     from . import webhooks
-    webhooks.emit(org_id, "poll_closed", "Poll closed", "A poll in your Meenoe has closed.", f"/meenoes/{meenoe_id}/followups",
-                  {"meenoe_id": meenoe_id, "poll_id": poll_id, "outcome": result["outcome"]})
-    followups.changed("poll", poll_id, meenoe_id, step_id, event="closed")
+    webhooks.emit(org_id, "poll_closed", "Poll closed", "A poll in your Extensyv has closed.", f"/extensyvs/{extensyv_id}/followups",
+                  {"extensyv_id": extensyv_id, "poll_id": poll_id, "outcome": result["outcome"]})
+    followups.changed("poll", poll_id, extensyv_id, step_id, event="closed")
     return p
 def close_by_owner(s: Session, poll_id: str, actor_id: str) -> Poll:
     p = s.get(Poll, poll_id)
     if p is None:
         raise NotFound("Poll not found")
-    if actor_id != s.get(Meenoe, p.meenoe_id).owner_id:
+    if actor_id != s.get(Extensyv, p.extensyv_id).owner_id:
         raise AuthorityError(actor_id, "close_poll", "only the owner can close a poll")
     if p.status != "open":
         raise Conflict("This poll is already closed")
@@ -268,7 +268,7 @@ def cancel(poll_id: str, actor_id: str) -> Poll:
         p = s.get(Poll, poll_id)
         if p is None:
             raise NotFound("Poll not found")
-        owner = s.get(Meenoe, p.meenoe_id).owner_id
+        owner = s.get(Extensyv, p.extensyv_id).owner_id
         if actor_id not in (owner, "system"):
             raise AuthorityError(actor_id, "cancel_poll", "only the owner can cancel a poll")
         if p.status != "open":
@@ -276,9 +276,9 @@ def cancel(poll_id: str, actor_id: str) -> Poll:
         p.status, p.closed_at, p.closed_reason = "cancelled", utcnow(), "cancelled"
         s.add(p)
         s.commit()
-        meenoe_id, step_id = p.meenoe_id, p.flow_step_id
-    ledger.record(meenoe_id, "poll_cancelled", actor_id, {"poll_id": poll_id}, None)
-    followups.changed("poll", poll_id, meenoe_id, step_id, event="cancelled")
+        extensyv_id, step_id = p.extensyv_id, p.flow_step_id
+    ledger.record(extensyv_id, "poll_cancelled", actor_id, {"poll_id": poll_id}, None)
+    followups.changed("poll", poll_id, extensyv_id, step_id, event="cancelled")
     return p
 def close_due(now: datetime | None = None) -> int:
     """Scheduler duty: close every open poll whose deadline has passed."""
@@ -305,7 +305,7 @@ def out(s: Session, p: Poll, viewer_id: str, *, can_see_pending: bool = False) -
     live = p.status == "open" and p.show_progress and not p.secret
     show_votes = not p.secret and (p.status == "closed" or live)
     data: dict[str, Any] = {
-        "id": p.id, "meenoe_id": p.meenoe_id, "flow_step_id": p.flow_step_id, "title": p.title, "detail": p.detail,
+        "id": p.id, "extensyv_id": p.extensyv_id, "flow_step_id": p.flow_step_id, "title": p.title, "detail": p.detail,
         "kind": p.kind, "options": p.options, "max_choices": p.max_choices, "secret": p.secret,
         "allow_change": p.allow_change, "show_progress": p.show_progress, "auto_close": p.auto_close, "rule": p.rule,
         "threshold": p.threshold, "quorum": p.quorum, "status": p.status, "closes_at": iso(p.closes_at),
@@ -323,8 +323,8 @@ def out(s: Session, p: Poll, viewer_id: str, *, can_see_pending: bool = False) -
     if can_see_pending:
         data["pending"] = [{"user_id": u, "name": nm.get(u) or u} for u in p.electorate if u not in ballots]
     return data
-def list_for(s: Session, meenoe_id: str) -> list[Poll]:
-    return list(s.exec(select(Poll).where(Poll.meenoe_id == meenoe_id).order_by(Poll.created_at)).all())
+def list_for(s: Session, extensyv_id: str) -> list[Poll]:
+    return list(s.exec(select(Poll).where(Poll.extensyv_id == extensyv_id).order_by(Poll.created_at)).all())
 def waiting_for(s: Session, org_id: str, user_id: str) -> list[Poll]:
     """Open polls in this organization where `user_id` may vote and has not."""
     rows = s.exec(select(Poll).where(Poll.org_id == org_id, Poll.status == "open")).all()

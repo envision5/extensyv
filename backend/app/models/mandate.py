@@ -9,10 +9,10 @@ from .base import created_field, json_field, optional_dt
 
 
 class Mandate(SQLModel, table=True):
-    """A participant's agent configuration. One row per (meenoe, user); the owner has one too."""
+    """A participant's agent configuration. One row per (extensyv, user); the owner has one too."""
 
     id: str = Field(default_factory=new_id, primary_key=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     user_id: str = Field(foreign_key="users.id", index=True)
     preferences: dict = json_field(dict)  # {"priorities": [...], "red_lines": [...], "notes": "..."}
     rules: list[str] = json_field(list)

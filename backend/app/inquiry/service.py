@@ -15,7 +15,7 @@ from sqlmodel import select
 from .. import crypto, tenancy
 from ..db import session_scope
 from ..llm import metering
-from ..models import Card, CardInquiry, Meenoe
+from ..models import Card, CardInquiry, Extensyv
 from ..util import iso, utcnow
 from . import agent as clerk
 from .record import AskScope, RecordError
@@ -23,7 +23,7 @@ from .record import AskScope, RecordError
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime
 
-log = logging.getLogger("meenoe.inquiry")
+log = logging.getLogger("extensyv.inquiry")
 MAX_TURNS = 40  # questions per card; the transcript keeps both sides of each
 MAX_MESSAGE = 2000
 TRANSCRIPT_KEEP = MAX_TURNS * 2
@@ -56,10 +56,10 @@ def _scope(s, card_id: str, user_id: str, org_id: str) -> AskScope:  # noqa: ANN
     from ..services.errors import NotFound
 
     card = s.get(Card, card_id)
-    meenoe = s.get(Meenoe, card.meenoe_id) if card else None
-    if card is None or meenoe is None or card.user_id != user_id or meenoe.org_id != org_id:
+    extensyv = s.get(Extensyv, card.extensyv_id) if card else None
+    if card is None or extensyv is None or card.user_id != user_id or extensyv.org_id != org_id:
         raise NotFound("Card not found")
-    return AskScope(org_id=org_id, meenoe_id=card.meenoe_id, decision_id=card.decision_id,
+    return AskScope(org_id=org_id, extensyv_id=card.extensyv_id, decision_id=card.decision_id,
                     card_id=card.id, user_id=user_id)
 
 
@@ -120,7 +120,7 @@ async def ask(rt: Runtime, org_id: str, user_id: str, card_id: str, message: str
     with tenancy.as_tenant(org_id), session_scope() as s:
         row = _row(s, scope.card_id, user_id)
         if row is None:
-            row = CardInquiry(org_id=org_id, meenoe_id=scope.meenoe_id, card_id=scope.card_id,
+            row = CardInquiry(org_id=org_id, extensyv_id=scope.extensyv_id, card_id=scope.card_id,
                               decision_id=scope.decision_id, user_id=user_id)
         row.transcript_sealed = _seal(user_id, turns[-TRANSCRIPT_KEEP:])
         row.turn_count = len([t for t in turns if t["role"] == "you"])

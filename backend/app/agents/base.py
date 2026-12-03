@@ -50,7 +50,7 @@ class MessageView:
 
 @dataclass
 class DeliberationContext:
-    meenoe_id: str
+    extensyv_id: str
     title: str
     objective: str
     agenda: list[str]
@@ -72,7 +72,7 @@ class DeliberationContext:
     settings: Settings | None = None
     # agent harness traces of this context's station runs, keyed by (station, user id); see agents/agentic.py
     traces: dict = field(default_factory=dict)
-    format: str = "decision"  # the Meenoe's format (decision | governance | incident)
+    format: str = "decision"  # the Extensyv's format (decision | governance | incident)
     effort: str = "standard"  # fast | standard | thorough (only the harness stations read it)
 
     # ---- lookups
@@ -120,7 +120,7 @@ class DeliberationContext:
     def brief(self, user_id: str | None = None, transcript_limit: int = 40) -> dict[str, Any]:
         """Everything a model needs, as plain JSON. Includes `user_id`'s private mandate, never anyone else's."""
         brief: dict[str, Any] = {
-            "meenoe": {"title": self.title, "objective": self.objective, "agenda": self.agenda},
+            "extensyv": {"title": self.title, "objective": self.objective, "agenda": self.agenda},
             "owner_constraints": [{"label": c.label, "kind": c.kind, "params": c.params} for c in self.constraints],
             "decision": {
                 "title": self.decision_title, "description": self.decision_description,

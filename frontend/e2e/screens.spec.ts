@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Design review captures: every main screen in light and dark, at 1280px and 375px, into docs/screenshots/.
-// Runs after demo.spec.ts (same database, alphabetical order), so there is a deliberated Meenoe, a ledger and a card.
+// Runs after demo.spec.ts (same database, alphabetical order), so there is a deliberated Extensyv, a ledger and a card.
 //   SCREENSHOTS=1 npx playwright test
 const here = path.dirname(fileURLToPath(import.meta.url))
 const OUT = path.resolve(here, '../../docs/screenshots')
@@ -23,7 +23,7 @@ async function context(browser: Browser, theme: string, w: (typeof WIDTHS)[numbe
     baseURL: BASE, viewport: { width: w.width, height: w.height }, isMobile: w.mobile, hasTouch: w.mobile,
     colorScheme: theme as 'light' | 'dark', reducedMotion: 'reduce',
   })
-  await ctx.addInitScript((t) => { try { localStorage.setItem('meenoe-theme', t) } catch { /* */ } }, theme)
+  await ctx.addInitScript((t) => { try { localStorage.setItem('extensyv-theme', t) } catch { /* */ } }, theme)
   if (signedIn) {
     const r = await ctx.request.post('/auth/dev-login', { data: { email: 'alice@acme.example' } })
     expect(r.ok()).toBeTruthy()
@@ -32,26 +32,26 @@ async function context(browser: Browser, theme: string, w: (typeof WIDTHS)[numbe
 }
 
 
-/** Find a Meenoe by title, or create it (as Alice, through the API), start it and wait until `ready` says so. */
-async function ensureMeenoe(req: APIRequestContext, title: string, body: Record<string, unknown>, ready: (id: string) => Promise<boolean>) {
+/** Find an Extensyv by title, or create it (as Alice, through the API), start it and wait until `ready` says so. */
+async function ensureExtensyv(req: APIRequestContext, title: string, body: Record<string, unknown>, ready: (id: string) => Promise<boolean>) {
   const csrf = (await (await req.get('/api/me')).json()).csrf_token as string
-  const list = await (await req.get('/api/meenoes')).json() as { id: string; title: string }[]
+  const list = await (await req.get('/api/extensyvs')).json() as { id: string; title: string }[]
   let id = list.find((m) => m.title === title)?.id
   if (!id) {
-    const r = await req.post('/api/meenoes', {
+    const r = await req.post('/api/extensyvs', {
       headers: { 'X-CSRF-Token': csrf },
       data: { title, start_time: new Date(Date.now() + 3600_000).toISOString(), duration_minutes: 30, invitees: [
         { user_id: 'bob', authority_level: 'consulted' }, { user_id: 'carol', authority_level: 'consulted' }], ...body },
     })
     expect(r.ok(), await r.text()).toBeTruthy()
     id = (await r.json()).id as string
-    expect((await req.post(`/api/meenoes/${id}/start`, { headers: { 'X-CSRF-Token': csrf }, data: {} })).ok()).toBeTruthy()
+    expect((await req.post(`/api/extensyvs/${id}/start`, { headers: { 'X-CSRF-Token': csrf }, data: {} })).ok()).toBeTruthy()
   }
   await expect.poll(() => ready(id!), { timeout: 120_000, intervals: [1000] }).toBeTruthy()
   return id!
 }
 const outcomeReady = (req: APIRequestContext) => async (id: string) =>
-  ['outcome_ready', 'approved'].includes((await (await req.get(`/api/meenoes/${id}/format`)).json()).state)
+  ['outcome_ready', 'approved'].includes((await (await req.get(`/api/extensyvs/${id}/format`)).json()).state)
 
 async function ensureLibraryDoc(req: APIRequestContext) {
   const docs = await (await req.get('/api/library/documents')).json() as { filename: string }[]
@@ -88,25 +88,25 @@ for (const theme of THEMES) {
 
       const ctx = await context(browser, theme, w)
       const page = await ctx.newPage()
-      const meenoes = await (await ctx.request.get('/api/meenoes')).json() as { id: string; title: string }[]
-      const q4 = meenoes.find((m) => m.title === 'Q4 Vendor Consolidation') ?? meenoes[0]
+      const extensyvs = await (await ctx.request.get('/api/extensyvs')).json() as { id: string; title: string }[]
+      const q4 = extensyvs.find((m) => m.title === 'Q4 Vendor Consolidation') ?? extensyvs[0]
 
       await page.goto('/')
       await expect(page.getByTestId('home-verdict')).toBeVisible()
       await settle(page)
       await shot(page, 'home')
 
-      await page.goto('/meenoes?tab=all')
-      await expect(page.getByTestId('meenoe-item').first()).toBeVisible()
+      await page.goto('/extensyvs?tab=all')
+      await expect(page.getByTestId('extensyv-item').first()).toBeVisible()
       await settle(page)
-      await shot(page, 'meenoes')
+      await shot(page, 'extensyvs')
 
-      await page.goto(`/meenoes/${q4.id}`)
-      await expect(page.getByTestId('meenoe-title')).toBeVisible()
+      await page.goto(`/extensyvs/${q4.id}`)
+      await expect(page.getByTestId('extensyv-title')).toBeVisible()
       await settle(page)
       await shot(page, 'overview')
 
-      await page.goto(`/meenoes/${q4.id}/room`)
+      await page.goto(`/extensyvs/${q4.id}/room`)
       await expect(page.getByTestId('thread')).toBeVisible()
       await settle(page)
       await shot(page, 'room')
@@ -119,12 +119,12 @@ for (const theme of THEMES) {
       }
       await shot(page, 'inbox')
 
-      await page.goto(`/meenoes/${q4.id}/ledger`)
+      await page.goto(`/extensyvs/${q4.id}/ledger`)
       await expect(page.getByTestId('verify-result')).toContainText('Chain verified')
       await settle(page)
       await shot(page, 'ledger')
 
-      await page.goto('/meenoes/new')
+      await page.goto('/extensyvs/new')
       await expect(page.getByTestId('format-picker')).toBeVisible()
       await settle(page)
       await shot(page, 'setup')
@@ -138,14 +138,14 @@ for (const theme of THEMES) {
 
       // ---- formats, governance, documents, integrations, insights, guests
       const req = ctx.request
-      const brainstorm = meenoes.find((m) => m.title === 'Onboarding ideas')
+      const brainstorm = extensyvs.find((m) => m.title === 'Onboarding ideas')
       if (brainstorm) {
-        await page.goto(`/meenoes/${brainstorm.id}/outcome`)
+        await page.goto(`/extensyvs/${brainstorm.id}/outcome`)
         await expect(page.getByTestId('outcome-shortlist')).toBeVisible()
         await settle(page)
         await shot(page, 'outcome-brainstorm')
       }
-      const prio = await ensureMeenoe(req, 'Q1 roadmap bets', {
+      const prio = await ensureExtensyv(req, 'Q1 roadmap bets', {
         objective: 'Fund the bets that matter most within the budget', format: 'prioritization', effort: 'fast',
         format_config: { budget: 150000, items: [
           { id: 'search', label: 'Faster search', detail: 'Index rebuild', cost: 90000 },
@@ -154,20 +154,20 @@ for (const theme of THEMES) {
           { id: 'exports', label: 'PDF minutes', cost: 15000 },
         ] },
       }, outcomeReady(req))
-      await page.goto(`/meenoes/${prio}/outcome`)
+      await page.goto(`/extensyvs/${prio}/outcome`)
       await expect(page.getByTestId('outcome-ranking')).toBeVisible()
       await settle(page)
       await shot(page, 'outcome-prioritization')
 
-      const gov = await ensureMeenoe(req, 'Board: office move', {
+      const gov = await ensureExtensyv(req, 'Board: office move', {
         objective: 'Decide where the team works from next year', format: 'governance', effort: 'fast',
         decisions: [{ title: 'Office for next year', description: 'Stay, move downtown, or go remote-first?', decision_type: 'vote', rule: 'majority',
           options: [{ id: 'stay', label: 'Stay in the current office', amount: 180000, term_months: 12 },
             { id: 'downtown', label: 'Move downtown', amount: 240000, term_months: 36 },
             { id: 'remote', label: 'Remote-first with a hub', amount: 90000, term_months: 12 }] }],
-      }, async () => ((await (await req.get('/api/cards?status=pending')).json()) as { meenoe_title: string; payload: { vote?: boolean } }[])
-        .some((c) => c.meenoe_title === 'Board: office move' && c.payload.vote))
-      const card = ((await (await req.get('/api/cards?status=pending')).json()) as { id: string; meenoe_id: string }[]).find((c) => c.meenoe_id === gov)!
+      }, async () => ((await (await req.get('/api/cards?status=pending')).json()) as { extensyv_title: string; payload: { vote?: boolean } }[])
+        .some((c) => c.extensyv_title === 'Board: office move' && c.payload.vote))
+      const card = ((await (await req.get('/api/cards?status=pending')).json()) as { id: string; extensyv_id: string }[]).find((c) => c.extensyv_id === gov)!
       await page.goto(`/inbox?item=card-${card.id}`)
       await expect(page.getByTestId('vote-panel')).toBeVisible()
       await page.getByTestId('agent-recommendation').scrollIntoViewIfNeeded()
@@ -190,9 +190,9 @@ for (const theme of THEMES) {
       await settle(page)
       await shot(page, 'insights')
 
-      const partner = meenoes.find((m) => m.title === 'Partner sync')
+      const partner = extensyvs.find((m) => m.title === 'Partner sync')
       if (partner) {
-        await page.goto(`/meenoes/${partner.id}`)
+        await page.goto(`/extensyvs/${partner.id}`)
         await expect(page.getByTestId('guest-row').first()).toBeVisible()
         await page.getByTestId('guests').scrollIntoViewIfNeeded()
         await settle(page)
@@ -201,13 +201,13 @@ for (const theme of THEMES) {
 
       // ---- Spanish (light theme only): the list, the ledger with a shown card, people, admin, the inbox card
       if (theme === 'light') {
-        await page.evaluate((k) => localStorage.setItem(k, 'es'), 'meenoe-lang')
-        await page.goto('/meenoes?tab=all')
-        await expect(page.getByTestId('meenoe-item').first()).toBeVisible()
+        await page.evaluate((k) => localStorage.setItem(k, 'es'), 'extensyv-lang')
+        await page.goto('/extensyvs?tab=all')
+        await expect(page.getByTestId('extensyv-item').first()).toBeVisible()
         await expect(page.locator('html')).toHaveAttribute('lang', 'es')
         await settle(page)
-        await shot(page, 'meenoes-es')
-        await page.goto(`/meenoes/${q4.id}/ledger`)
+        await shot(page, 'extensyvs-es')
+        await page.goto(`/extensyvs/${q4.id}/ledger`)
         await expect(page.getByTestId('verify-result')).toContainText('Cadena verificada')
         const shownRow = page.getByTestId('ledger-card_shown').first()
         if (await shownRow.count()) await shownRow.getByRole('button').first().click()
@@ -226,11 +226,11 @@ for (const theme of THEMES) {
           if (await item.count()) { await item.click(); await settle(page) }
         }
         await shot(page, 'inbox-es')
-        await page.goto(`/meenoes/${prio}/outcome`)
+        await page.goto(`/extensyvs/${prio}/outcome`)
         await expect(page.getByTestId('outcome-ranking')).toBeVisible()
         await settle(page)
         await shot(page, 'outcome-prioritization-es')
-        await page.evaluate((k) => localStorage.setItem(k, 'en'), 'meenoe-lang')
+        await page.evaluate((k) => localStorage.setItem(k, 'en'), 'extensyv-lang')
       }
       await ctx.close()
     })

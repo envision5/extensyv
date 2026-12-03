@@ -10,6 +10,6 @@ describe('inbox heading preference', () => {
     expect(getInboxHeading()).toBe(false)
     setInboxHeading(true)
     expect(getInboxHeading()).toBe(true)
-    expect(localStorage.getItem('meenoe-inbox-heading')).toBeNull()
+    expect(localStorage.getItem('extensyv-inbox-heading')).toBeNull()
   })
 })

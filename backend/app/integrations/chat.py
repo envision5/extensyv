@@ -4,7 +4,7 @@ Sending: `card_created` / `checkin_created` hooks queue `chat_card` / `chat_chec
 provider. Slack users are found with users.lookupByEmail; Teams users need a personal conversation with the bot
 (captured when they install the app or message it).
 Receiving: the HTTP layer verifies the request (Slack v0 signature, Bot Framework JWT) before calling in here. The
-actor is then mapped to a Meenoe user by the e-mail address Slack or Teams holds for them, and must be an active
+actor is then mapped to an Extensyv user by the e-mail address Slack or Teams holds for them, and must be an active
 member of the organization that owns the workspace / tenant connection. cards.respond() applies the same authority
 checks as the web app.
 """
@@ -18,7 +18,7 @@ from sqlmodel import Session, select
 from .. import tenancy
 from ..config import get_settings
 from ..db import session_scope
-from ..models import Card, IntegrationConnection, IntegrationJob, IntegrationLink, Meenoe, Membership, User
+from ..models import Card, IntegrationConnection, IntegrationJob, IntegrationLink, Extensyv, Membership, User
 from ..orchestrator.authority import AuthorityError
 from ..services.errors import ServiceError
 from ..util import utcnow
@@ -28,7 +28,7 @@ from .http import ProviderError
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime
 
-log = logging.getLogger("meenoe.integrations")
+log = logging.getLogger("extensyv.integrations")
 
 
 def card_link(card_id: str) -> str:
@@ -75,7 +75,7 @@ def _chat_connections(s: Session, org_id: str) -> list[str]:
 def on_card_created(card_id: str, decision_id: str | None = None, user_id: str | None = None, **_: Any) -> None:
     with session_scope() as s:
         card = s.get(Card, card_id)
-        m = s.get(Meenoe, card.meenoe_id) if card else None
+        m = s.get(Extensyv, card.extensyv_id) if card else None
         if m is None:
             return
         from ..pings.prefs import has_custom  # a person who set their own ladder is reached by the ladder, not at once
@@ -88,7 +88,7 @@ def on_card_created(card_id: str, decision_id: str | None = None, user_id: str |
 
 
 def load_checkin(checkin_id: str, user_id: str | None = None) -> dict[str, Any] | None:
-    """The check-in as {org_id, question, meenoe_id}, read through the knowledge workstream (absent: None)."""
+    """The check-in as {org_id, question, extensyv_id}, read through the knowledge workstream (absent: None)."""
     try:
         from ..services import knowledge
     except ImportError:
@@ -112,16 +112,16 @@ def load_checkin(checkin_id: str, user_id: str | None = None) -> dict[str, Any] 
             return None
         get = (lambda k: obj.get(k)) if isinstance(obj, dict) else (lambda k: getattr(obj, k, None))
         question = next((get(k) for k in ("question", "prompt", "text", "title") if get(k)), "")
-        org_id, meenoe_id = get("org_id"), get("meenoe_id")
-        if not org_id and meenoe_id:
-            m = s.get(Meenoe, meenoe_id)
+        org_id, extensyv_id = get("org_id"), get("extensyv_id")
+        if not org_id and extensyv_id:
+            m = s.get(Extensyv, extensyv_id)
             org_id = m.org_id if m else None
         if not org_id and user_id:
             rows = s.exec(select(Membership).where(Membership.user_id == user_id, Membership.status == "active")).all()
             org_id = rows[0].org_id if len(rows) == 1 else None
     if not org_id or not question:
         return None
-    return {"org_id": org_id, "question": str(question)[:2000], "meenoe_id": meenoe_id}
+    return {"org_id": org_id, "question": str(question)[:2000], "extensyv_id": extensyv_id}
 
 
 def on_checkin_created(checkin_id: str, user_id: str, **_: Any) -> None:
@@ -145,7 +145,7 @@ async def _slack_user(conn_id: str, org_id: str, user: User, token: str) -> str:
             return link.external_id
     slack_id = await slack.lookup_by_email(token, user.email or "")
     if not slack_id:
-        raise jobs.Skip("this person has no Slack account with their Meenoe e-mail")
+        raise jobs.Skip("this person has no Slack account with their Extensyv e-mail")
     with session_scope() as s:
         put_link(s, org_id, "slack", "user", user.id, slack_id, {"email": user.email})
     return slack_id
@@ -163,7 +163,7 @@ async def _teams_target(conn: IntegrationConnection, user_id: str) -> tuple[str,
     with session_scope() as s:
         link = get_link(s, conn.org_id, "teams", "user", user_id)
     if link is None or not link.meta.get("service_url"):
-        raise jobs.Skip("this person has not installed the Meenoe app in Teams")
+        raise jobs.Skip("this person has not installed the Extensyv app in Teams")
     app_id, password, tenant = _teams_secret(conn)
     token = await teams.bot_token(app_id, password, tenant)
     conv = link.meta.get("conversation_id")
@@ -256,7 +256,7 @@ async def run_chat_ping(job: IntegrationJob) -> dict[str, Any]:
     token, service_url, conv = await _teams_target(conn, user.id)
     card = {"type": "AdaptiveCard", "version": "1.4", "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
             "body": [{"type": "TextBlock", "text": title, "weight": "Bolder", "wrap": True}],
-            "actions": [{"type": "Action.OpenUrl", "title": "Open in Meenoe", "url": link}]}
+            "actions": [{"type": "Action.OpenUrl", "title": "Open in Extensyv", "url": link}]}
     activity_id = await teams.send_card(token, service_url, conv, card)
     return {"activity_id": activity_id}
 # ----------------------------------------------------------------------------------------------- answering
@@ -267,7 +267,7 @@ async def respond_card(rt: "Runtime", org_id: str, user_id: str, card_id: str, r
     with tenancy.as_tenant(org_id):
         with session_scope() as s:
             card = s.get(Card, card_id)
-            m = s.get(Meenoe, card.meenoe_id) if card else None
+            m = s.get(Extensyv, card.extensyv_id) if card else None
             if card is None or m is None or m.org_id != org_id:
                 return False, "That card was not found.", None
             label = next((o["label"] for o in card.payload.get("options", []) if o.get("option_id") == option_id),
@@ -320,7 +320,7 @@ def slack_connections(team_id: str) -> list[IntegrationConnection]:
 
 
 async def slack_actor(payload: dict[str, Any]) -> tuple[IntegrationConnection, User, str] | None:
-    """(connection, Meenoe user, bot token) for the person who clicked, or None when they cannot be mapped."""
+    """(connection, Extensyv user, bot token) for the person who clicked, or None when they cannot be mapped."""
     team_id = (payload.get("team") or {}).get("id") or (payload.get("user") or {}).get("team_id")
     slack_user = (payload.get("user") or {}).get("id")
     if not team_id or not slack_user:
@@ -359,7 +359,7 @@ async def handle_slack(rt: "Runtime", payload: dict[str, Any]) -> dict[str, Any]
     actor = await slack_actor(payload)
     if actor is None:
         if kind == "view_submission":
-            return {"response_action": "errors", "errors": {"note": "Your Slack account is not linked to Meenoe."}}
+            return {"response_action": "errors", "errors": {"note": "Your Slack account is not linked to Extensyv."}}
         return None
     conn, user, token = actor
     if kind == "block_actions":
@@ -392,7 +392,7 @@ async def handle_slack(rt: "Runtime", payload: dict[str, Any]) -> dict[str, Any]
             else:
                 await _slack_tell(token, payload, msg)
         return None
-    if kind == "view_submission" and (payload.get("view") or {}).get("callback_id") == "meenoe_object":
+    if kind == "view_submission" and (payload.get("view") or {}).get("callback_id") == "extensyv_object":
         view_obj = payload["view"]
         card_id, channel, ts = (view_obj.get("private_metadata", "") + "||").split("|")[:3]
         values = (view_obj.get("state") or {}).get("values") or {}
@@ -437,7 +437,7 @@ async def handle_teams(rt: "Runtime", activity: dict[str, Any], claims: dict[str
     conns = [c for c in teams_connections(tenant or "") if c.meta.get("app_id") == claims.get("aud")]
     is_invoke = activity.get("type") == "invoke"
     if not conns:
-        return teams.invoke_message("Meenoe is not connected for this Microsoft 365 tenant.") if is_invoke else None
+        return teams.invoke_message("Extensyv is not connected for this Microsoft 365 tenant.") if is_invoke else None
     conn = conns[0]
     frm, conv = activity.get("from") or {}, activity.get("conversation") or {}
     service_url = teams.check_service_url(activity.get("serviceUrl", ""))
@@ -460,7 +460,7 @@ async def handle_teams(rt: "Runtime", activity: dict[str, Any], claims: dict[str
     if not is_invoke or activity.get("name") != "adaptiveCard/action":
         return None
     if user is None:
-        return teams.invoke_message("Your Teams account is not linked to a Meenoe member of this organization.")
+        return teams.invoke_message("Your Teams account is not linked to an Extensyv member of this organization.")
     action = (activity.get("value") or {}).get("action") or {}
     verb, data = action.get("verb"), action.get("data") or {}
     if verb in ("approve", "object"):

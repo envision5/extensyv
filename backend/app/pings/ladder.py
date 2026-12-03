@@ -1,6 +1,6 @@
-"""The ladder: who is reached how, and how long Meenoe waits before the next rung.
-A rung is `{"channels": [...], "wait": minutes}`. Meenoe sends on the channels of rung 0, waits `wait` minutes for the
-person to acknowledge, and then sends on the next rung. After the last rung it tells the Meenoe owner. Urgency comes
+"""The ladder: who is reached how, and how long Extensyv waits before the next rung.
+A rung is `{"channels": [...], "wait": minutes}`. Extensyv sends on the channels of rung 0, waits `wait` minutes for the
+person to acknowledge, and then sends on the next rung. After the last rung it tells the Extensyv owner. Urgency comes
 from the time left: high (under two hours, or the last fifth of the time), normal (under a day) and low (more). A low ping
 is not sent at once: it goes into the person's daily digest, unless it becomes urgent first. Waits are capped to a
 quarter of the time left, so a short deadline is never used up by waiting.

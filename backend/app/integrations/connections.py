@@ -24,7 +24,7 @@ from ..util import iso, random_token, to_utc, utcnow
 from . import providers
 from .http import NotConnected, ProviderError
 
-log = logging.getLogger("meenoe.integrations")
+log = logging.getLogger("extensyv.integrations")
 STATE_TTL = timedelta(minutes=10)
 REFRESH_MARGIN = timedelta(seconds=90)
 _refresh_locks: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Lock]] = {}  # one refresh at a time per connection

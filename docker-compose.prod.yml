@@ -8,19 +8,19 @@
 
 x-backend: &backend
   build: ./backend
-  image: meenoe-backend:${MEENOE_VERSION:-latest}
+  image: extensyv-backend:${EXTENSYV_VERSION:-latest}
   restart: unless-stopped
   environment: &backend-env
-    ENV: ${MEENOE_ENV:-production}
+    ENV: ${EXTENSYV_ENV:-production}
     PUBLIC_URL: ${PUBLIC_URL}
-    # API and workers connect as meenoe_app: not the owner, so row-level security applies (migrate uses the owner)
-    DB_URL: postgresql://meenoe_app:${APP_DB_PASSWORD}@postgres:5432/meenoe
+    # API and workers connect as extensyv_app: not the owner, so row-level security applies (migrate uses the owner)
+    DB_URL: postgresql://extensyv_app:${APP_DB_PASSWORD}@postgres:5432/extensyv
     DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS}
     OUTBOUND_ALLOW_HOSTS: ${OUTBOUND_ALLOW_HOSTS:-}
     REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
-    OIDC_ISSUER: ${AUTH_URL}/realms/meenoe
-    OIDC_DISCOVERY_URL: http://keycloak:8080/realms/meenoe
-    OIDC_CLIENT_ID: meenoe-web
+    OIDC_ISSUER: ${AUTH_URL}/realms/extensyv
+    OIDC_DISCOVERY_URL: http://keycloak:8080/realms/extensyv
+    OIDC_CLIENT_ID: extensyv-web
     OIDC_SCOPES: openid email profile organization
     OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
     COOKIE_SECURE: ${COOKIE_SECURE:-true}
@@ -31,7 +31,7 @@ x-backend: &backend
     SMTP_PORT: ${SMTP_PORT:-587}
     SMTP_USERNAME: ${SMTP_USERNAME:-}
     SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-    EMAIL_FROM: ${EMAIL_FROM:-Meenoe <no-reply@example.com>}
+    EMAIL_FROM: ${EMAIL_FROM:-Extensyv <no-reply@example.com>}
     LLM_PROVIDER: ${LLM_PROVIDER:-mock}
     LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
     LLM_API_KEY: ${LLM_API_KEY:-}
@@ -53,16 +53,16 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: meenoe
+      POSTGRES_USER: extensyv
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: meenoe
+      POSTGRES_DB: extensyv
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./deploy/postgres/init-keycloak-db.sh:/docker-entrypoint-initdb.d/10-keycloak.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U meenoe -d meenoe"]
+      test: ["CMD-SHELL", "pg_isready -U extensyv -d extensyv"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -97,10 +97,10 @@ services:
       KC_HEALTH_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
-      MEENOE_PUBLIC_URL: ${PUBLIC_URL}
-      MEENOE_OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
+      EXTENSYV_PUBLIC_URL: ${PUBLIC_URL}
+      EXTENSYV_OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
     volumes:
-      - ./deploy/keycloak/meenoe-realm.json:/opt/keycloak/data/import/meenoe-realm.json:ro
+      - ./deploy/keycloak/extensyv-realm.json:/opt/keycloak/data/import/extensyv-realm.json:ro
     depends_on:
       postgres: {condition: service_healthy}
     ports: ["${AUTH_PORT:-8180}:8080"]
@@ -112,7 +112,7 @@ services:
     command: ["alembic", "upgrade", "head"]
     environment:
       <<: *backend-env
-      DB_URL: postgresql://meenoe:${POSTGRES_PASSWORD}@postgres:5432/meenoe  # the owner runs DDL
+      DB_URL: postgresql://extensyv:${POSTGRES_PASSWORD}@postgres:5432/extensyv  # the owner runs DDL
     depends_on:
       postgres: {condition: service_healthy}
 
@@ -132,7 +132,7 @@ services:
     build:
       context: .
       dockerfile: harness/Dockerfile.worker
-    image: meenoe-worker:${MEENOE_VERSION:-latest}
+    image: extensyv-worker:${EXTENSYV_VERSION:-latest}
     command: ["python", "-m", "app.worker"]
     environment:
       <<: *backend-env
@@ -160,7 +160,7 @@ services:
 
   web:
     build: ./frontend
-    image: meenoe-web:${MEENOE_VERSION:-latest}
+    image: extensyv-web:${EXTENSYV_VERSION:-latest}
     restart: unless-stopped
     environment:
       BACKEND_URL: http://api:8000

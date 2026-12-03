@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.demo_data import MANDATES, meenoe_payload
+from app.demo_data import MANDATES, extensyv_payload
 from tests.conftest import h, lock_everyone_and_start, wait_card, wait_for
 
 OPTIONS = [
@@ -21,15 +21,15 @@ VOTERS = ("alice", "bob", "carol")
 
 def make(client, constraints=None, options=None, start=True, **gov):
     when = datetime.now(timezone.utc) + timedelta(hours=1)
-    payload = meenoe_payload(when, with_decisions=False)
+    payload = extensyv_payload(when, with_decisions=False)
     payload["constraints"] = constraints or []
-    r = client.post("/api/meenoes", json=payload, headers=h("alice"))
+    r = client.post("/api/extensyvs", json=payload, headers=h("alice"))
     assert r.status_code == 201, r.text
     mid = r.json()["id"]
     for uid, mandate in MANDATES.items():
-        assert client.put(f"/api/meenoes/{mid}/mandates/me", json=mandate, headers=h(uid)).status_code == 200
+        assert client.put(f"/api/extensyvs/{mid}/mandates/me", json=mandate, headers=h(uid)).status_code == 200
     body = {"title": "Vendor choice", "decision_type": "vote", "options": options or OPTIONS, **gov}
-    r = client.post(f"/api/meenoes/{mid}/decisions", json=body, headers=h("alice"))
+    r = client.post(f"/api/extensyvs/{mid}/decisions", json=body, headers=h("alice"))
     assert r.status_code == 201, r.text
     d = r.json()
     if start:
@@ -62,7 +62,7 @@ def decision(client, did, user="alice"):
 
 
 def ledger_types(client, mid):
-    return [e["event_type"] for e in client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()]
+    return [e["event_type"] for e in client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()]
 
 
 def db_update(did, **values):
@@ -276,7 +276,7 @@ def test_validation_of_governance_fields(client, people):
          "voting_deadline": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()},
     ]
     for extra in bad:
-        r = client.post(f"/api/meenoes/{mid}/decisions", json={**base, **extra}, headers=h("alice"))
+        r = client.post(f"/api/extensyvs/{mid}/decisions", json={**base, **extra}, headers=h("alice"))
         assert r.status_code == 422, (extra, r.text)
 
 
@@ -307,13 +307,13 @@ def test_field_constraints_block_at_creation(client, people):
             {"kind": "field_required", "params": {"field": "exit_clause"}}]
     mid, _ = make(client, constraints=cons, start=False)
     over = [{"id": "x", "label": "Big", "seats": 150, "exit_clause": True}]
-    r = client.post(f"/api/meenoes/{mid}/decisions", json={"title": "Seats", "options": over}, headers=h("alice"))
+    r = client.post(f"/api/extensyvs/{mid}/decisions", json={"title": "Seats", "options": over}, headers=h("alice"))
     assert r.status_code == 409 and "seats 150 exceeds" in r.json()["detail"]
     no_exit = [{"id": "y", "label": "Locked in", "seats": 10}]
-    r = client.post(f"/api/meenoes/{mid}/decisions", json={"title": "Exit", "options": no_exit}, headers=h("alice"))
+    r = client.post(f"/api/extensyvs/{mid}/decisions", json={"title": "Exit", "options": no_exit}, headers=h("alice"))
     assert r.status_code == 409 and "exit_clause is required" in r.json()["detail"]
     ok = [{"id": "z", "label": "Fine", "seats": 50, "exit_clause": True}]
-    assert client.post(f"/api/meenoes/{mid}/decisions", json={"title": "Ok", "options": ok},
+    assert client.post(f"/api/extensyvs/{mid}/decisions", json={"title": "Ok", "options": ok},
                        headers=h("alice")).status_code == 201
 
 
@@ -370,19 +370,19 @@ def test_minutes_and_resolution_exports_are_generated_and_audited(client, people
     vote(client, did, "alice", "approve", "a")
     vote(client, did, "carol", "reject", note="I prefer a shorter term")
     vote(client, did, "bob", "approve", "a")
-    r = client.get(f"/api/meenoes/{mid}/minutes", params={"format": "html"}, headers=h("dana"))  # auditor
+    r = client.get(f"/api/extensyvs/{mid}/minutes", params={"format": "html"}, headers=h("dana"))  # auditor
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/html")
     page = r.text
     for text in ("Minutes: Q4 Vendor Consolidation", "Acme Corp", "Alice Chen", "Carol Okafor", "Quorum",
                  "RESOLVED", "Plan A", "I prefer a shorter term", "chain intact", "Notice given"):
         assert text in page, text
-    pdf = client.get(f"/api/meenoes/{mid}/minutes", params={"format": "pdf"}, headers=h("bob"))
+    pdf = client.get(f"/api/extensyvs/{mid}/minutes", params={"format": "pdf"}, headers=h("bob"))
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF") and pdf.headers["content-type"] == "application/pdf"
     res = client.get(f"/api/decisions/{did}/resolution", params={"format": "pdf"}, headers=h("alice"))
     assert res.status_code == 200 and res.content.startswith(b"%PDF")
     res = client.get(f"/api/decisions/{did}/resolution", params={"format": "html"}, headers=h("alice"))
     assert "Written resolution" in res.text and "RESOLVED" in res.text
-    assert client.get(f"/api/meenoes/{mid}/minutes", params={"format": "doc"}, headers=h("alice")).status_code == 422
+    assert client.get(f"/api/extensyvs/{mid}/minutes", params={"format": "doc"}, headers=h("alice")).status_code == 422
     from sqlmodel import select
     from app.db import session_scope
     from app.models import AuditEvent
@@ -401,11 +401,11 @@ def test_minutes_omit_dissent_of_erased_authors(client, people):
     vote(client, did, "carol", "reject", note="secret reason")
     vote(client, did, "alice", "approve", "a")
     vote(client, did, "bob", "approve", "a")
-    page = client.get(f"/api/meenoes/{mid}/minutes", params={"format": "html"}, headers=h("alice")).text
+    page = client.get(f"/api/extensyvs/{mid}/minutes", params={"format": "html"}, headers=h("alice")).text
     assert "secret reason" in page
     with session_scope() as s:  # crypto-shredding, as erasure does
         s.delete(s.get(UserKey, "carol"))
         s.commit()
     crypto.forget_user("carol")
-    page = client.get(f"/api/meenoes/{mid}/minutes", params={"format": "html"}, headers=h("alice")).text
+    page = client.get(f"/api/extensyvs/{mid}/minutes", params={"format": "html"}, headers=h("alice")).text
     assert "secret reason" not in page and "Carol Okafor" in page  # the vote stays, the note is gone

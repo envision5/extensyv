@@ -112,7 +112,7 @@ class FakeHttp:
         FakeHttp.calls.append({"url": url, "headers": headers or {}, "data": data, "json": json})
         if url.endswith("/audio/speech"):
             return SimpleNamespace(status_code=200, content=b"AUDIO", json=lambda: {})
-        return SimpleNamespace(status_code=200, content=b"", json=lambda: {"text": "Meenoe voice check."})
+        return SimpleNamespace(status_code=200, content=b"", json=lambda: {"text": "Extensyv voice check."})
 @pytest.fixture
 def fake_speech(monkeypatch):
     FakeHttp.calls = []
@@ -145,7 +145,7 @@ def test_voice_uses_the_organizations_own_services_for_each_direction(client, pe
     audio, _ = asyncio.run(p.synthesize("hello"))
     stt, tts = fake_speech.calls
     assert stt["url"] == "https://8.8.8.8/stt/audio/transcriptions" and stt["headers"] == {"Authorization": "Bearer stt-key"}
-    assert stt["data"] == {"model": "whisper-large", "language": "es"} and text == "Meenoe voice check."
+    assert stt["data"] == {"model": "whisper-large", "language": "es"} and text == "Extensyv voice check."
     assert tts["url"] == "https://8.8.4.4/tts/audio/speech" and tts["headers"] == {"Authorization": "Bearer tts-key"}
     assert tts["json"]["model"] == "tts-hd" and tts["json"]["voice"] == "nova" and audio == b"AUDIO"
     assert client.get("/api/speech/status", headers=h("bob")).json()["configured"] is True
@@ -184,7 +184,7 @@ def test_checks_say_what_happened_and_never_show_a_key(client, people, fake_spee
     put(client, {"stt": {"base_url": PUBLIC, "model": "w", "api_key": "sk-secret"}, "tts": {"base_url": PUBLIC, "model": "t", "voice": "nova"}})
     tts = client.post("/api/org/ai/check/speech/tts", headers=h("alice")).json()
     stt = client.post("/api/org/ai/check/speech/stt", headers=h("alice")).json()
-    assert tts["ok"] and tts["bytes"] == 5 and stt["ok"] and stt["heard"] == "Meenoe voice check."
+    assert tts["ok"] and tts["bytes"] == 5 and stt["ok"] and stt["heard"] == "Extensyv voice check."
     class Boom:
         provider = "openai"
         async def structured(self, **_):

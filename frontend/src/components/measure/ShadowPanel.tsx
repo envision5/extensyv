@@ -8,13 +8,13 @@ import type { Decision, ShadowComparison } from '../../types'
 
 const NONE = '__none__'
 
-function Row({ meenoeId, c, decision, canRecord }: { meenoeId: string; c: ShadowComparison; decision?: Decision; canRecord: boolean }) {
+function Row({ extensyvId, c, decision, canRecord }: { extensyvId: string; c: ShadowComparison; decision?: Decision; canRecord: boolean }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [pick, setPick] = useState('')
   const save = useMutation({
-    mutationFn: () => api.recordShadow(meenoeId, c.decision_id, pick === NONE ? null : pick),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['shadow', meenoeId] }),
+    mutationFn: () => api.recordShadow(extensyvId, c.decision_id, pick === NONE ? null : pick),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['shadow', extensyvId] }),
   })
   const label = (id: string | null) => (id === null ? t('shadow.noneOfThem') : decision?.options.find((o) => o.id === id)?.label ?? id)
   const state = comparisonState(c)
@@ -47,11 +47,11 @@ function Row({ meenoeId, c, decision, canRecord }: { meenoeId: string; c: Shadow
   )
 }
 
-/** On a shadow Meenoe: the reminder that nothing here is acted on, and where the owner writes down what the real meeting decided. */
-export function ShadowPanel({ meenoeId, isOwner, me }: { meenoeId: string; isOwner: boolean; me: string }) {
+/** On a shadow Extensyv: the reminder that nothing here is acted on, and where the owner writes down what the real meeting decided. */
+export function ShadowPanel({ extensyvId, isOwner, me }: { extensyvId: string; isOwner: boolean; me: string }) {
   const { t } = useTranslation()
-  const view = useQuery({ queryKey: ['shadow', meenoeId], queryFn: () => api.shadow(meenoeId), refetchInterval: 20_000 })
-  const decisions = useQuery({ queryKey: ['decisions', meenoeId], queryFn: () => api.decisions(meenoeId) })
+  const view = useQuery({ queryKey: ['shadow', extensyvId], queryFn: () => api.shadow(extensyvId), refetchInterval: 20_000 })
+  const decisions = useQuery({ queryKey: ['decisions', extensyvId], queryFn: () => api.decisions(extensyvId) })
   return (
     <section aria-label={t('shadow.title')} className="space-y-3" data-testid="shadow-panel">
       <Notice tone="info">
@@ -61,7 +61,7 @@ export function ShadowPanel({ meenoeId, isOwner, me }: { meenoeId: string; isOwn
         <ul className="divide-y divide-border rounded-lg border border-border">
           {view.data.comparisons.map((c) => {
             const d = decisions.data?.find((x) => x.id === c.decision_id)
-            return <Row key={c.decision_id} meenoeId={meenoeId} c={c} decision={d} canRecord={isOwner || d?.decider_id === me} />
+            return <Row key={c.decision_id} extensyvId={extensyvId} c={c} decision={d} canRecord={isOwner || d?.decider_id === me} />
           })}
         </ul>
       )}

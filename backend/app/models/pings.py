@@ -19,9 +19,9 @@ class Ping(SQLModel, table=True):
     org_id: str = Field(index=True)
     user_id: str = Field(index=True)
     kind: str = Field(index=True)
-    ref_type: str  # card | checkin | flow_step | flow | meenoe | ping
+    ref_type: str  # card | checkin | flow_step | flow | extensyv | ping
     ref_id: str = Field(index=True)
-    meenoe_id: str | None = Field(default=None, index=True)
+    extensyv_id: str | None = Field(default=None, index=True)
     title: str = ""
     path: str = "/inbox"  # where the app opens it
     urgency: str = "normal"
@@ -86,7 +86,7 @@ class NotificationPrefs(SQLModel, table=True):
     digest_at: str = "08:00"
     last_digest_on: str | None = None  # YYYY-MM-DD in the person's time zone
     paused_until: datetime | None = optional_dt()
-    muted_meenoes: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))  # {meenoe id: iso until}
+    muted_extensyvs: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))  # {extensyv id: iso until}
     reply_max_stakes: str = "low"  # the highest stakes of a decision the person will answer inside a message
     updated_at: datetime = created_field()
 __all__ = ["CHANNEL_KINDS", "PING_KINDS", "PING_STATUSES", "URGENCIES", "NotificationChannel", "NotificationPrefs", "Ping",

@@ -136,17 +136,17 @@ def test_logout_revokes_the_session_and_returns_the_idp_logout_url(sso, idp):
 # ----------------------------------------------------------------------------------------------- sessions
 def test_forged_identity_headers_are_ignored(client, people):
     assert client.get("/api/me", headers={"X-User-Id": "alice"}).status_code == 401
-    assert client.get("/api/meenoes", headers={"Cookie": "meenoe_session=forged"}).status_code == 401
+    assert client.get("/api/extensyvs", headers={"Cookie": "extensyv_session=forged"}).status_code == 401
 
 
 def test_mutations_need_the_csrf_token_and_same_origin(client, people):
     cookie = {"Cookie": h("alice")["Cookie"]}
     body = {"title": "x", "start_time": "2030-01-01T00:00:00Z"}
-    assert client.post("/api/meenoes", json=body, headers=cookie).status_code == 403
-    assert client.post("/api/meenoes", json=body, headers={**cookie, "X-CSRF-Token": "nope"}).status_code == 403
-    assert client.post("/api/meenoes", json=body,
+    assert client.post("/api/extensyvs", json=body, headers=cookie).status_code == 403
+    assert client.post("/api/extensyvs", json=body, headers={**cookie, "X-CSRF-Token": "nope"}).status_code == 403
+    assert client.post("/api/extensyvs", json=body,
                        headers={**h("alice"), "Origin": "https://evil.example"}).status_code == 403
-    assert client.post("/api/meenoes", json=body,
+    assert client.post("/api/extensyvs", json=body,
                        headers={**h("alice"), "Origin": "http://localhost:5173"}).status_code == 201
 
 
@@ -197,9 +197,9 @@ def test_production_settings_refuse_unsafe_configuration():
         assert needle in msg
     with pytest.raises(ValueError):
         Settings(env="production", dev_login_enabled=True, oidc_issuer=ISSUER, oidc_client_id="x",
-                 db_url="postgresql://u:p@db/meenoe", public_url="https://app.example", redis_url="redis://r",
+                 db_url="postgresql://u:p@db/extensyv", public_url="https://app.example", redis_url="redis://r",
                  _env_file=None)
-    ok = Settings(env="production", oidc_issuer=ISSUER, oidc_client_id="x", db_url="postgresql://u:p@db/meenoe",
+    ok = Settings(env="production", oidc_issuer=ISSUER, oidc_client_id="x", db_url="postgresql://u:p@db/extensyv",
                   public_url="https://app.example", redis_url="redis://r",
                   data_encryption_keys="k1:" + "A" * 43 + "=", _env_file=None)
-    assert ok.cookie_name == "__Host-meenoe_session" and ok.secure_cookies and not ok.show_docs
+    assert ok.cookie_name == "__Host-extensyv_session" and ok.secure_cookies and not ok.show_docs

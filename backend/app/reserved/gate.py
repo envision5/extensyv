@@ -53,7 +53,7 @@ def _class_matches(s: Session, org_id: str, classes: Sequence[str], user_ids: Se
     return out
 async def check(capability: str, *, org_id: str, user_ids: Sequence[str], context: str = "", llm: Any = None,
                 s: Session | None = None) -> GateResult:
-    """Evaluate one capability for the people it acts for (the Meenoe owner, the step's owner, ...).
+    """Evaluate one capability for the people it acts for (the Extensyv owner, the step's owner, ...).
     `context` is a plain description of what is about to happen. Rules in words are judged against it. When a rule
     exists and there is no context to read, the rule applies (a thing nobody can describe is not safe to run)."""
     classes = capabilities.classes_of(capability)  # raises UndeclaredCapability

@@ -35,7 +35,7 @@ export const blankDecision = (decider: string, rule: VoteRule = 'single'): Decis
 export const isReady = (d: DecisionDraft) => !!d.title.trim() && d.options.some((o) => o.label.trim())
   && (d.rule !== 'approvers' || d.approvers.length > 0)
 
-/** The request body for POST /api/meenoes (decisions[]) and POST /api/meenoes/{id}/decisions. */
+/** The request body for POST /api/extensyvs (decisions[]) and POST /api/extensyvs/{id}/decisions. */
 export function toDecisionInput(d: DecisionDraft): DecisionInput {
   const options = d.options.filter((o) => o.label.trim()).map((o, i): Partial<Option> => ({
     id: `opt-${i + 1}`, label: o.label.trim(), detail: o.detail.trim(),

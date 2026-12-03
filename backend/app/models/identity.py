@@ -23,7 +23,7 @@ class Organization(SQLModel, table=True):
     external_id: str | None = Field(default=None, index=True, unique=True)
     status: str = "active"  # active | suspended
     # jit_provisioning: create a membership on first SSO login when the token names this organization
-    # retention_days: purge closed Meenoes after N days (None keeps them)
+    # retention_days: purge closed Extensyvs after N days (None keeps them)
     # llm_monthly_call_budget: cap on model calls per calendar month (None is unlimited)
     settings: dict = json_field(dict)
     created_at: datetime = created_field()
@@ -37,7 +37,7 @@ class Membership(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(foreign_key="organizations.id", index=True)
     user_id: str = Field(foreign_key="users.id", index=True)
-    role: str = "member"  # owner | admin | member | auditor | guest (external, limited to GuestGrant Meenoes)
+    role: str = "member"  # owner | admin | member | auditor | guest (external, limited to GuestGrant Extensyvs)
     functional_roles: list[str] = json_field(list)
     status: str = "active"  # invited | active | deactivated
     source: str = "manual"  # manual | invite | jit | scim | guest
@@ -48,7 +48,7 @@ class Membership(SQLModel, table=True):
 
 
 class Identity(SQLModel, table=True):
-    """Links an external identity (issuer + subject) to a Meenoe user."""
+    """Links an external identity (issuer + subject) to an Extensyv user."""
     __tablename__ = "identities"
     __table_args__ = (UniqueConstraint("issuer", "subject", name="uq_identity_issuer_subject"),)
 

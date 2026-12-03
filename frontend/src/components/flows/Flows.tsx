@@ -12,7 +12,7 @@ function useRefresh() {
   const qc = useQueryClient()
   return () => {
     for (const k of FLOW_KEYS) qc.invalidateQueries({ queryKey: [...k] })
-    for (const k of ['action-items', 'meenoes', 'ledger', 'documents']) qc.invalidateQueries({ queryKey: [k] })
+    for (const k of ['action-items', 'extensyvs', 'ledger', 'documents']) qc.invalidateQueries({ queryKey: [k] })
   }
 }
 function ReservedBadge({ step }: { step: FlowStep }) {
@@ -38,7 +38,7 @@ export function FlowStepRow({ step, flow, canSteer, flowStatus }: { step: FlowSt
   const users = useQuery({ queryKey: ['users'], queryFn: api.users, enabled: flowStatus === 'proposed' && canSteer, staleTime: 60_000 })
   const reassign = useMutation({ mutationFn: (owner_id: string) => api.editFlowStep(step.flow_id, step.id, { owner_id }), onSuccess: refresh })
   const actions = stepActions(step, canSteer)
-  const meenoeId = flow?.meenoe_id ?? (step as Partial<WaitingStep>).meenoe_id
+  const extensyvId = flow?.extensyv_id ?? (step as Partial<WaitingStep>).extensyv_id
   const needsNote = actions.some((a) => a.kind === 'answer' || a.kind === 'release')
   const error = answer.error ?? release.error ?? retry.error ?? skip.error ?? remove.error ?? reassign.error
   return (
@@ -57,9 +57,9 @@ export function FlowStepRow({ step, flow, canSteer, flowStatus }: { step: FlowSt
             {flow && <span className="text-xs">{shortHash(flow.anchor.hash) && ''}</span>}
           </div>
           {step.last_error && step.status !== 'done' && <p className="mt-1 text-sm text-danger">{step.last_error}</p>}
-          {step.ref && meenoeId && (
+          {step.ref && extensyvId && (
             <p className="mt-1 text-sm" data-testid="step-followup">
-              <Link className="font-medium text-fg underline underline-offset-2" to={`/meenoes/${meenoeId}/followups`}>{t(`flows.followup.${step.ref.type}`)}</Link>
+              <Link className="font-medium text-fg underline underline-offset-2" to={`/extensyvs/${extensyvId}/followups`}>{t(`flows.followup.${step.ref.type}`)}</Link>
               {step.status === 'awaiting_human' && <span className="text-muted"> · {t('flows.followup.waitingOn', { count: step.ref.pending })}{step.can_act ? ` · ${t('flows.followup.yourTurn')}` : ''}</span>}
             </p>
           )}
@@ -136,16 +136,16 @@ function FlowCard({ flow }: { flow: Flow }) {
     </Panel>
   )
 }
-/** The Flow tab of a Meenoe. */
-export function MeenoeFlows({ meenoeId }: { meenoeId: string }) {
+/** The Flow tab of an Extensyv. */
+export function ExtensyvFlows({ extensyvId }: { extensyvId: string }) {
   const { t } = useTranslation()
-  const q = useQuery({ queryKey: ['flows', meenoeId], queryFn: () => api.meenoeFlows(meenoeId), refetchInterval: 15_000 })
+  const q = useQuery({ queryKey: ['flows', extensyvId], queryFn: () => api.extensyvFlows(extensyvId), refetchInterval: 15_000 })
   if (q.isPending) return <SkeletonList rows={4} />
   if (q.error) return <Panel><ErrorState error={q.error} onRetry={() => q.refetch()} /></Panel>
   if (!q.data.length) return <Panel><EmptyState icon={ShieldCheck} title={t('flows.empty')}>{t('flows.emptyBody')}</EmptyState></Panel>
   return <div className="space-y-4">{q.data.map((f) => <FlowCard key={f.id} flow={f} />)}</div>
 }
-/** Steps waiting on me, and steps in my Meenoes waiting on others. Shown on the Action items page. */
+/** Steps waiting on me, and steps in my Extensyvs waiting on others. Shown on the Action items page. */
 export function WaitingOnMe() {
   const { t } = useTranslation()
   const q = useQuery({ queryKey: ['flows', 'waiting'], queryFn: api.flowsWaiting, refetchInterval: 20_000, retry: false })
@@ -161,7 +161,7 @@ export function WaitingOnMe() {
       {rows.map((s) => (
         <div key={s.id}>
           <FlowStepRow step={s} canSteer={false} flowStatus="active" />
-          <p className="-mt-1 px-4 pb-2 text-xs text-muted"><Link className="underline" to={`/meenoes/${s.meenoe_id}/flow`}>{s.meenoe_title}</Link> · {s.flow_title}{!canAct && s.owner_name ? ` · ${s.owner_name}` : ''}</p>
+          <p className="-mt-1 px-4 pb-2 text-xs text-muted"><Link className="underline" to={`/extensyvs/${s.extensyv_id}/flow`}>{s.extensyv_title}</Link> · {s.flow_title}{!canAct && s.owner_name ? ` · ${s.owner_name}` : ''}</p>
         </div>
       ))}
     </ul>

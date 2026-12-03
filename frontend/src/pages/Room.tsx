@@ -20,12 +20,12 @@ import {
 } from '../components/ui'
 import { STATION_LABEL, duration } from '../lib/agentSteps'
 import { decisionState, formatLabel, groupByRound, money } from '../lib/format'
-import { isDecisionFormat } from '../lib/meenoe'
-import type { Decision, FormatEntry, FormatView, Meenoe, Message } from '../types'
-import { useFormatView, useMeenoe } from './MeenoePage'
+import { isDecisionFormat } from '../lib/extensyv'
+import type { Decision, FormatEntry, FormatView, Extensyv, Message } from '../types'
+import { useFormatView, useExtensyv } from './ExtensyvPage'
 
 /** Takeover, hand-back, run-again, decide-directly and sign-off: what this person may do on this decision now. */
-function Controls({ decision, meenoe, me }: { decision: Decision; meenoe: Meenoe; me: string }) {
+function Controls({ decision, extensyv, me }: { decision: Decision; extensyv: Extensyv; me: string }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [pick, setPick] = useState(decision.options[0]?.id ?? '')
@@ -40,9 +40,9 @@ function Controls({ decision, meenoe, me }: { decision: Decision; meenoe: Meenoe
   const final = decision.status === 'decided' || decision.status === 'failed'
   const voting = !!decision.rule && decision.rule !== 'single'
   const isDecider = decision.decider_id === me && !voting
-  const isOwner = meenoe.owner_id === me
-  const mineRoles = meenoe.participants.find((p) => p.user_id === me)?.roles ?? []
-  const needed = meenoe.constraints.filter((c) => c.kind === 'required_signoff').map((c) => String(c.params.role))
+  const isOwner = extensyv.owner_id === me
+  const mineRoles = extensyv.participants.find((p) => p.user_id === me)?.roles ?? []
+  const needed = extensyv.constraints.filter((c) => c.kind === 'required_signoff').map((c) => String(c.params.role))
   const canSign = needed.filter((r) => mineRoles.includes(r) && !decision.signoffs.includes(r))
   const showResolution = decision.status === 'decided' && !voting
   const buttons = (!final && isDecider) || (!final && isOwner && decision.phase === 'idle') || canSign.length > 0 || decision.signoffs.length > 0 || showResolution
@@ -99,14 +99,14 @@ function Controls({ decision, meenoe, me }: { decision: Decision; meenoe: Meenoe
 }
 
 /** Each participant's agent with what it is doing right now, and freeze / unfreeze where allowed. */
-function AgentsPanel({ m, d, me }: { m: Meenoe; d?: Decision; me: string }) {
+function AgentsPanel({ m, d, me }: { m: Extensyv; d?: Decision; me: string }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const working = useWorkingAgents()
   const now = useNow(working.length > 0)
   const freeze = useMutation({
     mutationFn: ({ uid, frozen }: { uid: string; frozen: boolean }) => (frozen ? api.unfreeze(m.id, uid) : api.freeze(m.id, uid)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['meenoe', m.id] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['extensyv', m.id] }),
   })
   return (
     <section aria-labelledby="agents-heading">
@@ -123,7 +123,7 @@ function AgentsPanel({ m, d, me }: { m: Meenoe; d?: Decision; me: string }) {
                 <div className="truncate text-sm font-medium text-fg" title={t('room.agentOf', { name: p.name })}>{p.name}</div>
                 <div className="flex items-center gap-1.5 truncate text-xs text-muted">
                   {frozen ? (
-                    <><Snowflake aria-hidden className="h-3 w-3 text-info" strokeWidth={1.75} />{t('meenoe.agent.frozen')}</>
+                    <><Snowflake aria-hidden className="h-3 w-3 text-info" strokeWidth={1.75} />{t('extensyv.agent.frozen')}</>
                   ) : w ? (
                     <>
                       <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-info motion-safe:animate-pulse-dot" />
@@ -169,14 +169,14 @@ function ThreadSkeleton() {
 
 /** A format entry as a Room message, so formats read with the same components as deliberations. */
 const entryMessage = (e: FormatEntry): Message => ({
-  id: e.id, seq: 0, meenoe_id: e.meenoe_id, decision_id: '', actor_id: e.actor_kind === 'agent' ? `agent:${e.user_id}` : e.user_id,
+  id: e.id, seq: 0, extensyv_id: e.extensyv_id, decision_id: '', actor_id: e.actor_kind === 'agent' ? `agent:${e.user_id}` : e.user_id,
   actor_kind: e.actor_kind, actor_name: e.name, iteration: 1, round: e.round, kind: e.kind as Message['kind'], content: e.content,
   metadata: {}, created_at: e.created_at,
 })
 const roundName = (spec: string | undefined, n: number) => (spec ? spec.replace(/^R\d+\s*/, '') : `R${n}`)
 
 /** The format's own thread: entries round by round, labelled from the format's spec. */
-function FormatThread({ m, v }: { m: Meenoe; v: FormatView }) {
+function FormatThread({ m, v }: { m: Extensyv; v: FormatView }) {
   const { t } = useTranslation()
   const working = useWorkingAgents()
   const nameOf = (uid: string) => m.participants.find((p) => p.user_id === uid)?.name ?? uid
@@ -200,7 +200,7 @@ function FormatThread({ m, v }: { m: Meenoe; v: FormatView }) {
         <h2 className="min-w-0 truncate text-base font-semibold text-fg" data-testid="decision-title">{formatLabel(m.format)}</h2>
         <FormatStateChip state={v.state} />
         <span className="min-w-0 flex-1 truncate text-sm text-muted">{t(`formats.produces.${m.format}`)}</span>
-        {done && <Link to={`/meenoes/${m.id}/outcome`} className="inline-flex items-center gap-1 text-sm font-medium text-fg hover:underline">{t('room.openOutcome')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></Link>}
+        {done && <Link to={`/extensyvs/${m.id}/outcome`} className="inline-flex items-center gap-1 text-sm font-medium text-fg hover:underline">{t('room.openOutcome')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></Link>}
       </header>
       <Rail steps={steps} title={t('room.format')} nameOf={nameOf} />
       <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-1 py-2 max-lg:max-h-[70vh]" data-testid="thread" aria-label={t('room.thread')} tabIndex={0} role="log">
@@ -226,12 +226,12 @@ export default function Room() {
   const qc = useQueryClient()
   const poll = usePollWhenOffline()
   const [params, setParams] = useSearchParams()
-  const meenoe = useMeenoe(id)
-  const formatMeenoe = !!meenoe.data && !isDecisionFormat(meenoe.data)
-  const fmt = useFormatView(id, formatMeenoe)
+  const extensyv = useExtensyv(id)
+  const formatExtensyv = !!extensyv.data && !isDecisionFormat(extensyv.data)
+  const fmt = useFormatView(id, formatExtensyv)
   const decisions = useQuery({ queryKey: ['decisions', id], queryFn: () => api.decisions(id), refetchInterval: poll })
   const wanted = params.get('d')
-  const selectedId = wanted ?? (formatMeenoe ? 'format' : decisions.data?.[0]?.id ?? '')
+  const selectedId = wanted ?? (formatExtensyv ? 'format' : decisions.data?.[0]?.id ?? '')
   const isFormatThread = selectedId === 'format'
   const decisionId = isFormatThread ? '' : selectedId
   const decision = useQuery({ queryKey: ['decision', decisionId], queryFn: () => api.decision(decisionId), enabled: !!decisionId, refetchInterval: poll })
@@ -264,12 +264,12 @@ export default function Room() {
   }, [count, messages.data, t])
   useEffect(() => { seen.current = 0 }, [selectedId])
 
-  const m = meenoe.data
+  const m = extensyv.data
   if (!m) return <ThreadSkeleton />
   if (m.status === 'setup' || m.status === 'locked') {
     return (
       <Panel>
-        <EmptyState icon={MessagesSquare} title={t('room.opensWhenStarted')}>{t(formatMeenoe ? 'room.opensFormatBody' : 'room.opensBody')}</EmptyState>
+        <EmptyState icon={MessagesSquare} title={t('room.opensWhenStarted')}>{t(formatExtensyv ? 'room.opensFormatBody' : 'room.opensBody')}</EmptyState>
       </Panel>
     )
   }
@@ -288,9 +288,9 @@ export default function Room() {
     <div className="grid gap-3 lg:h-full lg:min-h-[420px] lg:grid-cols-[12.5rem_minmax(0,1fr)_16.5rem] xl:grid-cols-[13.5rem_minmax(0,1fr)_17.5rem]">
       {/* threads: the format (if any) and the decisions */}
       <nav aria-label={t('room.threads')} className="min-w-0 lg:min-h-0 lg:overflow-y-auto">
-        <h2 className="mb-1 hidden px-1 text-xs font-medium text-muted lg:block">{formatMeenoe ? t('room.threads') : t('room.decisions')}</h2>
+        <h2 className="mb-1 hidden px-1 text-xs font-medium text-muted lg:block">{formatExtensyv ? t('room.threads') : t('room.decisions')}</h2>
         <ul className="scrollbar-none flex gap-2 overflow-x-auto lg:flex-col lg:gap-0.5 lg:overflow-visible">
-          {formatMeenoe && (
+          {formatExtensyv && (
             <li className="shrink-0 lg:shrink">
               <button
                 onClick={() => pick('format')} data-testid="thread-format" aria-current={isFormatThread ? 'true' : undefined}
@@ -406,7 +406,7 @@ export default function Room() {
 
       {/* controls, votes, agents, options */}
       <Panel className="min-w-0 lg:min-h-0 lg:overflow-y-auto">
-        {d && <Controls key={d.id} decision={d} meenoe={m} me={me} />}
+        {d && <Controls key={d.id} decision={d} extensyv={m} me={me} />}
         {d && voting && <VotesPanel d={d} nameOf={nameOf} />}
         <AgentsPanel m={m} d={d} me={me} />
         {d && (
@@ -434,7 +434,7 @@ export default function Room() {
         )}
         {!isFormatThread && (
           <section aria-labelledby="constraints-heading" className="border-t border-border">
-            <PanelHeader id="constraints-heading" title={t('meenoe.constraints')} />
+            <PanelHeader id="constraints-heading" title={t('extensyv.constraints')} />
             <ul className="divide-y divide-border text-sm text-fg">
               {m.constraints.map((c, i) => <li key={i} className="px-3 py-2">{c.label}</li>)}
               {m.constraints.length === 0 && <li className="px-3 py-2 text-muted">{t('room.none')}</li>}

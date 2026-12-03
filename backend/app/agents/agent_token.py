@@ -20,14 +20,14 @@ PREFIX = "magt1"
 @dataclass(frozen=True)
 class AgentScope:
     org_id: str
-    meenoe_id: str
+    extensyv_id: str
     decision_id: str
     user_id: str  # the principal this agent represents
     expires: int
 
 
 def _key(kid: str) -> bytes:
-    return hashlib.sha256(b"meenoe-agent-token|" + crypto.keyring().keys[kid]).digest()
+    return hashlib.sha256(b"extensyv-agent-token|" + crypto.keyring().keys[kid]).digest()
 
 
 def _b64(b: bytes) -> str:
@@ -38,9 +38,9 @@ def _unb64(s: str) -> bytes:
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
-def mint(org_id: str, meenoe_id: str, decision_id: str, user_id: str, ttl_seconds: int = 3600) -> str:
+def mint(org_id: str, extensyv_id: str, decision_id: str, user_id: str, ttl_seconds: int = 3600) -> str:
     ring = crypto.keyring()
-    body = _b64(json.dumps({"o": org_id, "m": meenoe_id, "d": decision_id, "u": user_id,
+    body = _b64(json.dumps({"o": org_id, "m": extensyv_id, "d": decision_id, "u": user_id,
                             "x": int(time.time()) + ttl_seconds}, separators=(",", ":")).encode())
     sig = _b64(hmac.new(_key(ring.active), f"{PREFIX}.{ring.active}.{body}".encode(), hashlib.sha256).digest())
     return f"{PREFIX}.{ring.active}.{body}.{sig}"

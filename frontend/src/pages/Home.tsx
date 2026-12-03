@@ -7,7 +7,7 @@ import {
 } from 'lucide-react'
 import { api, canCreateRole, useMe } from '../api/client'
 import {
-  useMeenoes, useMyActionItems, usePendingCards, usePendingCheckins, useTimeReturned, useTrustMe, useTrustPending,
+  useExtensyvs, useMyActionItems, usePendingCards, usePendingCheckins, useTimeReturned, useTrustMe, useTrustPending,
 } from '../api/queries'
 import {
   AvatarStack, Badge, Button, ButtonLink, DataTable, EmptyState, ErrorState, Input, PageHeader, Panel, PanelHeader, Progress,
@@ -15,9 +15,9 @@ import {
 } from '../components/ui'
 import { Tooltip } from '../components/ui/overlay'
 import { useBreadcrumbs } from '../components/shell/crumbs'
-import { MEENOE_STATUS_LABEL, formatLabel, fullDate, meenoeTone, num, pct } from '../lib/format'
-import { decidedCount, nextStep, whenLabel } from '../lib/meenoe'
-import type { ActionItem, CheckIn, Meenoe, PendingRating } from '../types'
+import { EXTENSYV_STATUS_LABEL, formatLabel, fullDate, extensyvTone, num, pct } from '../lib/format'
+import { decidedCount, nextStep, whenLabel } from '../lib/extensyv'
+import type { ActionItem, CheckIn, Extensyv, PendingRating } from '../types'
 import CalendarSuggestions from '../components/CalendarSuggestions'
 import { useTranslation } from 'react-i18next'
 
@@ -47,7 +47,7 @@ function WorkRow({ icon: Icon, kind, title, from, when, action, children, urgent
   )
 }
 
-function CheckinRow({ c, meenoeTitle }: { c: CheckIn; meenoeTitle?: string }) {
+function CheckinRow({ c, extensyvTitle }: { c: CheckIn; extensyvTitle?: string }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const toast = useToast()
@@ -70,7 +70,7 @@ function CheckinRow({ c, meenoeTitle }: { c: CheckIn; meenoeTitle?: string }) {
     <WorkRow
       icon={MessageCircleQuestionMark} kind={t('home.work.agentAsks')} urgent testid="work-checkin"
       title={<><span className="font-medium">{t('home.work.agentAsks')}:</span> {c.question}</>}
-      from={<>{c.decision_title ?? t('home.work.aDecision')}{meenoeTitle ? ` · ${meenoeTitle}` : ''}</>}
+      from={<>{c.decision_title ?? t('home.work.aDecision')}{extensyvTitle ? ` · ${extensyvTitle}` : ''}</>}
       when={c.expires_at ? <RelTime iso={c.expires_at} prefix={t('home.work.expires')} /> : <RelTime iso={c.asked_at} />}
     >
       <form
@@ -111,7 +111,7 @@ function RatingRow({ r }: { r: PendingRating }) {
     <WorkRow
       icon={Star} kind={t('home.work.rate')} testid="work-rating"
       title={<>{r.question} <span className="text-muted">— {r.decision_title}</span></>}
-      from={r.meenoe_title}
+      from={r.extensyv_title}
       when={r.requested_at ? <RelTime iso={r.requested_at} /> : undefined}
       action={
         <div role="group" aria-label={t('home.work.rateAria', { title: r.decision_title })} className="flex rounded-md border border-border-strong bg-panel shadow-panel">
@@ -150,7 +150,7 @@ function ActionRow({ a }: { a: ActionItem }) {
     <WorkRow
       icon={ListTodo} kind={t('home.work.action')} urgent={overdue} testid="work-action"
       title={a.title}
-      from={a.meenoe_title ?? t('home.work.action')}
+      from={a.extensyv_title ?? t('home.work.action')}
       when={a.due_date ? <span className={cn(overdue && 'font-medium text-fg')}>{overdue ? t('home.work.overdue') : t('home.work.due')}<RelTime iso={a.due_date} /></span> : t('home.work.noDue')}
       action={<Button size="sm" loading={done.isPending} onClick={() => done.mutate()}><CircleCheck aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('home.work.markDone')}</Button>}
     />
@@ -165,7 +165,7 @@ export default function Home() {
   const { t } = useTranslation()
   const me = useMe().data!
   const nav = useNavigate()
-  const meenoes = useMeenoes()
+  const extensyvs = useExtensyvs()
   const cards = usePendingCards()
   const checkins = usePendingCheckins()
   const actions = useMyActionItems('open')
@@ -175,7 +175,7 @@ export default function Home() {
   useBreadcrumbs([{ label: t('nav.home') }])
 
   const userId = me.user.id
-  const list = meenoes.data ?? []
+  const list = extensyvs.data ?? []
   const titleOf = (id: string) => list.find((m) => m.id === id)?.title
   const openCheckins = (checkins.data ?? []).filter((c) => c.status === 'pending' || c.status === 'defaulted')
   const unlocked = list.filter((m) => {
@@ -186,23 +186,23 @@ export default function Home() {
   const toRate = ratings.data?.ratings ?? []
   const pendingCards = cards.data ?? []
   const count = openCheckins.length + pendingCards.length + unlocked.length + dueActions.length + toRate.length
-  const loading = meenoes.isPending || cards.isPending
+  const loading = extensyvs.isPending || cards.isPending
   const active = list.filter((m) => m.status !== 'closed')
   const decided = list.reduce((n, m) => n + decidedCount(m), 0)
 
   const verdict = loading ? t('home.yourWork') : count === 0 ? t('home.nothing') : t('home.needs', { count })
 
-  const columns: Column<Meenoe>[] = [
+  const columns: Column<Extensyv>[] = [
     {
-      id: 'title', header: t('home.col.meenoe'), sort: (m) => m.title,
+      id: 'title', header: t('home.col.extensyv'), sort: (m) => m.title,
       cell: (m) => (
         <div className="min-w-0">
-          <Link to={`/meenoes/${m.id}`} className="block truncate font-medium text-fg hover:underline">{m.title}</Link>
+          <Link to={`/extensyvs/${m.id}`} className="block truncate font-medium text-fg hover:underline">{m.title}</Link>
           <span className="block truncate text-sm text-muted">{formatLabel(m.format)}</span>
         </div>
       ),
     },
-    { id: 'status', header: t('home.col.status'), width: '7.5rem', cell: (m) => <Badge tone={meenoeTone[m.status]}>{MEENOE_STATUS_LABEL[m.status]}</Badge> },
+    { id: 'status', header: t('home.col.status'), width: '7.5rem', cell: (m) => <Badge tone={extensyvTone[m.status]}>{EXTENSYV_STATUS_LABEL[m.status]}</Badge> },
     { id: 'progress', header: t('home.col.decisions'), width: '9rem', hideBelow: 'md', cell: (m) => <Progress value={decidedCount(m)} total={m.decision_summaries.length} /> },
     {
       id: 'next', header: t('home.col.next'), width: '13rem', hideBelow: 'sm',
@@ -227,23 +227,23 @@ export default function Home() {
       <Panel aria-labelledby="needs-you">
         <PanelHeader id="needs-you" title={t('home.needsYou')} action={count > 0 && <span className="text-sm text-muted tabular-nums">{t('home.items', { count })}</span>} />
         {loading && <SkeletonList rows={3} />}
-        {!loading && meenoes.error && <ErrorState error={meenoes.error} onRetry={() => meenoes.refetch()} />}
-        {!loading && !meenoes.error && count === 0 && (
+        {!loading && extensyvs.error && <ErrorState error={extensyvs.error} onRetry={() => extensyvs.refetch()} />}
+        {!loading && !extensyvs.error && count === 0 && (
           <EmptyState
             compact ghost title={t('home.clear')}
-            action={<ButtonLink to="/meenoes" size="sm">{t('home.browse')}</ButtonLink>}
+            action={<ButtonLink to="/extensyvs" size="sm">{t('home.browse')}</ButtonLink>}
           >
             {t('home.clearBody')}
           </EmptyState>
         )}
         {!loading && count > 0 && (
           <ul className="divide-y divide-border" data-testid="needs-you">
-            {openCheckins.map((c) => <CheckinRow key={c.id} c={c} meenoeTitle={titleOf(c.meenoe_id)} />)}
+            {openCheckins.map((c) => <CheckinRow key={c.id} c={c} extensyvTitle={titleOf(c.extensyv_id)} />)}
             {pendingCards.map((c) => (
               <WorkRow
                 key={c.id} icon={FileSignature} kind={t('home.work.card')} urgent testid="work-card"
                 title={<><span className="font-medium">{t('home.work.decide')}</span> {c.decision_title}</>}
-                from={<>{c.meenoe_title}{c.card_type === 'disagreement' && t('home.work.disagree')}</>}
+                from={<>{c.extensyv_title}{c.card_type === 'disagreement' && t('home.work.disagree')}</>}
                 when={<RelTime iso={c.shown_at} />}
                 action={<ButtonLink size="sm" variant="primary" to={`/inbox?item=card-${c.id}`}>{t('home.work.reviewCard')}</ButtonLink>}
               />
@@ -256,7 +256,7 @@ export default function Home() {
                   title={<><span className="font-medium">{p.configured ? t('home.work.lockMandate') : t('home.work.writeMandate')}</span> {t('home.work.forTitle', { title: m.title })}</>}
                   from={t('home.work.lockedOf', { locked: m.participants.filter((x) => x.locked).length, total: m.participants.length })}
                   when={<RelTime iso={m.start_time} prefix={t('home.work.locks')} />}
-                  action={<ButtonLink size="sm" to={`/meenoes/${m.id}/mandate`}>{p.configured ? t('home.work.reviewLock') : t('home.work.writeMandateBtn')}</ButtonLink>}
+                  action={<ButtonLink size="sm" to={`/extensyvs/${m.id}/mandate`}>{p.configured ? t('home.work.reviewLock') : t('home.work.writeMandateBtn')}</ButtonLink>}
                 />
               )
             })}
@@ -285,20 +285,20 @@ export default function Home() {
         <Stat label={t('home.stat.active')} value={num(active.length)} hint={t('home.stat.running', { count: active.filter((m) => m.status === 'running').length })} testid="stat-active" />
       </Panel>
 
-      <section aria-labelledby="active-meenoes">
+      <section aria-labelledby="active-extensyvs">
         <div className="mb-2 flex items-center justify-between">
-          <h2 id="active-meenoes" className="text-base font-semibold text-fg">{t('home.active')}</h2>
-          <Link to="/meenoes" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">{t('home.all')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></Link>
+          <h2 id="active-extensyvs" className="text-base font-semibold text-fg">{t('home.active')}</h2>
+          <Link to="/extensyvs" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">{t('home.all')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></Link>
         </div>
         <Panel>
           <DataTable
-            caption={t('home.stat.active')} columns={columns} rows={meenoes.data ? active.slice(0, 8) : undefined}
-            rowKey={(m) => m.id} rowTestId="meenoe-item" onOpen={(m) => nav(`/meenoes/${m.id}`)}
-            loading={meenoes.isPending} error={meenoes.error} onRetry={() => meenoes.refetch()}
+            caption={t('home.stat.active')} columns={columns} rows={extensyvs.data ? active.slice(0, 8) : undefined}
+            rowKey={(m) => m.id} rowTestId="extensyv-item" onOpen={(m) => nav(`/extensyvs/${m.id}`)}
+            loading={extensyvs.isPending} error={extensyvs.error} onRetry={() => extensyvs.refetch()}
             empty={
               <EmptyState
                 compact icon={Plus} title={t('home.noActive')}
-                action={canCreateRole(me.membership.role) && <ButtonLink to="/meenoes/new" variant="primary" size="sm">{t('shell.newMeenoe')}</ButtonLink>}
+                action={canCreateRole(me.membership.role) && <ButtonLink to="/extensyvs/new" variant="primary" size="sm">{t('shell.newExtensyv')}</ButtonLink>}
               >
                 {t('home.noActiveBody')}
               </EmptyState>

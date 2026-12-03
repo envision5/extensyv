@@ -8,7 +8,7 @@ import pytest
 from sqlmodel import select
 from app.db import session_scope
 from app.flows import engine, kinds, render, stations, templates
-from app.models import Document, Flow, FlowStep, LedgerEvent, Meenoe
+from app.models import Document, Flow, FlowStep, LedgerEvent, Extensyv
 from app.runtime import get_runtime
 from app.services import ledger
 from app.util import new_id, utcnow
@@ -16,17 +16,17 @@ from tests.conftest import h, lock_everyone_and_start, wait_card, wait_for
 def step(key, kind="draft_document", *, deps=(), owner="owner", params=None, title=None, due_days=7, locked=False):
     return {"key": key, "kind": kind, "title": title or key, "params": params or {}, "depends_on": list(deps),
             "owner": owner, "due_days": due_days, "locked": locked}
-def make_flow(org_id: str, meenoe_id: str, steps: list[dict], *, status: str = "active", owner_id: str = "alice",
+def make_flow(org_id: str, extensyv_id: str, steps: list[dict], *, status: str = "active", owner_id: str = "alice",
               decision_id: str | None = None) -> str:
     """Insert an accepted flow with these steps directly, as if the proposer had built it."""
     with session_scope() as s:
-        flow = Flow(org_id=org_id, meenoe_id=meenoe_id, decision_id=decision_id, anchor_ref=f"test:{new_id()}",
+        flow = Flow(org_id=org_id, extensyv_id=extensyv_id, decision_id=decision_id, anchor_ref=f"test:{new_id()}",
                     anchor_event_type="decision_made", anchor_event_hash="a" * 64, title="Test flow",
                     template_key="test", status=status)
         s.add(flow)
         s.flush()
         for st in steps:
-            s.add(FlowStep(org_id=org_id, flow_id=flow.id, meenoe_id=meenoe_id, key=st["key"], kind=st["kind"],
+            s.add(FlowStep(org_id=org_id, flow_id=flow.id, extensyv_id=extensyv_id, key=st["key"], kind=st["kind"],
                            title=st["title"], params={**st["params"], "due_days": st["due_days"]},
                            depends_on=st["depends_on"], owner_id=owner_id if st["owner"] == "owner" else st["owner"],
                            locked=st["locked"]))
@@ -46,9 +46,9 @@ def flow_status(flow_id: str) -> str:
     with session_scope() as s:
         return s.get(Flow, flow_id).status
 def ledger_types(client, mid: str) -> list[str]:
-    return [e["event_type"] for e in client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()]
+    return [e["event_type"] for e in client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()]
 @pytest.fixture
-def meenoe(client, demo, people):
+def extensyv(client, demo, people):
     return {"org": people["org_id"], "id": demo["id"], "demo": demo}
 class FakeHttp:
     """Stands in for httpx.AsyncClient in the webhook step."""
@@ -127,11 +127,11 @@ def test_the_proposer_adds_a_review_for_a_long_commitment():
     brief = {"template": {"steps": [{"key": "announce", "kind": "notify"}]},
              "decision": {"title": "T", "option": {"term_months": 24}}}
     change = stations.offline_change(brief)
-    assert [a.kind for a in change.add] == ["spawn_meenoe"] and change.add[0].depends_on == ["announce"]
+    assert [a.kind for a in change.add] == ["spawn_extensyv"] and change.add[0].depends_on == ["announce"]
     assert stations.offline_change({**brief, "decision": {"title": "T", "option": {"term_months": 3}}}).add == []
 # ----------------------------------------------------------------------------------------------- the engine
-def test_steps_run_in_dependency_order_and_pass_their_output_on(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [
+def test_steps_run_in_dependency_order_and_pass_their_output_on(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [
         step("summary", "draft_document", params={"purpose": "Summarize."}),
         step("announce", "notify", deps=("summary",), params={"to": ["owner"], "subject": "Hi",
                                                                "body": "{{steps.summary.body}}"}),
@@ -145,18 +145,18 @@ def test_steps_run_in_dependency_order_and_pass_their_output_on(client, meenoe):
     tick(utcnow() + timedelta(hours=2))  # time passes
     assert status_of(fid, "pause") == "done"
     wait_for(lambda: flow_status(fid) == "done", what="flow to finish")
-def test_a_step_waits_for_a_failed_dependency_and_the_flow_blocks(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [
+def test_a_step_waits_for_a_failed_dependency_and_the_flow_blocks(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [
         step("boom", "notify", params={"to": []}),  # nobody to tell: fails
         step("after", "draft_document", deps=("boom",), params={"purpose": "x"}),
     ])
     wait_status(fid, "boom", "failed")
     wait_for(lambda: flow_status(fid) == "blocked", what="flow to block")
     assert status_of(fid, "after") == "pending"
-    types = ledger_types(client, meenoe["id"])
+    types = ledger_types(client, extensyv["id"])
     assert "flow_step_failed" in types and "flow_blocked" in types
-def test_two_workers_cannot_claim_the_same_step(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("w", "wait", params={"days": 1})], status="proposed")
+def test_two_workers_cannot_claim_the_same_step(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("w", "wait", params={"days": 1})], status="proposed")
     with session_scope() as s:
         st = s.exec(select(FlowStep).where(FlowStep.flow_id == fid)).one()
         st.status = "ready"
@@ -171,9 +171,9 @@ def test_a_cycle_is_rejected_when_a_template_is_saved(client, people):
             "steps": [step("a", "wait", deps=("b",), params={"days": 1}), step("b", "wait", deps=("a",),
                                                                                 params={"days": 1})]}
     assert client.post("/api/flow-templates", json=body, headers=h("alice")).status_code == 422
-def test_retries_back_off_and_then_fail(client, meenoe, http):
+def test_retries_back_off_and_then_fail(client, extensyv, http):
     http.status = 500
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"})])
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"})])
     s1 = wait_status(fid, "call", "held")  # production_change is reserved: a person approves the exact step
     approver = s1.hold["approvers"][0]
     engine.release(s1.id, approver, "approve")
@@ -186,25 +186,25 @@ def test_retries_back_off_and_then_fail(client, meenoe, http):
         tick(when)
     final = steps_of(fid)["call"]
     assert final.status == "failed" and final.attempts == engine.MAX_ATTEMPTS
-def test_owner_constraints_apply_to_what_a_step_carries(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("pay", "notify", params={"to": ["owner"], "subject": "s", "body": "b",
+def test_owner_constraints_apply_to_what_a_step_carries(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("pay", "notify", params={"to": ["owner"], "subject": "s", "body": "b",
                                                                              "term_months": 60})])
     s = wait_status(fid, "pay", "failed")
     assert "constraint" in s.last_error.lower()
-def test_an_unfilled_placeholder_fails_the_step_with_a_reason(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("n", "notify", params={"to": ["owner"], "subject": "{{steps.nope.x}}"})])
+def test_an_unfilled_placeholder_fails_the_step_with_a_reason(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("n", "notify", params={"to": ["owner"], "subject": "{{steps.nope.x}}"})])
     assert "Cannot fill in" in wait_status(fid, "n", "failed").last_error
-def test_a_draft_that_cannot_be_written_fails_it_does_not_invent_text(client, meenoe, monkeypatch):
+def test_a_draft_that_cannot_be_written_fails_it_does_not_invent_text(client, extensyv, monkeypatch):
     async def broken(*_a, **_k):
         raise RuntimeError("model down")
     monkeypatch.setattr(stations, "draft", broken)
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("d", "draft_document", params={"purpose": "x"})])
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("d", "draft_document", params={"purpose": "x"})])
     wait_for(lambda: steps_of(fid)["d"].last_error, what="the failed attempt")  # it is ready again at once: wait for the attempt, not the status
     s = steps_of(fid)["d"]  # retried with backoff, never "done" with made-up text
     assert s.status == "ready" and "could not be written" in s.last_error and s.output == {}
 # ----------------------------------------------------------------------------------------------- the gate on steps
-def test_a_reserved_software_step_is_held_and_runs_only_after_the_exact_step_is_approved(client, meenoe, http):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x",
+def test_a_reserved_software_step_is_held_and_runs_only_after_the_exact_step_is_approved(client, extensyv, http):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x",
                                                                                "payload": {"n": 1}})])
     held = wait_status(fid, "call", "held")
     assert held.hold["classes"] == ["production_change"] and held.hold["modes"] == ["human_does", "human_authorizes"]
@@ -214,11 +214,11 @@ def test_a_reserved_software_step_is_held_and_runs_only_after_the_exact_step_is_
         engine.release(held.id, "bob", "approve")
     engine.release(held.id, "alice", "approve", "looks right")
     done = wait_status(fid, "call", "done")
-    assert len(http.calls) == 1 and http.calls[0]["headers"]["X-Meenoe-Idempotency-Key"] == f"{fid}:call"
+    assert len(http.calls) == 1 and http.calls[0]["headers"]["X-Extensyv-Idempotency-Key"] == f"{fid}:call"
     assert done.hold["approval"]["by"] == "alice"
-    assert "flow_step_held" in ledger_types(client, meenoe["id"]) and "flow_step_released" in ledger_types(client, meenoe["id"])
-def test_a_step_changed_after_approval_is_held_again(client, meenoe, http):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"})])
+    assert "flow_step_held" in ledger_types(client, extensyv["id"]) and "flow_step_released" in ledger_types(client, extensyv["id"])
+def test_a_step_changed_after_approval_is_held_again(client, extensyv, http):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"})])
     held = wait_status(fid, "call", "held")
     with session_scope() as s:  # approve, then someone edits the parameters before it runs
         st = s.get(FlowStep, held.id)
@@ -229,30 +229,30 @@ def test_a_step_changed_after_approval_is_held_again(client, meenoe, http):
         s.commit()
     wait_status(fid, "call", "held")
     assert http.calls == []
-def test_a_person_can_do_a_held_step_themselves_or_reject_it(client, meenoe, http):
-    f1 = make_flow(meenoe["org"], meenoe["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"}),
+def test_a_person_can_do_a_held_step_themselves_or_reject_it(client, extensyv, http):
+    f1 = make_flow(extensyv["org"], extensyv["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"}),
                                                  step("next", "wait", deps=("call",), params={"seconds": 1})])
     s1 = wait_status(f1, "call", "held")
     engine.release(s1.id, "alice", "did_it", "I rang them")
     assert status_of(f1, "call") == "done" and steps_of(f1)["call"].output["by_hand"] is True and http.calls == []
-    f2 = make_flow(meenoe["org"], meenoe["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"})])
+    f2 = make_flow(extensyv["org"], extensyv["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"})])
     s2 = wait_status(f2, "call", "held")
     engine.release(s2.id, "alice", "reject")
     assert status_of(f2, "call") == "cancelled"
     wait_for(lambda: flow_status(f2) == "blocked", what="rejected step to block the flow")
-def test_notify_is_held_only_when_someone_outside_is_told(client, meenoe):
-    inside = make_flow(meenoe["org"], meenoe["id"], [step("n", "notify", params={"to": ["bob", "bob@acme.example"],
+def test_notify_is_held_only_when_someone_outside_is_told(client, extensyv):
+    inside = make_flow(extensyv["org"], extensyv["id"], [step("n", "notify", params={"to": ["bob", "bob@acme.example"],
                                                                               "subject": "s", "body": "b"})])
     wait_status(inside, "n", "done")
-    outside = make_flow(meenoe["org"], meenoe["id"], [step("n", "notify", params={"to": ["vendor@elsewhere.example"],
+    outside = make_flow(extensyv["org"], extensyv["id"], [step("n", "notify", params={"to": ["vendor@elsewhere.example"],
                                                                                "subject": "s", "body": "b"})])
     held = wait_status(outside, "n", "held")
     assert held.hold["classes"] == ["send_external_message"] and held.hold["modes"] == ["human_does", "human_authorizes"]
     engine.release(held.id, "alice", "approve")
     done = wait_status(outside, "n", "done")
     assert done.output["outside"] == 1 and "vendor@elsewhere.example" not in str(done.output)
-def test_a_human_step_that_is_the_reserved_action_waits_for_a_person_and_never_runs_in_software(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [
+def test_a_human_step_that_is_the_reserved_action_waits_for_a_person_and_never_runs_in_software(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [
         step("pay", "action_item", params={"reserved_class": "authorize_payment", "detail": "Invoice 17"}),
         step("after", "wait", deps=("pay",), params={"seconds": 1})])
     s = wait_status(fid, "pay", "awaiting_human")
@@ -261,7 +261,7 @@ def test_a_human_step_that_is_the_reserved_action_waits_for_a_person_and_never_r
     time_travel = utcnow() + timedelta(days=30)
     tick(time_travel)
     assert status_of(fid, "pay") == "awaiting_human" and status_of(fid, "after") == "pending"  # nothing moved it
-    types = ledger_types(client, meenoe["id"])
+    types = ledger_types(client, extensyv["id"])
     assert "flow_step_held" in types and "flow_step_assigned" in types
     with pytest.raises(Exception, match="not yours"):
         engine.answer_step(s.id, "bob", "done")
@@ -270,85 +270,85 @@ def test_a_human_step_that_is_the_reserved_action_waits_for_a_person_and_never_r
     with session_scope() as s2:  # the task record was closed too
         from app.models import ActionItem
         assert s2.get(ActionItem, steps_of(fid)["pay"].output["action_item_id"]).status == "done"
-def test_finishing_the_task_in_the_tracker_screen_finishes_the_step(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("t", "tracker_ticket", title="Plan the work")])
+def test_finishing_the_task_in_the_tracker_screen_finishes_the_step(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("t", "tracker_ticket", title="Plan the work")])
     s = wait_status(fid, "t", "awaiting_human")
     item_id = s.output["action_item_id"]
     r = client.patch(f"/api/action-items/{item_id}", json={"status": "done"}, headers=h("alice"))
     assert r.status_code == 200, r.text
     wait_for(lambda: status_of(fid, "t") == "done", what="step to follow its task")
-def test_a_relaxed_class_lets_software_run_the_step(client, meenoe, http):
+def test_a_relaxed_class_lets_software_run_the_step(client, extensyv, http):
     assert client.post("/api/reserved/org", json={"relax_class_id": "production_change"}, headers=h("alice")).status_code == 201
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"})])
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("call", "webhook", params={"url": "https://hooks.internal.test/x"})])
     wait_status(fid, "call", "done")
     assert len(http.calls) == 1
-def test_a_personal_rule_holds_a_draft_for_that_person(client, meenoe):
+def test_a_personal_rule_holds_a_draft_for_that_person(client, extensyv):
     client.post("/api/reserved/mine", json={"rule": "Anything that mentions pricing must go past me"}, headers=h("alice"))
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("d", "draft_document", title="Draft the pricing note",
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("d", "draft_document", title="Draft the pricing note",
                                                        params={"purpose": "Explain the new pricing."})])
     held = wait_status(fid, "d", "held")
     assert held.hold["matches"][0]["source"] == "rule" and held.hold["approvers"] == ["alice"]
-def test_removing_a_list_entry_does_not_release_a_held_step(client, meenoe, http):
+def test_removing_a_list_entry_does_not_release_a_held_step(client, extensyv, http):
     entry = client.post("/api/reserved/mine", json={"rule": "Anything that mentions pricing must go past me"},
                         headers=h("alice")).json()
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("d", "draft_document", title="Draft the pricing note",
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("d", "draft_document", title="Draft the pricing note",
                                                        params={"purpose": "Explain the new pricing."})])
     wait_status(fid, "d", "held")
     assert client.delete(f"/api/reserved/mine/{entry['id']}", headers=h("alice")).status_code == 200
     tick(utcnow() + timedelta(hours=1))
     assert status_of(fid, "d") == "held"
-def test_a_floor_class_step_is_denied_not_held(client, meenoe):
+def test_a_floor_class_step_is_denied_not_held(client, extensyv):
     from app.reserved import capabilities
     capabilities.register("test.flow_decide", ["decide"])
     from app.reserved import gate
-    r = asyncio.run(gate.check("test.flow_decide", org_id=meenoe["org"], user_ids=["alice"], context="close it"))
+    r = asyncio.run(gate.check("test.flow_decide", org_id=extensyv["org"], user_ids=["alice"], context="close it"))
     assert r.status == gate.DENIED
 # ----------------------------------------------------------------------------------------------- other kinds
-def test_check_approval_publish_and_spawn(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [
+def test_check_approval_publish_and_spawn(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [
         step("review", "approval", owner="carol", params={"role": "legal"}, title="Legal looks it over"),
-        step("file", "publish_minutes", deps=("review",), params={"visibility": "meenoe"}),
+        step("file", "publish_minutes", deps=("review",), params={"visibility": "extensyv"}),
         step("did_it_work", "check", deps=("file",), params={"question": "Did it work?"}),
-        step("again", "spawn_meenoe", deps=("did_it_work",), params={"title": "Review it", "objective": "Still right?",
+        step("again", "spawn_extensyv", deps=("did_it_work",), params={"title": "Review it", "objective": "Still right?",
                                                                       "in_days": 14}),
     ])
     s = wait_status(fid, "review", "awaiting_human")
     with pytest.raises(Exception, match="not yours"):
-        engine.answer_step(s.id, "alice", "approve")  # the Meenoe owner is not the legal role
+        engine.answer_step(s.id, "alice", "approve")  # the Extensyv owner is not the legal role
     engine.answer_step(s.id, "carol", "approve", "fine by me")
     wait_status(fid, "did_it_work", "awaiting_human")
     with session_scope() as s2:
-        docs = s2.exec(select(Document).where(Document.meenoe_id == meenoe["id"])).all()
+        docs = s2.exec(select(Document).where(Document.extensyv_id == extensyv["id"])).all()
         assert any(d.filename.startswith("minutes-") for d in docs)
     engine.answer_step(steps_of(fid)["did_it_work"].id, "alice", "no")  # "no" is recorded; the flow goes on
     done = wait_status(fid, "again", "done")
     with session_scope() as s3:
-        new = s3.get(Meenoe, done.output["meenoe_id"])
+        new = s3.get(Extensyv, done.output["extensyv_id"])
         assert new.title == "Review it" and new.status == "setup" and new.owner_id == "alice"
     assert steps_of(fid)["did_it_work"].output["answer"] == "no"
-def test_a_rejected_approval_fails_the_step(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("review", "approval", owner="carol", params={"role": "legal"})])
+def test_a_rejected_approval_fails_the_step(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("review", "approval", owner="carol", params={"role": "legal"})])
     s = wait_status(fid, "review", "awaiting_human")
     engine.answer_step(s.id, "carol", "reject")
     assert status_of(fid, "review") == "failed"
     wait_for(lambda: flow_status(fid) == "blocked", what="flow to block")
     engine.retry_step(s.id, "alice")
     assert status_of(fid, "review") in ("ready", "running", "awaiting_human")
-def test_calendar_event_without_a_calendar_becomes_a_task(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("kick", "calendar_event", params={"minutes": 30})])
+def test_calendar_event_without_a_calendar_becomes_a_task(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("kick", "calendar_event", params={"minutes": 30})])
     s = wait_status(fid, "kick", "awaiting_human")
     assert "no calendar" in s.output["fallback"]
-def test_the_owner_can_skip_a_step_and_it_is_ledgered(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("a", "check", params={"question": "?"}),
+def test_the_owner_can_skip_a_step_and_it_is_ledgered(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("a", "check", params={"question": "?"}),
                                                   step("b", "wait", deps=("a",), params={"seconds": 1})])
     s = wait_status(fid, "a", "awaiting_human")
     with pytest.raises(Exception, match="owner or the decider"):
         engine.skip_step(s.id, "bob")
     engine.skip_step(s.id, "alice")
     wait_for(lambda: (tick(utcnow() + timedelta(minutes=10)), status_of(fid, "b") == "done")[1], what="the next step to finish")
-    assert "flow_step_skipped" in ledger_types(client, meenoe["id"])
-def test_overdue_tasks_are_flagged_once(client, meenoe):
-    fid = make_flow(meenoe["org"], meenoe["id"], [step("a", "action_item", due_days=1)])
+    assert "flow_step_skipped" in ledger_types(client, extensyv["id"])
+def test_overdue_tasks_are_flagged_once(client, extensyv):
+    fid = make_flow(extensyv["org"], extensyv["id"], [step("a", "action_item", due_days=1)])
     wait_status(fid, "a", "awaiting_human")
     seen = []
     from app.services import hooks
@@ -357,54 +357,54 @@ def test_overdue_tasks_are_flagged_once(client, meenoe):
     tick(utcnow() + timedelta(days=4))
     assert len(seen) == 1 and steps_of(fid)["a"].wake.get("overdue")
 # ----------------------------------------------------------------------------------------------- proposing
-def test_an_outcome_gets_an_auto_accepted_flow_that_names_the_event_that_authorized_it(client, meenoe):
-    ev = ledger.record(meenoe["id"], "outcome_approved", "alice", {"outcome_id": "o1", "kind": "retro"})
-    fid = engine.request_for_outcome(meenoe["id"])
-    assert fid and engine.request_for_outcome(meenoe["id"]) is None  # one flow per authorizing event
+def test_an_outcome_gets_an_auto_accepted_flow_that_names_the_event_that_authorized_it(client, extensyv):
+    ev = ledger.record(extensyv["id"], "outcome_approved", "alice", {"outcome_id": "o1", "kind": "retro"})
+    fid = engine.request_for_outcome(extensyv["id"])
+    assert fid and engine.request_for_outcome(extensyv["id"]) is None  # one flow per authorizing event
     wait_for(lambda: flow_status(fid) in ("active", "done"), what="flow to be proposed and accepted")
     with session_scope() as s:
         f = s.get(Flow, fid)
         assert f.template_key == "outcome_followup" and f.accepted_by == "system:auto"
         assert f.anchor_event_hash == ev.hash
-    events = client.get(f"/api/meenoes/{meenoe['id']}/ledger", headers=h("alice")).json()
+    events = client.get(f"/api/extensyvs/{extensyv['id']}/ledger", headers=h("alice")).json()
     flow_events = [e for e in events if e["event_type"].startswith("flow_")]
     assert flow_events and all(e["payload"]["anchor"] == ev.hash for e in flow_events)
     accepted = next(e for e in flow_events if e["event_type"] == "flow_accepted")
     assert accepted["payload"]["auto"] is True
-    assert client.get(f"/api/meenoes/{meenoe['id']}/ledger/verify", headers=h("alice")).json()["ok"] is True
-def test_a_proposer_that_cannot_answer_abstains_and_says_so(client, meenoe):
-    ledger.record(meenoe["id"], "outcome_approved", "alice", {"outcome_id": "o1", "kind": "retro"})
+    assert client.get(f"/api/extensyvs/{extensyv['id']}/ledger/verify", headers=h("alice")).json()["ok"] is True
+def test_a_proposer_that_cannot_answer_abstains_and_says_so(client, extensyv):
+    ledger.record(extensyv["id"], "outcome_approved", "alice", {"outcome_id": "o1", "kind": "retro"})
     class Broken:
         async def structured(self, **_):
             raise RuntimeError("model down")
     with session_scope() as s:
-        fid = engine._request(f"outcome:{meenoe['id']}:x", meenoe["id"], None, "outcome_approved", "b" * 64, meenoe["org"])
+        fid = engine._request(f"outcome:{extensyv['id']}:x", extensyv["id"], None, "outcome_approved", "b" * 64, extensyv["org"])
     asyncio.run(engine.build_proposal(SimpleNamespace(llm=Broken()), fid))
     with session_scope() as s:
         f = s.get(Flow, fid)
         assert f.meta["proposer"]["status"] == "abstained" and f.status in ("proposed", "active")
-    assert "flow_proposer_abstained" in ledger_types(client, meenoe["id"])
+    assert "flow_proposer_abstained" in ledger_types(client, extensyv["id"])
     assert steps_of(fid)  # the plain template is still there
-def test_a_broken_organization_template_rejects_the_flow_with_a_reason(client, meenoe):
+def test_a_broken_organization_template_rejects_the_flow_with_a_reason(client, extensyv):
     from app.models import FlowTemplate
     with session_scope() as s:
-        s.add(FlowTemplate(org_id=meenoe["org"], key="bad", name="Bad", trigger={"outcome_kind": ["retro"]},
+        s.add(FlowTemplate(org_id=extensyv["org"], key="bad", name="Bad", trigger={"outcome_kind": ["retro"]},
                            steps=[step("a", "teleport")], created_by="alice"))
         s.commit()
-    ledger.record(meenoe["id"], "outcome_approved", "alice", {"outcome_id": "o1", "kind": "retro"})
-    fid = engine.request_for_outcome(meenoe["id"])
+    ledger.record(extensyv["id"], "outcome_approved", "alice", {"outcome_id": "o1", "kind": "retro"})
+    fid = engine.request_for_outcome(extensyv["id"])
     wait_for(lambda: flow_status(fid) == "rejected", what="flow to be rejected")
     with session_scope() as s:
         assert "unknown kind" in s.get(Flow, fid).meta["error"]
-def test_switching_flows_off_for_an_organization_stops_new_ones(client, meenoe):
+def test_switching_flows_off_for_an_organization_stops_new_ones(client, extensyv):
     from app.models import Organization
     with session_scope() as s:
-        org = s.get(Organization, meenoe["org"])
+        org = s.get(Organization, extensyv["org"])
         org.settings = {**org.settings, "flows_enabled": False}
         s.add(org)
         s.commit()
-    ledger.record(meenoe["id"], "outcome_approved", "alice", {"outcome_id": "o1", "kind": "retro"})
-    assert engine.request_for_outcome(meenoe["id"]) is None
+    ledger.record(extensyv["id"], "outcome_approved", "alice", {"outcome_id": "o1", "kind": "retro"})
+    assert engine.request_for_outcome(extensyv["id"]) is None
 # ----------------------------------------------------------------------------------------------- a decision, end to end
 def decide_acme(client, demo) -> dict:
     mid, did = demo["id"], demo["decisions"]["Acme renewal"]["id"]
@@ -418,14 +418,14 @@ def decide_acme(client, demo) -> dict:
 def test_a_decided_decision_gets_a_vendor_flow_that_people_and_software_finish_together(client, demo, people):
     d = decide_acme(client, demo)
     mid = d["mid"]
-    fid = wait_for(lambda: next((f["id"] for f in client.get(f"/api/meenoes/{mid}/flows", headers=h("bob")).json()
+    fid = wait_for(lambda: next((f["id"] for f in client.get(f"/api/extensyvs/{mid}/flows", headers=h("bob")).json()
                                  if f["status"] == "proposed"), None), what="a proposed flow")
     flow = client.get(f"/api/flows/{fid}", headers=h("bob")).json()
     assert flow["template"] == "vendor_approval" and flow["can_steer"] is False
     by_key = {x["key"]: x for x in flow["steps"]}
     assert by_key["sign"]["locked"] and by_key["legal"]["owner_id"] == "carol"
     # the flow names the ledger event that authorized it
-    made = next(e for e in client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()
+    made = next(e for e in client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()
                 if e["event_type"] == "decision_made" and e["decision_id"] == d["did"])
     assert flow["anchor"] == {"event": "decision_made", "hash": made["hash"]}
     # only the owner or the decider may accept, edit or reject it
@@ -462,11 +462,11 @@ def test_a_decided_decision_gets_a_vendor_flow_that_people_and_software_finish_t
     tick(utcnow() + timedelta(days=91))
     review = wait_status(fid, "review", "done")
     wait_for(lambda: flow_status(fid) == "done", what="the flow to finish")
-    # the follow-up Meenoe exists and the people still have to confirm their own mandates
-    mine = client.get(f"/api/meenoes/{review.output['meenoe_id']}", headers=h("bob")).json()
+    # the follow-up Extensyv exists and the people still have to confirm their own mandates
+    mine = client.get(f"/api/extensyvs/{review.output['extensyv_id']}", headers=h("bob")).json()
     assert mine["title"].startswith("90-day review") and mine["status"] == "setup"
     # the ledger tells the whole story, every flow event points at the decision, and the chain still verifies
-    events = client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()
+    events = client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()
     flow_events = [e for e in events if e["event_type"].startswith("flow_")]
     assert {e["payload"]["anchor"] for e in flow_events} == {made["hash"]}
     types = {e["event_type"] for e in flow_events}
@@ -474,18 +474,18 @@ def test_a_decided_decision_gets_a_vendor_flow_that_people_and_software_finish_t
                    "flow_step_assigned", "flow_completed", "flow_step_removed", "flow_step_edited"):
         assert needed in types, needed
     assert "PO 4471" not in str(events)  # a person's note is sealed, never plain in the ledger
-    assert client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("alice")).json()["ok"] is True
+    assert client.get(f"/api/extensyvs/{mid}/ledger/verify", headers=h("alice")).json()["ok"] is True
     stats = client.get("/api/flows/insights", headers=h("dana")).json()
     assert stats["flows"]["by_status"]["done"] == 1 and stats["templates"][0]["completion_rate"] == 1.0
     assert client.get("/api/flows/insights", headers=h("bob")).status_code == 403
 def test_a_rejected_proposal_stops_there(client, demo, people):
     d = decide_acme(client, demo)
-    fid = wait_for(lambda: next((f["id"] for f in client.get(f"/api/meenoes/{d['mid']}/flows", headers=h("alice")).json()
+    fid = wait_for(lambda: next((f["id"] for f in client.get(f"/api/extensyvs/{d['mid']}/flows", headers=h("alice")).json()
                                  if f["status"] == "proposed"), None), what="a proposed flow")
     assert client.post(f"/api/flows/{fid}/reject", headers=h("alice")).status_code == 200
     tick(utcnow() + timedelta(days=1))
     assert all(x.status == "pending" for x in steps_of(fid).values())
-def test_flows_are_private_to_the_meenoe_and_templates_to_admins(client, demo, people):
+def test_flows_are_private_to_the_extensyv_and_templates_to_admins(client, demo, people):
     fid = make_flow(people["org_id"], demo["id"], [step("a", "wait", params={"days": 1})])
     assert client.get(f"/api/flows/{fid}", headers=h("bob")).status_code == 200
     assert client.get(f"/api/flows/{new_id()}", headers=h("bob")).status_code == 404

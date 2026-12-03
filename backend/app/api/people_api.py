@@ -29,42 +29,42 @@ class GuestInviteIn(BaseModel):
     expires_in_days: int | None = Field(default=None, ge=1, le=365)
 
 
-@router.post("/api/meenoes/{meenoe_id}/guests", status_code=201)
-def invite_guest(meenoe_id: str, body: GuestInviteIn, request: Request, auth: Auth = Depends(auth_context),
+@router.post("/api/extensyvs/{extensyv_id}/guests", status_code=201)
+def invite_guest(extensyv_id: str, body: GuestInviteIn, request: Request, auth: Auth = Depends(auth_context),
                  s: Session = Depends(get_session)):
-    meenoe, _ = require_participant(s, meenoe_id, auth)
-    g = guests.invite_guest(s, auth, meenoe, email=body.email, name=body.name, authority_level=body.authority_level,
+    extensyv, _ = require_participant(s, extensyv_id, auth)
+    g = guests.invite_guest(s, auth, extensyv, email=body.email, name=body.name, authority_level=body.authority_level,
                             expires_in_days=body.expires_in_days, ip=ip_of(request))
     return guests.grant_out(g, s.get(User, g.user_id))
 
 
-@router.get("/api/meenoes/{meenoe_id}/guests")
-def list_guests(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+@router.get("/api/extensyvs/{extensyv_id}/guests")
+def list_guests(extensyv_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     if auth.is_guest:
         raise Forbidden("Guests cannot list guests")
-    require_reader(s, meenoe_id, auth)
-    return guests.list_guests(s, meenoe_id)
+    require_reader(s, extensyv_id, auth)
+    return guests.list_guests(s, extensyv_id)
 
 
-@router.delete("/api/meenoes/{meenoe_id}/guests/{user_id}")
-def revoke_guest(meenoe_id: str, user_id: str, request: Request, auth: Auth = Depends(auth_context),
+@router.delete("/api/extensyvs/{extensyv_id}/guests/{user_id}")
+def revoke_guest(extensyv_id: str, user_id: str, request: Request, auth: Auth = Depends(auth_context),
                  s: Session = Depends(get_session)):
-    from .deps import meenoe_in_org
-    meenoe = meenoe_in_org(s, meenoe_id, auth)  # admins may revoke without being a participant
-    g = guests.revoke_guest(s, auth, meenoe, user_id, ip=ip_of(request))
+    from .deps import extensyv_in_org
+    extensyv = extensyv_in_org(s, extensyv_id, auth)  # admins may revoke without being a participant
+    g = guests.revoke_guest(s, auth, extensyv, user_id, ip=ip_of(request))
     return guests.grant_out(g, s.get(User, g.user_id))
 
 
-@router.post("/api/meenoes/{meenoe_id}/guests/{user_id}/link")
-def resend_link(meenoe_id: str, user_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
-    meenoe, _ = require_participant(s, meenoe_id, auth)
-    if auth.is_guest or not (auth.user.id == meenoe.owner_id or auth.is_admin):
-        raise Forbidden("Only the Meenoe's owner or an organization admin can send guest links")
-    g = guests.live_grant(s, meenoe_id, user_id)
+@router.post("/api/extensyvs/{extensyv_id}/guests/{user_id}/link")
+def resend_link(extensyv_id: str, user_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    extensyv, _ = require_participant(s, extensyv_id, auth)
+    if auth.is_guest or not (auth.user.id == extensyv.owner_id or auth.is_admin):
+        raise Forbidden("Only the Extensyv's owner or an organization admin can send guest links")
+    g = guests.live_grant(s, extensyv_id, user_id)
     if g is None:
         from ..services.errors import NotFound
         raise NotFound("No active guest grant")
-    guests.send_magic_link(s, g, inviter=auth.user, meenoe=meenoe)
+    guests.send_magic_link(s, g, inviter=auth.user, extensyv=extensyv)
     return {"ok": True}
 
 
@@ -101,9 +101,9 @@ async def magic_login(request: Request, token: str | None = Query(None, max_leng
     issued = sessions.create(s, user.id, grant.org_id, method="magic", ip=ip_of(request),
                              user_agent=request.headers.get("user-agent"), absolute_hours=hours)
     audit.record(grant.org_id, "guest_login", user.id, target_id=user.id,
-                 payload={"method": "magic", "meenoe_id": grant.meenoe_id}, ip=ip_of(request))
+                 payload={"method": "magic", "extensyv_id": grant.extensyv_id}, ip=ip_of(request))
     metrics.logins.labels("magic", "ok").inc()
-    resp = RedirectResponse(f"/meenoes/{grant.meenoe_id}", status_code=303)
+    resp = RedirectResponse(f"/extensyvs/{grant.extensyv_id}", status_code=303)
     resp.set_cookie(st.cookie_name, issued.token, httponly=True, secure=st.secure_cookies, samesite="lax", path="/",
                     max_age=int(timedelta(hours=hours).total_seconds()))
     return resp
@@ -121,7 +121,7 @@ class FollowUpIn(BaseModel):
 
 
 def _allowed(s: Session, auth: Auth) -> set[str] | None:
-    return guests.allowed_meenoes(s, auth)
+    return guests.allowed_extensyvs(s, auth)
 
 
 @router.get("/api/trust/pending")
@@ -163,7 +163,7 @@ def trust_recompute(decision_id: str, auth: Auth = Depends(require_auditor), s: 
     if d is None:
         from ..services.errors import NotFound
         raise NotFound("Decision not found")
-    require_reader(s, d.meenoe_id, auth)
+    require_reader(s, d.extensyv_id, auth)
     o = trust.record_outcome(decision_id)
     if o is None:
         return JSONResponse({"detail": "The decision is still open"}, status_code=409)

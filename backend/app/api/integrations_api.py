@@ -27,7 +27,7 @@ from ..services.errors import Conflict, NotFound, ServiceError, Unauthorized
 from .deps import Auth, auth_context, ip_of, load_auth, rate_limit, require_admin, require_participant, runtime
 
 router = APIRouter(tags=["integrations"])
-log = logging.getLogger("meenoe.integrations")
+log = logging.getLogger("extensyv.integrations")
 
 
 class Upstream(ServiceError):
@@ -185,8 +185,8 @@ async def calendar_convert(body: ConvertIn, auth: Auth = Depends(auth_context), 
 class ImportIn(BaseModel):
     provider: Literal["google", "microsoft"]
     file_ids: list[str] = Field(min_length=1, max_length=20)
-    meenoe_id: str
-    visibility: str = Field(default="meenoe", max_length=40)  # private | meenoe | org (knowledge service)
+    extensyv_id: str
+    visibility: str = Field(default="extensyv", max_length=40)  # private | extensyv | org (knowledge service)
     export_as: Literal["text/plain", "application/pdf"] = "text/plain"
 
 
@@ -227,12 +227,12 @@ async def files_sources(auth: Auth = Depends(auth_context), s: Session = Depends
 
 @router.post("/api/integrations/files/import")
 async def files_import(body: ImportIn, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
-    require_participant(s, body.meenoe_id, auth)
+    require_participant(s, body.extensyv_id, auth)
     _files_allowed(s, auth, body.provider)
     _my_conn(s, auth, body.provider)
     try:
         results = await files.import_files(s, org_id=auth.org.id, user_id=auth.user.id, provider=body.provider,
-                                           file_ids=body.file_ids, meenoe_id=body.meenoe_id,
+                                           file_ids=body.file_ids, extensyv_id=body.extensyv_id,
                                            visibility=body.visibility, export_as=body.export_as)
     except NotConnected as e:
         raise _wrap(e) from e
@@ -349,6 +349,6 @@ async def teams_messages(request: Request, rt: Runtime = Depends(runtime)):
         out = await chat.handle_teams(rt, activity, claims)
     except ProviderError as e:
         log.warning("teams activity failed: %s", e)
-        out = teams.invoke_message("Meenoe could not reach Teams, try again.") if activity.get("type") == "invoke" \
+        out = teams.invoke_message("Extensyv could not reach Teams, try again.") if activity.get("type") == "invoke" \
             else None
     return JSONResponse(out) if out else Response(status_code=200)

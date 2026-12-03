@@ -11,7 +11,7 @@ from ..agents.schemas import ProposalOutput
 from .. import crypto
 from ..db import session_scope
 from ..events import hub
-from ..models import Decision, DeliberationMessage, Mandate, Meenoe
+from ..models import Decision, DeliberationMessage, Mandate, Extensyv
 from ..orchestrator import authority, constraints
 from ..orchestrator.authority import AuthorityError
 from . import ledger
@@ -19,7 +19,7 @@ from . import ledger
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime
 
-log = logging.getLogger("meenoe.messages")
+log = logging.getLogger("extensyv.messages")
 
 KIND_LABEL = {"position": "POSITION", "proposal": "PROPOSAL", "evidence": "EVIDENCE", "objection": "OBJECTION",
               "revision": "REVISION", "directive": "HUMAN", "convergence": "CONVERGENCE", "system": "SYSTEM"}
@@ -32,16 +32,16 @@ async def _persist(rt: "Runtime", msg: DeliberationMessage) -> DeliberationMessa
         s.commit()
     if msg.visible:
         await _mirror(rt, msg)
-    hub.publish({"type": "message", "decision_id": msg.decision_id, "message_id": msg.id}, msg.meenoe_id)
+    hub.publish({"type": "message", "decision_id": msg.decision_id, "message_id": msg.id}, msg.extensyv_id)
     return msg
 
 
 async def _mirror(rt: "Runtime", msg: DeliberationMessage) -> None:
     """Copy to the bus (SwarmChat). Failure is non-fatal: SQLite is the system of record for the room."""
     with session_scope() as s:
-        meenoe = s.get(Meenoe, msg.meenoe_id)
+        extensyv = s.get(Extensyv, msg.extensyv_id)
         decision = s.get(Decision, msg.decision_id)
-        channel_id, thread = (meenoe.channel_id if meenoe else None), (decision.thread_ref if decision else None)
+        channel_id, thread = (extensyv.channel_id if extensyv else None), (decision.thread_ref if decision else None)
     label = KIND_LABEL.get(msg.kind, msg.kind.upper())
     if msg.actor_kind == "human":
         label = f"HUMAN {label}" if msg.kind != "directive" else "HUMAN"
@@ -59,8 +59,8 @@ async def post_system(rt: "Runtime", decision_id: str, text: str, meta: dict[str
                       kind: str = "system", round: int = 0) -> DeliberationMessage:
     with session_scope() as s:
         d = s.get(Decision, decision_id)
-        meenoe_id, iteration = d.meenoe_id, d.iteration
-    msg = DeliberationMessage(meenoe_id=meenoe_id, decision_id=decision_id, actor_id="system", actor_kind="system",
+        extensyv_id, iteration = d.extensyv_id, d.iteration
+    msg = DeliberationMessage(extensyv_id=extensyv_id, decision_id=decision_id, actor_id="system", actor_kind="system",
                               iteration=iteration, round=round, kind=kind, content=text, meta=meta or {})
     return await _persist(rt, msg)
 
@@ -69,7 +69,7 @@ async def store_sealed(rt: "Runtime", decision_id: str, user_id: str, out: Propo
     """Round-0 positions are stored but hidden until round 1 reveals them (nobody anchors on anyone)."""
     with session_scope() as s:
         d = s.get(Decision, decision_id)
-        msg = DeliberationMessage(meenoe_id=d.meenoe_id, decision_id=decision_id, actor_id=f"agent:{user_id}",
+        msg = DeliberationMessage(extensyv_id=d.extensyv_id, decision_id=decision_id, actor_id=f"agent:{user_id}",
                                   actor_kind="agent", iteration=d.iteration, round=round, kind="position",
                                   content=out.position, meta=out.model_dump(), visible=False)
         s.add(msg)
@@ -83,16 +83,16 @@ async def admit_agent(rt: "Runtime", *, decision_id: str, user_id: str, kind: st
     actor = f"agent:{user_id}"
     with session_scope() as s:
         decision = s.get(Decision, decision_id)
-        meenoe = s.get(Meenoe, decision.meenoe_id)
-        mandate = s.exec(_mandate_q(decision.meenoe_id, user_id)).first()
-        iteration, meenoe_id = decision.iteration, meenoe.id
-        cons = constraints.parse(meenoe.constraints)
+        extensyv = s.get(Extensyv, decision.extensyv_id)
+        mandate = s.exec(_mandate_q(decision.extensyv_id, user_id)).first()
+        iteration, extensyv_id = decision.iteration, extensyv.id
+        cons = constraints.parse(extensyv.constraints)
 
     # 1. authority
     try:
         authority.check_agent(decision, mandate, action)
     except AuthorityError as e:
-        ledger.record(meenoe_id, "authority_denied", actor, {"action": e.action, "reason": e.reason, "kind": kind},
+        ledger.record(extensyv_id, "authority_denied", actor, {"action": e.action, "reason": e.reason, "kind": kind},
                       decision_id)
         await post_system(rt, decision_id, f"Refused: {e.reason} ({actor} tried to {e.action}).",
                           {"refused": True, "actor": actor})
@@ -101,7 +101,7 @@ async def admit_agent(rt: "Runtime", *, decision_id: str, user_id: str, kind: st
     # 2. constraints, pre-admission. Only an amendment can introduce new terms.
     amended = meta.get("amended_option")
     if amended and not meta.get("synthesis"):  # only the decider's agent, in the synthesis step, may amend
-        ledger.record(meenoe_id, "authority_denied", actor,
+        ledger.record(extensyv_id, "authority_denied", actor,
                       {"action": "amend_option", "reason": "only the decider's agent may amend options in synthesis"},
                       decision_id)
         meta = {**meta, "amended_option": None}
@@ -110,7 +110,7 @@ async def admit_agent(rt: "Runtime", *, decision_id: str, user_id: str, kind: st
         violations = constraints.check_option(cons, amended)
         if violations:
             reasons = "; ".join(v.reason for v in violations)
-            ledger.record(meenoe_id, "constraint_rejected", actor,
+            ledger.record(extensyv_id, "constraint_rejected", actor,
                           {"kind": kind, "violations": [v.model_dump() for v in violations], "attempted": amended},
                           decision_id)
             await post_system(rt, decision_id,
@@ -123,15 +123,15 @@ async def admit_agent(rt: "Runtime", *, decision_id: str, user_id: str, kind: st
         ranking = [new_id] + [r for r in meta.get("ranking", []) if r != new_id]
         meta["ranking"] = ranking
 
-    msg = DeliberationMessage(meenoe_id=meenoe_id, decision_id=decision_id, actor_id=actor, actor_kind="agent",
+    msg = DeliberationMessage(extensyv_id=extensyv_id, decision_id=decision_id, actor_id=actor, actor_kind="agent",
                               iteration=iteration, round=round, kind=kind, content=content, meta=meta)
     return await _persist(rt, msg)
 
 
-def _mandate_q(meenoe_id: str, user_id: str):
+def _mandate_q(extensyv_id: str, user_id: str):
     from sqlmodel import select
 
-    return select(Mandate).where(Mandate.meenoe_id == meenoe_id, Mandate.user_id == user_id)
+    return select(Mandate).where(Mandate.extensyv_id == extensyv_id, Mandate.user_id == user_id)
 
 
 def _admit_amendment(decision_id: str, drafter: str, amended: dict) -> str:
@@ -150,8 +150,8 @@ def _admit_amendment(decision_id: str, drafter: str, amended: dict) -> str:
         d.options = options + [option]
         s.add(d)
         s.commit()
-        meenoe_id = d.meenoe_id
-    ledger.record(meenoe_id, "option_amended", f"agent:{drafter}", {"option": option}, decision_id)
+        extensyv_id = d.extensyv_id
+    ledger.record(extensyv_id, "option_amended", f"agent:{drafter}", {"option": option}, decision_id)
     return new_id
 
 
@@ -162,15 +162,15 @@ async def post_human(rt: "Runtime", *, user_id: str, decision_id: str, content: 
         raise ValueError(f"kind must be one of {sorted(HUMAN_KINDS)}")
     with session_scope() as s:
         decision = s.get(Decision, decision_id)
-        meenoe = s.get(Meenoe, decision.meenoe_id)
-        mandate = s.exec(_mandate_q(decision.meenoe_id, user_id)).first()
-        authority.check_intervene(user_id, meenoe, mandate)
-        msg = DeliberationMessage(meenoe_id=meenoe.id, decision_id=decision_id, actor_id=user_id, actor_kind="human",
+        extensyv = s.get(Extensyv, decision.extensyv_id)
+        mandate = s.exec(_mandate_q(decision.extensyv_id, user_id)).first()
+        authority.check_intervene(user_id, extensyv, mandate)
+        msg = DeliberationMessage(extensyv_id=extensyv.id, decision_id=decision_id, actor_id=user_id, actor_kind="human",
                                   iteration=decision.iteration + iteration_offset, round=0, kind=kind,
                                   content=content.strip(), meta=meta or {})
-        meenoe_id = meenoe.id
+        extensyv_id = extensyv.id
     stored = await _persist(rt, msg)
-    ledger.record(meenoe_id, "human_intervention", user_id, {"kind": kind, "content": crypto.seal(user_id, content.strip())}, decision_id)
+    ledger.record(extensyv_id, "human_intervention", user_id, {"kind": kind, "content": crypto.seal(user_id, content.strip())}, decision_id)
     return stored
 
 

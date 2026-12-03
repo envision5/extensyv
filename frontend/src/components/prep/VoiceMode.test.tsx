@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const question = { id: 'notes', topic: '', text: 'Anything else to read?', type: 'notes' as const, options: [], field: 'notes_extra', purpose: '', required: false, decision_id: '' }
 const session = (over: Partial<PrepSession> = {}): PrepSession => ({
-  id: 's1', meenoe_id: 'm1', status: 'answering', mode: 'voice', modes_used: ['voice'], plan_source: 'standard', plan_note: '', questions: [question], answers: {},
+  id: 's1', extensyv_id: 'm1', status: 'answering', mode: 'voice', modes_used: ['voice'], plan_source: 'standard', plan_note: '', questions: [question], answers: {},
   current: question, sources: [], transcript: [], draft: null, readback: null,
   mail: { enabled: false, connected: null, can_connect: [], count: 0 }, voice: { configured: true, notice_given: false }, ...over,
 })
@@ -110,14 +110,14 @@ describe('voice mode', () => {
 describe('mail in the wizard', () => {
   function renderWizard(s: PrepSession) {
     fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
-      if (path === '/api/meenoes/m1/prep' && (init?.method ?? 'GET') === 'GET') return json(s)
-      if (path === '/api/meenoes/m1/prep' && init?.method === 'PATCH') { const b = JSON.parse(String(init.body)); s = { ...s, mail: { ...s.mail, enabled: b.mail } }; return json(s) }
+      if (path === '/api/extensyvs/m1/prep' && (init?.method ?? 'GET') === 'GET') return json(s)
+      if (path === '/api/extensyvs/m1/prep' && init?.method === 'PATCH') { const b = JSON.parse(String(init.body)); s = { ...s, mail: { ...s.mail, enabled: b.mail } }; return json(s) }
       if (path === '/api/me/integrations/google') return json({ authorize_url: 'https://accounts.example.test/auth' })
       return json({ detail: 'not found' }, 404)
     })
     vi.stubGlobal('fetch', fetchMock)
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<QueryClientProvider client={qc}><PrepWizard meenoeId="m1" onConfirmed={() => {}} /></QueryClientProvider>)
+    render(<QueryClientProvider client={qc}><PrepWizard extensyvId="m1" onConfirmed={() => {}} /></QueryClientProvider>)
   }
   beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }))
   it('offers to connect mail with its own read-only permission, and never reads it until switched on', async () => {
@@ -127,7 +127,7 @@ describe('mail in the wizard', () => {
     await userEvent.click(screen.getByTestId('mail-connect-google'))
     await waitFor(() => expect(fetchMock.mock.calls.some(([p, init]) => p === '/api/me/integrations/google' && JSON.parse(String(init?.body)).mail === true)).toBe(true))
   })
-  it('lets the person switch mail on and off for this Meenoe', async () => {
+  it('lets the person switch mail on and off for this Extensyv', async () => {
     renderWizard(session({ mode: 'form', mail: { enabled: false, connected: 'google', can_connect: ['google'], count: 0 } }))
     await userEvent.click(await screen.findByTestId('mail-switch'))
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH' && JSON.parse(String(init.body)).mail === true)).toBe(true))

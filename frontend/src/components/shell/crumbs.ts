@@ -13,7 +13,7 @@ export function useBreadcrumbs(items: Crumb[] | null) {
   useEffect(() => {
     if (!items) return
     set(items)
-    document.title = [...items].reverse().map(text).filter(Boolean).concat('Meenoe').join(' · ')
+    document.title = [...items].reverse().map(text).filter(Boolean).concat('Extensyv').join(' · ')
     // the key captures everything that matters about `items`
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])

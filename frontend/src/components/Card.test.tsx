@@ -4,7 +4,7 @@ import Card from './Card'
 import type { CardView } from '../types'
 
 const base: CardView = {
-  id: 'c1', decision_id: 'd1', meenoe_id: 'm1', meenoe_title: 'Q4', decision_title: 'Acme renewal', user_id: 'alice',
+  id: 'c1', decision_id: 'd1', extensyv_id: 'm1', extensyv_title: 'Q4', decision_title: 'Acme renewal', user_id: 'alice',
   card_type: 'recommendation', status: 'pending', iteration: 1, shown_at: '2026-01-01T10:00:00Z', viewed_at: null,
   response: null, response_option_id: null, response_at: null, user_note: null, decision_status: 'converging',
   blockers: { a: [] },

@@ -1,4 +1,4 @@
-import type { Constraint, DecisionStatus, DecisionPhase, MeenoeStatus, Message, OrgRole } from '../types'
+import type { Constraint, DecisionStatus, DecisionPhase, ExtensyvStatus, Message, OrgRole } from '../types'
 import i18n, { locale } from '../i18n'
 
 /* ---------------------------------------------------------------- numbers & dates (locale-aware, Intl) */
@@ -80,12 +80,12 @@ export const initials = (name: string) =>
 /** Status tones. "accent" is reserved for the objection; everything else is a desaturated status color. */
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'accent'
 
-export const meenoeTone: Record<MeenoeStatus, Tone> = {
+export const extensyvTone: Record<ExtensyvStatus, Tone> = {
   setup: 'neutral', locked: 'neutral', running: 'info', closed: 'success',
 }
-export const MEENOE_STATUS_LABEL: Record<MeenoeStatus, string> = {
-  get setup() { return i18n.t('status.meenoe.setup') }, get locked() { return i18n.t('status.meenoe.locked') },
-  get running() { return i18n.t('status.meenoe.running') }, get closed() { return i18n.t('status.meenoe.closed') },
+export const EXTENSYV_STATUS_LABEL: Record<ExtensyvStatus, string> = {
+  get setup() { return i18n.t('status.extensyv.setup') }, get locked() { return i18n.t('status.extensyv.locked') },
+  get running() { return i18n.t('status.extensyv.running') }, get closed() { return i18n.t('status.extensyv.closed') },
 }
 export function decisionState(status: DecisionStatus, phase: DecisionPhase): { label: string; tone: Tone } {
   const l = (k: string) => i18n.t(`status.decision.${k}`)

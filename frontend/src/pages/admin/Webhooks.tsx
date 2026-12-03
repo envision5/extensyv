@@ -12,7 +12,7 @@ import { CopyButton } from './Sso'
 const KINDS: { value: WebhookKind; placeholder: string }[] = [
   { value: 'slack', placeholder: 'https://hooks.slack.com/services/…' },
   { value: 'teams', placeholder: 'https://….logic.azure.com/…' },
-  { value: 'generic', placeholder: 'https://example.com/meenoe-hook' },
+  { value: 'generic', placeholder: 'https://example.com/extensyv-hook' },
 ]
 const kindLabel = (k: WebhookKind) => i18n.t(`admin.webhooks.kindShort.${k}`)
 const eventLabel = (e: string) => i18n.t(`admin.webhooks.event.${e}`, { defaultValue: e })
@@ -155,7 +155,7 @@ export default function Webhooks() {
               <Button size="sm" variant="quiet" onClick={() => setCreated(null)}>{t('admin.done')}</Button>
             </div>
             <p className="mt-2 text-sm">
-              {t('admin.webhooks.verifyHeader')} <code>X-Meenoe-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;</code>{t('admin.webhooks.verifyOver')}{' '}
+              {t('admin.webhooks.verifyHeader')} <code>X-Extensyv-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;</code>{t('admin.webhooks.verifyOver')}{' '}
               <code>"&lt;t&gt;.&lt;raw body&gt;"</code>{t('admin.webhooks.verifyEnd')}
             </p>
           </Notice>

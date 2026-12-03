@@ -16,7 +16,7 @@ class ActionItem(SQLModel, table=True):
 
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str | None = Field(default=None, index=True)
     title: str
     detail: str = ""

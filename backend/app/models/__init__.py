@@ -16,7 +16,7 @@ from .identity import (
 )
 from .ledger import ChainHead, LedgerEvent
 from .mandate import Mandate
-from .meenoe import Meenoe
+from .extensyv import Extensyv
 from .message import DeliberationMessage
 from .ops import Counter, EmailOutbox, Job, Lease, LlmUsage
 from .secrets import OrgLlmConfig, UserKey, Webhook, WebhookDelivery
@@ -39,6 +39,6 @@ from .builtin import *  # noqa: F401,F403
 __all__ = ["ADMIN_ROLES", "ORG_ROLES", "AuditEvent", "AuthSession", "BusIdentity", "Card", "CardInquiry", "ChainHead",
            "Commitment", "Counter", "Decision", "DeliberationMessage", "EmailOutbox", "Identity", "Job", "Lease",
            "LedgerEvent", "LlmUsage",
-           "LoginState", "Mandate", "Meenoe", "Membership", "OrgLlmConfig", "Organization", "ScimGroup", "ScimToken",
+           "LoginState", "Mandate", "Extensyv", "Membership", "OrgLlmConfig", "Organization", "ScimGroup", "ScimToken",
            "Signoff", "UserKey", "Vote", "Webhook", "WebhookDelivery",
            "User"]

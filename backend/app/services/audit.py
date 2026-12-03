@@ -8,12 +8,12 @@ from typing import Any
 from sqlmodel import Session, func, select
 
 from ..db import session_scope
-from ..models import AuditEvent, Meenoe
+from ..models import AuditEvent, Extensyv
 from ..util import iso, to_utc, utcnow
 from . import chain
 
 PLATFORM = "platform"  # events that happen before an organization is known (e.g. a failed login)
-log = logging.getLogger("meenoe.audit")
+log = logging.getLogger("extensyv.audit")
 
 
 def _fields(ev: AuditEvent) -> dict[str, Any]:
@@ -72,40 +72,40 @@ def verify(s: Session, org_id: str) -> dict[str, Any]:
     return {"ok": reason is None, "events": walked.get("events", 0), "broken_at": broken,
             "head": None if broken else anchor["head"], "length": anchor["length"],
             "anchored": anchor["anchored"], "reason": reason,
-            "missing_meenoes": registry["missing"], "unregistered_meenoes": registry["unregistered"]}
+            "missing_extensyvs": registry["missing"], "unregistered_extensyvs": registry["unregistered"]}
 
 
-REGISTERED = ("meenoe_created", "meenoe_registered")
+REGISTERED = ("extensyv_created", "extensyv_registered")
 
 
 def check_registry(s: Session, org_id: str) -> dict[str, Any]:
-    """Cross-check the audit chain against the Meenoes that exist. Every Meenoe is registered here when it is created
+    """Cross-check the audit chain against the Extensyvs that exist. Every Extensyv is registered here when it is created
     (and purges are recorded here), so a ledger chain cannot be removed, or the audit chain wiped, without one side
-    contradicting the other. A Meenoe younger than the grace period may not be registered yet."""
+    contradicting the other. An Extensyv younger than the grace period may not be registered yet."""
     registered = set(s.exec(select(AuditEvent.target_id).where(AuditEvent.org_id == org_id,
                                                                AuditEvent.event_type.in_(REGISTERED))).all())
     # the latest of purged / purge_failed decides: a purge whose delete failed excuses nothing
     state: dict[str | None, str] = {}
     for target, kind in s.exec(select(AuditEvent.target_id, AuditEvent.event_type).where(
-            AuditEvent.org_id == org_id, AuditEvent.event_type.in_(("meenoe_purged", "meenoe_purge_failed")))
+            AuditEvent.org_id == org_id, AuditEvent.event_type.in_(("extensyv_purged", "extensyv_purge_failed")))
             .order_by(AuditEvent.seq)).all():
         state[target] = kind
-    purged = {t for t, kind in state.items() if kind == "meenoe_purged"}
-    existing = {m.id: m.created_at for m in s.exec(select(Meenoe).where(Meenoe.org_id == org_id)).all()}
+    purged = {t for t, kind in state.items() if kind == "extensyv_purged"}
+    existing = {m.id: m.created_at for m in s.exec(select(Extensyv).where(Extensyv.org_id == org_id)).all()}
     cutoff = utcnow() - timedelta(seconds=chain.REGISTRY_GRACE_SECONDS)
     missing = sorted(i for i in registered - purged - set(existing) if i)
     unregistered = sorted(i for i, made in existing.items() if i not in registered and to_utc(made) < cutoff)
-    reason = "meenoe_removed" if missing else "unregistered" if unregistered else None
+    reason = "extensyv_removed" if missing else "unregistered" if unregistered else None
     return {"reason": reason, "missing": missing, "unregistered": unregistered}
 
 
-def register_missing_meenoes() -> int:
-    """Register, once and explicitly, the Meenoes created before the registry existed. Returns how many."""
+def register_missing_extensyvs() -> int:
+    """Register, once and explicitly, the Extensyvs created before the registry existed. Returns how many."""
     with session_scope() as s:
         registered = set(s.exec(select(AuditEvent.target_id).where(AuditEvent.event_type.in_(REGISTERED))).all())
-        todo = [(m.id, m.org_id, m.owner_id) for m in s.exec(select(Meenoe)).all() if m.id not in registered]
-    for meenoe_id, org_id, owner_id in todo:
-        record(org_id, "meenoe_registered", owner_id, target_id=meenoe_id)
+        todo = [(m.id, m.org_id, m.owner_id) for m in s.exec(select(Extensyv)).all() if m.id not in registered]
+    for extensyv_id, org_id, owner_id in todo:
+        record(org_id, "extensyv_registered", owner_id, target_id=extensyv_id)
     return len(todo)
 
 def event_out(ev: AuditEvent, names: dict[str, str]) -> dict[str, Any]:

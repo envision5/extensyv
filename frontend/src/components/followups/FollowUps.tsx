@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { FileSignature, GraduationCap, ListChecks, Plus, Vote } from 'lucide-react'
 import { api, useMyId } from '../../api/client'
 import { usePollWhenOffline } from '../../api/live'
-import type { Meenoe } from '../../types'
+import type { Extensyv } from '../../types'
 import {
   Button, EmptyState, ErrorState, Menu, MenuContent, MenuItem, MenuTrigger, Panel, PanelHeader, SkeletonList,
 } from '../ui'
@@ -14,16 +14,16 @@ import { CourseDialog } from './CourseAuthoring'
 import { PollCard, PollDialog } from './Polls'
 import { SignatureCard, SignatureDialog } from './Signatures'
 type Dlg = 'poll' | 'course' | 'signature' | null
-/** The Follow-ups tab of a Meenoe: polls, courses and documents to sign, with what the owner can add. */
-export function MeenoeFollowUps({ meenoe }: { meenoe: Meenoe }) {
+/** The Follow-ups tab of an Extensyv: polls, courses and documents to sign, with what the owner can add. */
+export function ExtensyvFollowUps({ extensyv }: { extensyv: Extensyv }) {
   const { t } = useTranslation()
   const me = useMyId()
   const poll = usePollWhenOffline(8000)
   const [dlg, setDlg] = useState<Dlg>(null)
-  const q = useQuery({ queryKey: ['followups', meenoe.id], queryFn: () => api.followups(meenoe.id), refetchInterval: poll === false ? 30_000 : poll })
-  const isOwner = meenoe.owner_id === me
-  const people = meenoe.participants.map((p) => ({ id: p.user_id, name: p.name }))
-  const others = people.filter((p) => p.id !== meenoe.owner_id)
+  const q = useQuery({ queryKey: ['followups', extensyv.id], queryFn: () => api.followups(extensyv.id), refetchInterval: poll === false ? 30_000 : poll })
+  const isOwner = extensyv.owner_id === me
+  const people = extensyv.participants.map((p) => ({ id: p.user_id, name: p.name }))
+  const others = people.filter((p) => p.id !== extensyv.owner_id)
   const add = q.data?.can_create && (
     <Menu>
       <MenuTrigger asChild><Button size="sm" variant="primary" data-testid="new-followup"><Plus aria-hidden className="h-4 w-4" strokeWidth={1.75} />{t('followups.create.menu')}</Button></MenuTrigger>
@@ -48,12 +48,12 @@ export function MeenoeFollowUps({ meenoe }: { meenoe: Meenoe }) {
         {add}
       </div>
       {none && <Panel><EmptyState icon={ListChecks} title={t('followups.empty')}>{isOwner ? t('followups.emptyBody') : t('followups.emptyViewer')}</EmptyState></Panel>}
-      {section(t('followups.section.polls'), d.polls.length, d.polls.map((p) => <PollCard key={p.id} poll={p} meenoeId={meenoe.id} isOwner={isOwner} />), 'polls')}
-      {section(t('followups.section.courses'), d.courses.length, d.courses.map((c) => <CourseCard key={c.id} course={c} meenoeId={meenoe.id} />), 'courses')}
-      {section(t('followups.section.signatures'), d.signatures.length, d.signatures.map((r) => <SignatureCard key={r.id} r={r} meenoeId={meenoe.id} isOwner={isOwner} />), 'signatures')}
-      {dlg === 'poll' && <PollDialog open onClose={() => setDlg(null)} meenoeId={meenoe.id} people={people} />}
-      {dlg === 'course' && <CourseDialog open onClose={() => setDlg(null)} meenoeId={meenoe.id} people={others} />}
-      {dlg === 'signature' && <SignatureDialog open onClose={() => setDlg(null)} meenoeId={meenoe.id} people={people} />}
+      {section(t('followups.section.polls'), d.polls.length, d.polls.map((p) => <PollCard key={p.id} poll={p} extensyvId={extensyv.id} isOwner={isOwner} />), 'polls')}
+      {section(t('followups.section.courses'), d.courses.length, d.courses.map((c) => <CourseCard key={c.id} course={c} extensyvId={extensyv.id} />), 'courses')}
+      {section(t('followups.section.signatures'), d.signatures.length, d.signatures.map((r) => <SignatureCard key={r.id} r={r} extensyvId={extensyv.id} isOwner={isOwner} />), 'signatures')}
+      {dlg === 'poll' && <PollDialog open onClose={() => setDlg(null)} extensyvId={extensyv.id} people={people} />}
+      {dlg === 'course' && <CourseDialog open onClose={() => setDlg(null)} extensyvId={extensyv.id} people={others} />}
+      {dlg === 'signature' && <SignatureDialog open onClose={() => setDlg(null)} extensyvId={extensyv.id} people={people} />}
     </div>
   )
 }
@@ -72,10 +72,10 @@ export function FollowUpsWaiting() {
     <Panel className="mb-4" data-testid="followups-waiting">
       <PanelHeader title={t('followups.waiting.title')} />
       <ul className="divide-y divide-border">
-        {d.polls.map((p) => row(`p${p.id}`, `/meenoes/${p.meenoe_id}/followups`, t('followups.waiting.poll', { title: p.title }), p.meenoe_title))}
-        {d.signatures.map((r) => row(`s${r.id}`, `/meenoes/${r.meenoe_id}/followups`, t('followups.waiting.signature', { title: r.title }), r.meenoe_title))}
-        {d.courses.map((c) => row(`c${c.id}`, `/meenoes/${c.meenoe_id}/followups`, t('followups.waiting.course', { title: c.title }), c.meenoe_title))}
-        {d.grading.map((g) => row(`g${g.id}`, `/meenoes/${g.meenoe_id}/followups`, t('followups.waiting.grading', { count: g.count, title: g.title }), g.meenoe_title))}
+        {d.polls.map((p) => row(`p${p.id}`, `/extensyvs/${p.extensyv_id}/followups`, t('followups.waiting.poll', { title: p.title }), p.extensyv_title))}
+        {d.signatures.map((r) => row(`s${r.id}`, `/extensyvs/${r.extensyv_id}/followups`, t('followups.waiting.signature', { title: r.title }), r.extensyv_title))}
+        {d.courses.map((c) => row(`c${c.id}`, `/extensyvs/${c.extensyv_id}/followups`, t('followups.waiting.course', { title: c.title }), c.extensyv_title))}
+        {d.grading.map((g) => row(`g${g.id}`, `/extensyvs/${g.extensyv_id}/followups`, t('followups.waiting.grading', { count: g.count, title: g.title }), g.extensyv_title))}
       </ul>
     </Panel>
   )

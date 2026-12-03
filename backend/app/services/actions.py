@@ -11,7 +11,7 @@ from typing import Any
 from sqlmodel import Session
 
 from ..events import hub
-from ..models import ACTION_STATUSES, ActionItem, Meenoe
+from ..models import ACTION_STATUSES, ActionItem, Extensyv
 from ..util import iso, to_utc, utcnow
 from . import hooks, ledger
 from .errors import Invalid, NotFound
@@ -19,7 +19,7 @@ from .errors import Invalid, NotFound
 
 def out(item: ActionItem, names: dict[str, str] | None = None) -> dict[str, Any]:
     names = names or {}
-    return {"id": item.id, "meenoe_id": item.meenoe_id, "decision_id": item.decision_id, "title": item.title,
+    return {"id": item.id, "extensyv_id": item.extensyv_id, "decision_id": item.decision_id, "title": item.title,
             "detail": item.detail, "owner_id": item.owner_id, "owner_name": names.get(item.owner_id or ""),
             "due_date": iso(item.due_date), "status": item.status, "source": item.source,
             "proposed": bool(item.meta.get("proposed")), "created_by": item.created_by,
@@ -29,23 +29,23 @@ def out(item: ActionItem, names: dict[str, str] | None = None) -> dict[str, Any]
 
 
 def _changed(item: ActionItem, change: str, actor_id: str, payload: dict) -> None:
-    ledger.record(item.meenoe_id, f"action_item_{change}", actor_id, {"action_item_id": item.id, **payload},
+    ledger.record(item.extensyv_id, f"action_item_{change}", actor_id, {"action_item_id": item.id, **payload},
                   item.decision_id)
-    hub.publish({"type": "action_item_updated", "action_item_id": item.id}, item.meenoe_id)
+    hub.publish({"type": "action_item_updated", "action_item_id": item.id}, item.extensyv_id)
     hooks.emit("action_item_changed", item_id=item.id, change=change)
 
 
-def create(s: Session, *, meenoe_id: str, title: str, created_by: str, detail: str = "", owner_id: str | None = None,
+def create(s: Session, *, extensyv_id: str, title: str, created_by: str, detail: str = "", owner_id: str | None = None,
            due_date: datetime | None = None, decision_id: str | None = None, source: str = "human",
            proposed: bool = False, meta: dict | None = None) -> ActionItem:
     """Create an item. `proposed` items (usually from agents) wait for a human to accept them."""
-    meenoe = s.get(Meenoe, meenoe_id)
-    if meenoe is None:
-        raise NotFound("Meenoe not found")
+    extensyv = s.get(Extensyv, extensyv_id)
+    if extensyv is None:
+        raise NotFound("Extensyv not found")
     title = title.strip()
     if not title:
         raise Invalid("An action item needs a title")
-    item = ActionItem(org_id=meenoe.org_id, meenoe_id=meenoe_id, decision_id=decision_id, title=title[:300],
+    item = ActionItem(org_id=extensyv.org_id, extensyv_id=extensyv_id, decision_id=decision_id, title=title[:300],
                       detail=detail.strip()[:4000], owner_id=owner_id,
                       due_date=to_utc(due_date) if due_date else None, source=source, created_by=created_by,
                       meta={**(meta or {}), **({"proposed": True} if proposed else {})})
@@ -95,4 +95,4 @@ def set_external(s: Session, item_id: str, *, system: str, external_id: str | No
     item.external_system, item.external_id, item.external_url, item.sync_status = system, external_id, url, status
     s.add(item)
     s.commit()
-    hub.publish({"type": "action_item_updated", "action_item_id": item.id}, item.meenoe_id)
+    hub.publish({"type": "action_item_updated", "action_item_id": item.id}, item.extensyv_id)

@@ -31,7 +31,7 @@ def context() -> DeliberationContext:
         for u, m in MANDATES.items()
     }
     return DeliberationContext(
-        meenoe_id="m", title="Q4 Vendor Consolidation", objective="Decide which vendors to consolidate", agenda=[],
+        extensyv_id="m", title="Q4 Vendor Consolidation", objective="Decide which vendors to consolidate", agenda=[],
         constraints=parse(CONSTRAINTS), owner_id="alice", decision_id="d", decision_title=ACME["title"],
         decision_description=ACME["description"], decision_type="approval", decider_id="alice",
         deadline="2026-12-01T00:00:00Z", iteration=1, options=[Option(**o) for o in ACME["options"]],

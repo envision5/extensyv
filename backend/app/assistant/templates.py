@@ -1,11 +1,11 @@
-"""Saved drafts. A template holds what a Meenoe is made of (title, agenda, decisions, limits, people, format). It never holds a
+"""Saved drafts. A template holds what an Extensyv is made of (title, agenda, decisions, limits, people, format). It never holds a
 mandate: whoever uses it sets and locks their own. The same checks run when a template is saved and when a series is made, so
-what is stored is something `create_meenoe` accepts."""
+what is stored is something `create_extensyv` accepts."""
 from __future__ import annotations
 from typing import Any, Literal
 from pydantic import BaseModel, Field
 from sqlmodel import Session, or_, select
-from ..models import Membership, MeenoeTemplate
+from ..models import Membership, ExtensyvTemplate
 from ..orchestrator import constraints
 from ..schemas.api import DecisionCreate, InviteIn
 from ..services import audit, formats
@@ -28,7 +28,7 @@ def normalize(s: Session, org_id: str, owner_id: str, raw: dict[str, Any]) -> di
     try:
         body = TemplateBody.model_validate({k: v for k, v in raw.items() if k in TemplateBody.model_fields})
     except ValueError as e:
-        raise Invalid(f"The draft is not a valid Meenoe: {str(e)[:300]}") from e
+        raise Invalid(f"The draft is not a valid Extensyv: {str(e)[:300]}") from e
     if body.format not in formats.FORMATS:
         raise Invalid(f"format must be one of {list(formats.FORMATS)}")
     config = formats.validate_config(body.format, body.format_config, objective=body.objective, has_decisions=bool(body.decisions))
@@ -48,9 +48,9 @@ def normalize(s: Session, org_id: str, owner_id: str, raw: dict[str, Any]) -> di
     return {"title": body.title.strip(), "objective": body.objective.strip(), "agenda": [a.strip() for a in body.agenda if a.strip()],
             "format": body.format, "format_config": config, "duration_minutes": body.duration_minutes, "decisions": decisions,
             "invitees": invitees, "constraints": cons, "effort": body.effort}
-def _visible(t: MeenoeTemplate, org_id: str, user_id: str) -> bool:
+def _visible(t: ExtensyvTemplate, org_id: str, user_id: str) -> bool:
     return t.org_id == org_id and t.removed_at is None and (t.owner_id == user_id or t.shared)
-def out(t: MeenoeTemplate, viewer_id: str, with_draft: bool = False) -> dict[str, Any]:
+def out(t: ExtensyvTemplate, viewer_id: str, with_draft: bool = False) -> dict[str, Any]:
     d = t.draft or {}
     row = {"id": t.id, "name": t.name, "shared": t.shared, "owner_id": t.owner_id, "mine": t.owner_id == viewer_id,
            "title": d.get("title", ""), "format": d.get("format", "decision"), "decisions": len(d.get("decisions", [])),
@@ -59,12 +59,12 @@ def out(t: MeenoeTemplate, viewer_id: str, with_draft: bool = False) -> dict[str
         row["draft"] = d
     return row
 def listing(s: Session, org_id: str, user_id: str) -> list[dict[str, Any]]:
-    rows = s.exec(select(MeenoeTemplate).where(MeenoeTemplate.org_id == org_id, MeenoeTemplate.removed_at == None,  # noqa: E711
-                                               or_(MeenoeTemplate.owner_id == user_id, MeenoeTemplate.shared == True))  # noqa: E712
-                  .order_by(MeenoeTemplate.name)).all()
+    rows = s.exec(select(ExtensyvTemplate).where(ExtensyvTemplate.org_id == org_id, ExtensyvTemplate.removed_at == None,  # noqa: E711
+                                               or_(ExtensyvTemplate.owner_id == user_id, ExtensyvTemplate.shared == True))  # noqa: E712
+                  .order_by(ExtensyvTemplate.name)).all()
     return [out(t, user_id) for t in rows]
-def get(s: Session, org_id: str, user_id: str, template_id: str) -> MeenoeTemplate:
-    t = s.get(MeenoeTemplate, template_id)
+def get(s: Session, org_id: str, user_id: str, template_id: str) -> ExtensyvTemplate:
+    t = s.get(ExtensyvTemplate, template_id)
     if t is None or not _visible(t, org_id, user_id):
         raise NotFound("Template not found")
     return t
@@ -72,11 +72,11 @@ def create(s: Session, org_id: str, owner_id: str, name: str, draft: dict[str, A
     name = name.strip()
     if not name or len(name) > 120:
         raise Invalid("A template needs a name of up to 120 characters")
-    mine = s.exec(select(MeenoeTemplate).where(MeenoeTemplate.org_id == org_id, MeenoeTemplate.owner_id == owner_id,
-                                               MeenoeTemplate.removed_at == None)).all()  # noqa: E711
+    mine = s.exec(select(ExtensyvTemplate).where(ExtensyvTemplate.org_id == org_id, ExtensyvTemplate.owner_id == owner_id,
+                                               ExtensyvTemplate.removed_at == None)).all()  # noqa: E711
     if len(mine) >= MAX_PER_PERSON:
         raise Conflict(f"You can keep up to {MAX_PER_PERSON} templates")
-    t = MeenoeTemplate(org_id=org_id, owner_id=owner_id, name=name, shared=shared, draft=normalize(s, org_id, owner_id, draft))
+    t = ExtensyvTemplate(org_id=org_id, owner_id=owner_id, name=name, shared=shared, draft=normalize(s, org_id, owner_id, draft))
     s.add(t)
     s.commit()
     audit.record(org_id, "template_created", owner_id, target_id=t.id, payload={"shared": shared})

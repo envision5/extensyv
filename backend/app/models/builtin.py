@@ -1,5 +1,5 @@
 """Built-in follow-up actions (workstream: follow-ups): polls, courses with grading, and signature requests.
-Each one is created by the Meenoe owner (or by a flow step the owner accepted), is done by people, and is ledgered. Every
+Each one is created by the Extensyv owner (or by a flow step the owner accepted), is done by people, and is ledgered. Every
 table carries `org_id` (row-level security in PostgreSQL). Free text a person writes (a vote's reasons, grader feedback,
 a decline reason) is sealed with their key when it goes into the ledger; the rows here may hold it plainly because the
 purge and erasure paths in `services/privacy.py` remove it."""
@@ -18,11 +18,11 @@ ENROLLMENT_STATUSES = ("assigned", "in_progress", "awaiting_grade", "passed", "f
 REVEAL_MODES = ("after_submit", "after_pass", "after_close", "never")
 SIGNATURE_STATUSES = ("open", "completed", "declined", "expired", "cancelled")
 class Poll(SQLModel, table=True):
-    """A question put to named people of one Meenoe. Advisory: it never decides a decision."""
+    """A question put to named people of one Extensyv. Advisory: it never decides a decision."""
     __tablename__ = "polls"
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     flow_step_id: str | None = Field(default=None, index=True)  # set when a flow step created it
     title: str  # the question
     detail: str = ""
@@ -51,7 +51,7 @@ class PollVote(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("poll_id", "user_id", name="uq_poll_voter"),)
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     poll_id: str = Field(index=True)
     user_id: str = Field(index=True)
     choice: dict = json_field(dict)
@@ -60,12 +60,12 @@ class PollVote(SQLModel, table=True):
     cast_at: datetime = created_field()
     updated_at: datetime = created_field()
 class Course(SQLModel, table=True):
-    """Lessons plus an optional quiz, assigned to people of one Meenoe. Content is frozen when it is published, so a grade
+    """Lessons plus an optional quiz, assigned to people of one Extensyv. Content is frozen when it is published, so a grade
     always refers to the exact questions the learner saw (`content_hash`)."""
     __tablename__ = "courses"
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     flow_step_id: str | None = Field(default=None, index=True)
     title: str
     summary: str = ""
@@ -92,7 +92,7 @@ class CourseEnrollment(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("course_id", "user_id", name="uq_course_learner"),)
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     course_id: str = Field(index=True)
     user_id: str = Field(index=True)
     modules_done: list[str] = json_field(list)
@@ -111,7 +111,7 @@ class CourseAttempt(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("course_id", "user_id", "number", name="uq_course_attempt_number"),)
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     course_id: str = Field(index=True)
     user_id: str = Field(index=True)
     number: int = 1
@@ -135,7 +135,7 @@ class SignatureRequest(SQLModel, table=True):
     __tablename__ = "signature_requests"
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     flow_step_id: str | None = Field(default=None, index=True)
     title: str
     body: str = ""
@@ -156,7 +156,7 @@ class Signature(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("request_id", "user_id", name="uq_signature_signer"),)
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     request_id: str = Field(index=True)
     user_id: str = Field(index=True)
     action: str = "signed"  # signed | declined

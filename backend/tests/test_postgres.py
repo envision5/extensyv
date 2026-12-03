@@ -1,4 +1,4 @@
-"""Multi-process safety on PostgreSQL. Skipped unless MEENOE_TEST_DB_URL points at a PostgreSQL database.
+"""Multi-process safety on PostgreSQL. Skipped unless EXTENSYV_TEST_DB_URL points at a PostgreSQL database.
 
 These tests bypass the in-process lock so that only the database (advisory locks, SKIP LOCKED) keeps the hash
 chains and the job queue correct, which is the situation with several replicas.
@@ -12,19 +12,19 @@ import pytest
 
 from app import db
 from app.db import session_scope
-from app.models import Meenoe
+from app.models import Extensyv
 from app.orchestrator import jobs
 from app.services import chain, ledger
 from tests.conftest import PG_URL, reset_postgres
 
-pytestmark = pytest.mark.skipif(not PG_URL, reason="set MEENOE_TEST_DB_URL to a PostgreSQL URL")
+pytestmark = pytest.mark.skipif(not PG_URL, reason="set EXTENSYV_TEST_DB_URL to a PostgreSQL URL")
 
 
 @pytest.fixture
 def pg(people):
     with session_scope() as s:
         from datetime import datetime, timedelta, timezone
-        s.add(Meenoe(id="m-pg", org_id="acme-org", owner_id="alice", title="pg",
+        s.add(Extensyv(id="m-pg", org_id="acme-org", owner_id="alice", title="pg",
                      start_time=datetime.now(timezone.utc) + timedelta(days=30)))
         s.commit()
     return "m-pg"
@@ -80,4 +80,4 @@ def test_two_workers_never_claim_the_same_job(pg):
 def test_schema_comes_from_the_migrations(client):
     with db.get_engine().connect() as conn:
         from sqlalchemy import text
-        assert conn.execute(text("SELECT nextval('meenoe_global_seq')")).scalar_one() >= 1
+        assert conn.execute(text("SELECT nextval('extensyv_global_seq')")).scalar_one() >= 1

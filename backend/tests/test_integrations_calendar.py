@@ -35,18 +35,18 @@ def _gevent(eid: str, title: str, start: datetime, minutes: int, attendees: list
     return e
 
 
-def test_could_be_a_meenoe_scoring_explains_itself():
+def test_could_be_a_extensyv_scoring_explains_itself():
     start = datetime(2026, 12, 1, 9, tzinfo=UTC)
     standup = calendar._google_event(_gevent(
         "e1", "Weekly ops sync", start, 30, ["alice@acme.example", "bob@acme.example", "carol@acme.example"],
         "Agenda:\n- Vendor status\n- Decide the carrier", recurring=True))
     s = calendar.score(standup, {"acme.example"})
-    assert s["could_be_meenoe"] and s["score"] >= 80
+    assert s["could_be_extensyv"] and s["score"] >= 80
     assert any("3 attendees" in r for r in s["reasons"]) and "has an agenda" in s["reasons"]
     assert "recurring status/update meeting" in s["reasons"] and "30 min (60 or less)" in s["reasons"]
     lunch = calendar._google_event(_gevent("e2", "Lunch 1:1", start, 60, ["alice@acme.example", "bob@acme.example"]))
     low = calendar.score(lunch, {"acme.example"})
-    assert not low["could_be_meenoe"] and any("needs people in the room" in r for r in low["reasons"])
+    assert not low["could_be_extensyv"] and any("needs people in the room" in r for r in low["reasons"])
     workshop = calendar._google_event(_gevent("e3", "Planning", start, 180, ["a@acme.example", "b@acme.example",
                                                                             "c@partner.example"]))
     w = calendar.score(workshop, {"acme.example"})
@@ -91,8 +91,8 @@ def test_upcoming_meetings_and_convert_an_invite(client, people, fake):
     assert r.status_code == 200, r.text
     events = {e["event_id"]: e for e in r.json()}
     assert set(events) == {"g1", "g2"}  # all-day events are not meetings
-    assert events["g1"]["could_be_meenoe"] and events["g1"]["has_agenda"] and "agenda" in events["g1"]["reason"]
-    assert not events["g2"]["could_be_meenoe"]
+    assert events["g1"]["could_be_extensyv"] and events["g1"]["has_agenda"] and "agenda" in events["g1"]["reason"]
+    assert not events["g2"]["could_be_extensyv"]
     req = fake.find("GET", "calendars/primary/events")[0]
     assert req.url.params["singleEvents"] == "true" and req.headers["authorization"] == "Bearer access-1"
 
@@ -156,7 +156,7 @@ def test_live_meeting_request_books_a_free_slot(client, demo, fake):
     with session_scope() as s:
         connections.update_settings(s, ORG, "alice", {"calendar_provider": "google", "timezone": "UTC"})
     acme = demo["decisions"]["Acme renewal"]
-    hooks.emit("live_meeting_requested", meenoe_id=demo["id"], decision_id=acme["id"],
+    hooks.emit("live_meeting_requested", extensyv_id=demo["id"], decision_id=acme["id"],
                reason="The agents are split on the term length", suggested_minutes=30,
                attendee_ids=["alice", "bob", "carol"], agenda=["Term length", "Exit clause"])
     assert run_jobs() == 1
@@ -166,10 +166,10 @@ def test_live_meeting_request_books_a_free_slot(client, demo, fake):
     assert start >= win_start + timedelta(hours=26)  # after Bob's busy block
     assert start.weekday() < 5 and 9 <= start.hour < 17
     assert ev["summary"] == "Live discussion: Acme renewal" and "- Exit clause" in ev["description"]
-    assert f"http://localhost:5173/meenoes/{demo['id']}" in ev["description"]
+    assert f"http://localhost:5173/extensyvs/{demo['id']}" in ev["description"]
     assert sorted(a["email"] for a in ev["attendees"]) == seen["items"]
     assert seen["params"]["sendUpdates"] == "all" and seen["params"]["conferenceDataVersion"] == "1"
-    ledger = client.get(f"/api/meenoes/{demo['id']}/ledger", headers=h("alice")).json()
+    ledger = client.get(f"/api/extensyvs/{demo['id']}/ledger", headers=h("alice")).json()
     booked = next(e for e in ledger if e["event_type"] == "live_meeting_booked")
     assert booked["payload"]["event_id"] == "evt-1" and booked["decision_id"] == acme["id"]
     with session_scope() as s:
@@ -193,7 +193,7 @@ def test_outlook_get_schedule_and_no_slot(client, demo, fake):
     connect("microsoft", account_id="ops")
     with session_scope() as s:
         connections.update_settings(s, ORG, "alice", {"calendar_provider": "microsoft"})
-    hooks.emit("live_meeting_requested", meenoe_id=demo["id"], decision_id=None, reason="", suggested_minutes=45,
+    hooks.emit("live_meeting_requested", extensyv_id=demo["id"], decision_id=None, reason="", suggested_minutes=45,
                attendee_ids=["alice", "bob"], agenda="Budget")
     run_jobs()
     assert seen["body"]["schedules"] == ["alice@acme.example", "bob@acme.example"]
@@ -201,7 +201,7 @@ def test_outlook_get_schedule_and_no_slot(client, demo, fake):
     with session_scope() as s:
         job = s.exec(select(IntegrationJob).where(IntegrationJob.kind == "book_meeting")).one()
         assert job.status == "skipped" and "no common free slot" in job.last_error
-    types_ = [e["event_type"] for e in client.get(f"/api/meenoes/{demo['id']}/ledger", headers=h("alice")).json()]
+    types_ = [e["event_type"] for e in client.get(f"/api/extensyvs/{demo['id']}/ledger", headers=h("alice")).json()]
     assert "live_meeting_unbooked" in types_ and not fake.find("POST", "/me/events")
 
 
@@ -216,7 +216,7 @@ def test_find_meeting_slot_tool_is_read_only(client, demo, fake):
         seen["items"] = sorted(i["id"] for i in body(r)["items"])
         return {"calendars": {}}
     acme = demo["decisions"]["Acme renewal"]
-    scope = AgentScope(org_id=ORG, meenoe_id=demo["id"], decision_id=acme["id"], user_id="bob",
+    scope = AgentScope(org_id=ORG, extensyv_id=demo["id"], decision_id=acme["id"], user_id="bob",
                        expires=int(time.time()) + 600)
     token = mcp_tools.current_scope.set(scope)
     try:
@@ -253,7 +253,7 @@ def _knowledge(monkeypatch) -> list[dict]:
     return calls
 
 
-def test_files_search_and_import_into_a_meenoe(client, demo, fake, monkeypatch):
+def test_files_search_and_import_into_a_extensyv(client, demo, fake, monkeypatch):
     calls = _knowledge(monkeypatch)
     g = r"https://www\.googleapis\.com/drive/v3/files"
     fake.json("GET", g, {"files": [{"id": "doc-1", "name": "Budget", "mimeType": "application/vnd.google-apps.document",
@@ -277,17 +277,17 @@ def test_files_search_and_import_into_a_meenoe(client, demo, fake, monkeypatch):
     assert "name contains 'bud\\'get'" in fake.find("GET", "drive/v3/files")[0].url.params["q"]  # quoted safely
 
     r = client.post("/api/integrations/files/import", headers=h("alice"),
-                    json={"provider": "google", "file_ids": ["doc-1", "pdf-1"], "meenoe_id": demo["id"],
-                          "visibility": "meenoe"})
+                    json={"provider": "google", "file_ids": ["doc-1", "pdf-1"], "extensyv_id": demo["id"],
+                          "visibility": "extensyv"})
     assert r.status_code == 200, r.text
     assert r.json()["imported"] == 2
     assert [c["filename"] for c in calls] == ["Budget.txt", "Quote.pdf"]
     assert calls[0]["content"] == b"exported text/plain" and calls[0]["mime"] == "text/plain"
-    assert calls[0]["org_id"] == ORG and calls[0]["owner_id"] == "alice" and calls[0]["meenoe_id"] == demo["id"]
+    assert calls[0]["org_id"] == ORG and calls[0]["owner_id"] == "alice" and calls[0]["extensyv_id"] == demo["id"]
     assert calls[0]["source"] == "google_drive" and calls[0]["source_ref"] == "https://docs.google.com/doc-1"
-    assert calls[1]["content"] == b"%PDF-1.4 quote" and calls[0]["visibility"] == "meenoe"
+    assert calls[1]["content"] == b"%PDF-1.4 quote" and calls[0]["visibility"] == "extensyv"
     client.post("/api/integrations/files/import", headers=h("alice"), json={
-        "provider": "google", "file_ids": ["doc-1"], "meenoe_id": demo["id"], "export_as": "application/pdf"})
+        "provider": "google", "file_ids": ["doc-1"], "extensyv_id": demo["id"], "export_as": "application/pdf"})
     assert calls[-1]["filename"] == "Budget.pdf" and calls[-1]["mime"] == "application/pdf"
 
     # SharePoint / OneDrive: the content endpoint redirects to a pre-authenticated download URL
@@ -306,7 +306,7 @@ def test_files_search_and_import_into_a_meenoe(client, demo, fake, monkeypatch):
                        headers=h("alice")).json()
     assert found[0]["file_id"] == "drive-1!item-1"
     r = client.post("/api/integrations/files/import", headers=h("alice"), json={
-        "provider": "microsoft", "file_ids": ["drive-1!item-1"], "meenoe_id": demo["id"]})
+        "provider": "microsoft", "file_ids": ["drive-1!item-1"], "extensyv_id": demo["id"]})
     assert r.json()["results"][0]["status"] == "imported"
     assert calls[-1]["content"] == b"DOCX" and calls[-1]["source"] == "sharepoint"
     download = fake.find("GET", "acme.sharepoint.com/download")[0]
@@ -314,9 +314,9 @@ def test_files_search_and_import_into_a_meenoe(client, demo, fake, monkeypatch):
 
     # only participants, only with their own connection, only configured providers
     assert client.post("/api/integrations/files/import", headers=h("dana"), json={
-        "provider": "google", "file_ids": ["doc-1"], "meenoe_id": demo["id"]}).status_code == 404
+        "provider": "google", "file_ids": ["doc-1"], "extensyv_id": demo["id"]}).status_code == 404
     assert client.post("/api/integrations/files/import", headers=h("bob"), json={
-        "provider": "google", "file_ids": ["doc-1"], "meenoe_id": demo["id"]}).status_code == 409
+        "provider": "google", "file_ids": ["doc-1"], "extensyv_id": demo["id"]}).status_code == 409
     with session_scope() as s:
         connections.update_settings(s, ORG, "alice", {"files_providers": ["microsoft"]})
     assert client.get("/api/integrations/files", params={"provider": "google"}, headers=h("alice")).status_code == 409
@@ -333,13 +333,13 @@ def test_file_import_through_the_real_knowledge_service(client, demo, fake):
     fake.on("GET", g + r"/export")(lambda r: httpx.Response(200, content=b"LogiCo offers a 24 month volume discount."))
     connect("google", "alice")
     r = client.post("/api/integrations/files/import", headers=h("alice"), json={
-        "provider": "google", "file_ids": ["doc-7"], "meenoe_id": demo["id"], "visibility": "meenoe"})
+        "provider": "google", "file_ids": ["doc-7"], "extensyv_id": demo["id"], "visibility": "extensyv"})
     assert r.status_code == 200 and r.json()["results"][0]["status"] == "imported", r.text
     with session_scope() as s:
         doc = s.get(Document, r.json()["results"][0]["document_id"])
-        assert doc.meenoe_id == demo["id"] and doc.source == "google_drive" and doc.org_id == ORG
+        assert doc.extensyv_id == demo["id"] and doc.source == "google_drive" and doc.org_id == ORG
     bad = client.post("/api/integrations/files/import", headers=h("alice"), json={
-        "provider": "google", "file_ids": ["doc-7"], "meenoe_id": demo["id"], "visibility": "everyone"})
+        "provider": "google", "file_ids": ["doc-7"], "extensyv_id": demo["id"], "visibility": "everyone"})
     assert bad.json()["results"][0]["status"] == "failed" and "visibility" in bad.json()["results"][0]["error"]
 
 
@@ -350,5 +350,5 @@ def test_file_import_skips_when_knowledge_is_absent(client, demo, fake, monkeypa
     monkeypatch.setattr(app.services, "knowledge", mod, raising=False)
     connect("google", "alice")
     r = client.post("/api/integrations/files/import", headers=h("alice"), json={
-        "provider": "google", "file_ids": ["doc-1"], "meenoe_id": demo["id"]})
+        "provider": "google", "file_ids": ["doc-1"], "extensyv_id": demo["id"]})
     assert r.status_code == 200 and r.json()["results"][0]["status"] == "skipped"

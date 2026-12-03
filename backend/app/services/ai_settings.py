@@ -211,7 +211,7 @@ async def check_speech(org_id: str, which: str) -> dict[str, Any]:
     provider = speech.get_provider(org_id=org_id)
     if provider is None:
         return {"ok": False, "error": "Voice is off, or speech to text is not set up."}
-    phrase = "Meenoe voice check."
+    phrase = "Extensyv voice check."
     started = time.monotonic()
     try:
         audio, mime = await provider.synthesize(phrase)
@@ -251,7 +251,7 @@ async def check_model(rt: Any, org_id: str, model_row_id: str) -> dict[str, Any]
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "provider": r.kind, "model": r.model, "ms": took(), "error": f"{type(e).__name__}: {str(e)[:300]}"}
         return {"ok": True, "provider": r.kind, "model": r.model, "ms": took()}
-    phrase = "Meenoe voice check."
+    phrase = "Extensyv voice check."
     own = speech.Endpoint(r.base_url, r.model, r.options.get("language" if kind == "stt" else "voice", ""), r.api_key)
     try:
         if kind == "tts":

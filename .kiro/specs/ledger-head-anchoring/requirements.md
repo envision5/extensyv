@@ -2,7 +2,7 @@
 
 ## Background
 
-The decision ledger (per Meenoe) and the security audit log (per organization) are hash chains. `verify` walks the
+The decision ledger (per Extensyv) and the security audit log (per organization) are hash chains. `verify` walks the
 rows and recomputes each hash, so editing a row or deleting a row in the middle is detected. Deleting the last N
 rows is not: the shorter chain is still internally consistent, so `verify` returns `ok: true`. This was found by an
 adversarial review of the running system (raw SQL against a copy of the demo database).
@@ -58,17 +58,17 @@ Found by a second adversarial review: deleting the newest events and also the `c
 Amendment 1 left one gap: delete a whole chain, head included, and there is nothing left to verify. The fix is to make the
 existence of each chain independently attested, so that removing it is itself a detectable inconsistency.
 
-12. WHEN a Meenoe is created, THE SYSTEM SHALL record `meenoe_created` in its organization's audit chain. Meenoes that
-    predate this are registered once, explicitly, as `meenoe_registered` (same anchoring step as the chain heads).
-13. WHEN a Meenoe row exists, is older than a short grace period, and has no ledger events and no head, `verify`
+12. WHEN an Extensyv is created, THE SYSTEM SHALL record `extensyv_created` in its organization's audit chain. Extensyvs that
+    predate this are registered once, explicitly, as `extensyv_registered` (same anchoring step as the chain heads).
+13. WHEN an Extensyv row exists, is older than a short grace period, and has no ledger events and no head, `verify`
     SHALL return `ok: false` with `reason: "missing"`.
-14. WHEN the audit chain registers a Meenoe that has no row and no `meenoe_purged` event, the audit `verify` SHALL return
-    `ok: false`, `reason: "meenoe_removed"` and the ids in `missing_meenoes`.
-15. WHEN a Meenoe row exists, is older than the grace period and is not registered in the audit chain, the audit `verify`
+14. WHEN the audit chain registers an Extensyv that has no row and no `extensyv_purged` event, the audit `verify` SHALL return
+    `ok: false`, `reason: "extensyv_removed"` and the ids in `missing_extensyvs`.
+15. WHEN an Extensyv row exists, is older than the grace period and is not registered in the audit chain, the audit `verify`
     SHALL return `ok: false` with `reason: "unregistered"` (this is what a wiped audit chain looks like).
-16. WHEN a Meenoe is purged by `privacy.purge_meenoe`, the audit chain SHALL carry the `meenoe_purged` event before any
+16. WHEN an Extensyv is purged by `privacy.purge_extensyv`, the audit chain SHALL carry the `extensyv_purged` event before any
     row is deleted, so a legitimate purge verifies at every moment. WHEN the delete fails, THE SYSTEM SHALL record
-    `meenoe_purge_failed`, and a failed purge SHALL NOT excuse a later removal of that Meenoe.
+    `extensyv_purge_failed`, and a failed purge SHALL NOT excuse a later removal of that Extensyv.
 
-Still out of scope: removing every trace at once (organization, Meenoes, ledgers, audit chain, heads). That needs an
+Still out of scope: removing every trace at once (organization, Extensyvs, ledgers, audit chain, heads). That needs an
 anchor outside the database; `verify` returns `length` and `head` for that purpose.

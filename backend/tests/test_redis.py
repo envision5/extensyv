@@ -1,4 +1,4 @@
-"""Cross-replica WebSocket fan-out and shared rate limits. Skipped unless MEENOE_TEST_REDIS_URL is set."""
+"""Cross-replica WebSocket fan-out and shared rate limits. Skipped unless EXTENSYV_TEST_REDIS_URL is set."""
 from __future__ import annotations
 
 import asyncio
@@ -9,8 +9,8 @@ import pytest
 from app.events import Hub
 from app.security import RateLimiter
 
-REDIS = os.environ.get("MEENOE_TEST_REDIS_URL", "")
-pytestmark = pytest.mark.skipif(not REDIS, reason="set MEENOE_TEST_REDIS_URL")
+REDIS = os.environ.get("EXTENSYV_TEST_REDIS_URL", "")
+pytestmark = pytest.mark.skipif(not REDIS, reason="set EXTENSYV_TEST_REDIS_URL")
 
 
 class FakeSocket:

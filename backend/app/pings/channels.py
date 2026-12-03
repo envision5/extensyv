@@ -1,5 +1,5 @@
 """The channels a ping can travel on, what each can show, and how much it is trusted.
-assurance   how sure Meenoe is that the person on the other end is the person: `high` (a signed-in browser session, a
+assurance   how sure Extensyv is that the person on the other end is the person: `high` (a signed-in browser session, a
             Slack or Teams identity checked by the provider), `medium` (a phone number the person verified, a device),
             `low` (anything that can be forwarded or read over a shoulder).
 full_card   the channel can show a decision card whole: the options, the recommendation (or "No consensus") and the

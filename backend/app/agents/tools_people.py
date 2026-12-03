@@ -12,7 +12,7 @@ def my_track_record() -> dict[str, Any]:
     from .mcp_tools import ToolError, _load, _scope
     scope = _scope()
     with tenancy.as_tenant(scope.org_id), session_scope() as s:
-        _load(s, scope)  # the token's Meenoe and decision exist in its organization
+        _load(s, scope)  # the token's Extensyv and decision exist in its organization
     if not guests.agent_scope_allowed(scope):
         raise ToolError("not authorised")
     return trust.track_record(scope.org_id, scope.user_id)

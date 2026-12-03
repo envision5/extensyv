@@ -51,7 +51,7 @@ function RatingPrompt({ r, followUp }: { r: PendingRating; followUp?: boolean })
       <Star aria-hidden className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.5} />
       <div className="min-w-0 flex-1">
         <p className="text-base text-fg">{followUp ? t('trust.followUpQ') : t('trust.ratingQ')} <span className="text-muted">· {r.decision_title}</span></p>
-        <p className="text-sm text-muted">{r.meenoe_title}{r.chosen_option_label && ` · ${t('trust.chose', { label: r.chosen_option_label })}`}</p>
+        <p className="text-sm text-muted">{r.extensyv_title}{r.chosen_option_label && ` · ${t('trust.chose', { label: r.chosen_option_label })}`}</p>
         {!followUp && (
           <Input aria-label={t('trust.noteLabel')} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('trust.notePlaceholder')} className="mt-2 h-7 max-w-md text-sm" maxLength={2000} />
         )}
@@ -73,7 +73,7 @@ function Mine() {
   const followUps = pending.data?.follow_ups ?? []
   const history = d?.history ?? []
   const cols: Column<TrustHistoryRow>[] = [
-    { id: 'title', header: t('trust.col.decision'), sort: (r) => r.decision_title, cell: (r) => <span className="min-w-0"><Link to={`/meenoes/${r.meenoe_id}/room?d=${r.decision_id}`} className="block truncate font-medium text-fg hover:underline">{r.decision_title}</Link><span className="block truncate text-sm text-muted">{r.meenoe_title}</span></span> },
+    { id: 'title', header: t('trust.col.decision'), sort: (r) => r.decision_title, cell: (r) => <span className="min-w-0"><Link to={`/extensyvs/${r.extensyv_id}/room?d=${r.decision_id}`} className="block truncate font-medium text-fg hover:underline">{r.decision_title}</Link><span className="block truncate text-sm text-muted">{r.extensyv_title}</span></span> },
     { id: 'score', header: t('trust.col.score'), width: '6rem', align: 'right', sort: (r) => r.score ?? -1, cell: (r) => (r.score == null ? '—' : `${r.score}/5`) },
     { id: 'follow', header: t('trust.col.followUp'), width: '7rem', align: 'right', hideBelow: 'sm', cell: (r) => (r.follow_up_score == null ? '—' : `${r.follow_up_score}/5`) },
     { id: 'match', header: t('trust.col.match'), width: '9rem', hideBelow: 'md', cell: (r) => r.agent_matched_me == null ? <span className="text-faint">—</span> : <Badge tone={r.agent_matched_me ? 'success' : 'warning'}>{r.agent_matched_me ? t('trust.matched') : t('trust.differed')}</Badge> },

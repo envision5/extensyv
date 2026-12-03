@@ -7,7 +7,7 @@ from ..agents.base import DeliberationContext, MandateView, MessageView
 from ..agents.schemas import Option
 from ..config import Settings
 from ..llm.client import LLMClient
-from ..models import Decision, DeliberationMessage, Mandate, Meenoe, Signoff, User
+from ..models import Decision, DeliberationMessage, Mandate, Extensyv, Signoff, User
 from ..util import iso
 from . import authority
 from .constraints import parse
@@ -16,8 +16,8 @@ from .constraints import parse
 def load_context(s: Session, decision_id: str, llm: LLMClient | None = None,
                  settings: Settings | None = None) -> DeliberationContext:
     decision = s.get(Decision, decision_id)
-    meenoe = s.get(Meenoe, decision.meenoe_id)
-    mandates = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe.id).order_by(Mandate.created_at)).all()
+    extensyv = s.get(Extensyv, decision.extensyv_id)
+    mandates = s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv.id).order_by(Mandate.created_at)).all()
     users = {u.id: u for u in s.exec(select(User).where(User.id.in_([m.user_id for m in mandates]))).all()}
     names = {uid: u.name for uid, u in users.items()}
     views = {
@@ -36,8 +36,8 @@ def load_context(s: Session, decision_id: str, llm: LLMClient | None = None,
     ).all()
     signoffs = s.exec(select(Signoff).where(Signoff.decision_id == decision_id)).all()
     return DeliberationContext(
-        meenoe_id=meenoe.id, title=meenoe.title, objective=meenoe.objective, agenda=list(meenoe.agenda or []),
-        constraints=parse(meenoe.constraints), owner_id=meenoe.owner_id,
+        extensyv_id=extensyv.id, title=extensyv.title, objective=extensyv.objective, agenda=list(extensyv.agenda or []),
+        constraints=parse(extensyv.constraints), owner_id=extensyv.owner_id,
         decision_id=decision.id, decision_title=decision.title, decision_description=decision.description,
         decision_type=decision.decision_type, decider_id=decision.decider_id, deadline=iso(decision.deadline) or "",
         iteration=decision.iteration,
@@ -47,7 +47,7 @@ def load_context(s: Session, decision_id: str, llm: LLMClient | None = None,
                               iteration=m.iteration, round=m.round, kind=m.kind, content=m.content,
                               meta=m.meta or {}, visible=m.visible) for m in msgs],
         signoff_roles={x.role for x in signoffs},
-        llm=llm, settings=settings, format=meenoe.format, effort=meenoe.effort,
+        llm=llm, settings=settings, format=extensyv.format, effort=extensyv.effort,
     )
 
 

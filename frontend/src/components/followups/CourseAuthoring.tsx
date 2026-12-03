@@ -106,18 +106,18 @@ function QuestionLine({ q, onRemove }: { q: CourseQuestion; onRemove?: () => voi
   )
 }
 /** A draft course: the quiz the owner is writing, the questions an agent drafted for them to accept, and publishing. */
-export function CourseDraftEditor({ course, meenoeId }: { course: Course; meenoeId: string }) {
+export function CourseDraftEditor({ course, extensyvId }: { course: Course; extensyvId: string }) {
   const { t } = useTranslation()
   const toast = useToast()
   const refresh = useRefreshFollowups()
   const [adding, setAdding] = useState(false)
   const questions = course.draft_questions ?? course.questions
   const suggested = course.suggested_questions ?? []
-  const save = useMutation({ mutationFn: (qs: QuestionInput[]) => api.setQuestions(meenoeId, course.id, qs), onSettled: refresh })
-  const suggest = useMutation({ mutationFn: () => api.suggestQuestions(meenoeId, course.id, 5), onSettled: refresh })
-  const accept = useMutation({ mutationFn: (ids: string[]) => api.acceptQuestions(meenoeId, course.id, ids), onSettled: refresh })
-  const discard = useMutation({ mutationFn: (ids: string[]) => api.discardQuestions(meenoeId, course.id, ids), onSettled: refresh })
-  const publish = useMutation({ mutationFn: () => api.publishCourse(meenoeId, course.id), onSuccess: () => toast(t('followups.course.published'), 'success'), onSettled: refresh })
+  const save = useMutation({ mutationFn: (qs: QuestionInput[]) => api.setQuestions(extensyvId, course.id, qs), onSettled: refresh })
+  const suggest = useMutation({ mutationFn: () => api.suggestQuestions(extensyvId, course.id, 5), onSettled: refresh })
+  const accept = useMutation({ mutationFn: (ids: string[]) => api.acceptQuestions(extensyvId, course.id, ids), onSettled: refresh })
+  const discard = useMutation({ mutationFn: (ids: string[]) => api.discardQuestions(extensyvId, course.id, ids), onSettled: refresh })
+  const publish = useMutation({ mutationFn: () => api.publishCourse(extensyvId, course.id), onSuccess: () => toast(t('followups.course.published'), 'success'), onSettled: refresh })
   return (
     <div className="space-y-4 rounded-lg border border-dashed border-border-strong p-3" data-testid="course-draft">
       <Notice tone="info">{t('followups.course.draftNote')}</Notice>
@@ -160,7 +160,7 @@ export function CourseDraftEditor({ course, meenoeId }: { course: Course; meenoe
 }
 interface ModuleRow { title: string; body: string }
 /** The new-course form: the lessons and the rules. Questions are added to the draft, so the key stays with the owner. */
-export function CourseDialog({ open, onClose, meenoeId, people }: { open: boolean; onClose: () => void; meenoeId: string; people: { id: string; name: string }[] }) {
+export function CourseDialog({ open, onClose, extensyvId, people }: { open: boolean; onClose: () => void; extensyvId: string; people: { id: string; name: string }[] }) {
   const { t } = useTranslation()
   const toast = useToast()
   const refresh = useRefreshFollowups()
@@ -183,7 +183,7 @@ export function CourseDialog({ open, onClose, meenoeId, people }: { open: boolea
         title: title.trim(), summary: summary.trim(), modules: mods.map((m) => ({ title: m.title.trim(), body: m.body.trim() })), pass_percent: Number(pass),
         max_attempts: Number(attempts) || 0, reveal, require_modules: require, learners, graders, due_at: due ? new Date(due).toISOString() : null,
       }
-      return api.createCourse(meenoeId, body)
+      return api.createCourse(extensyvId, body)
     },
     onSuccess: () => { toast(t('followups.course.created'), 'success'); onClose() },
     onSettled: refresh,

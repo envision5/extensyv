@@ -29,7 +29,7 @@ from ..llm.client import LLMError
 from . import record
 from .record import AskScope
 
-log = logging.getLogger("meenoe.inquiry")
+log = logging.getLogger("extensyv.inquiry")
 STATION = "inquiry"
 OBSERVATION_LIMIT = 2600
 HISTORY_TURNS = 3
@@ -66,7 +66,7 @@ class Answer:
     seconds: float = 0.0
 
 
-SYSTEM = """You are the clerk of Meenoe: the person who is about to answer a decision card is asking you to explain the record. They are the decider, or one of the people whose vote decides it. Your job is that they understand what they are being asked, what the agents relied on, and what it would mean - not to tell them what to choose.
+SYSTEM = """You are the clerk of Extensyv: the person who is about to answer a decision card is asking you to explain the record. They are the decider, or one of the people whose vote decides it. Your job is that they understand what they are being asked, what the agents relied on, and what it would mean - not to tell them what to choose.
 
 What you may do
 - Read the record with your tools. The card, the decision, the discussion, the ledger, the documents, the person's own mandate, the participants, earlier decisions, the owner's constraints, the cost arithmetic, and what is attached to the decision.
@@ -88,9 +88,9 @@ Tools (JSON Schema). Call one tool per move; when you have enough, answer.
 """
 
 HARNESS_PERSONA = (
-    "You are the clerk of Meenoe, an asynchronous replacement for meetings. You are talking to {name}, who is about to "
+    "You are the clerk of Extensyv, an asynchronous replacement for meetings. You are talking to {name}, who is about to "
     "answer a decision card on \"{title}\" and wants to understand the record before they do. You are not their "
-    "advocate and you are not on any side: you read the record with your Meenoe tools and explain it. You cannot "
+    "advocate and you are not on any side: you read the record with your Extensyv tools and explain it. You cannot "
     "approve, object, take over or post anything; nothing you do changes the decision. Never invent facts: if the "
     "record does not say, say what is missing. Never reveal another person's private mandate. Cite every claim with "
     "the reference a tool gave you, e.g. [discussion #12], [ledger #34], [doc: name, chunk 3], [card]. Keep answers "
@@ -339,7 +339,7 @@ async def loop_answer(rt: Any, scope: AskScope, question: str, history: list[dic
 def _harness_home(settings: Settings, scope: AskScope) -> Path:
     base = Path(settings.harness_home) if settings.harness_home else \
         Path(__file__).resolve().parents[3] / ".data" / "agents"
-    return base / scope.org_id / scope.meenoe_id / scope.user_id / f"clerk-{scope.card_id}"
+    return base / scope.org_id / scope.extensyv_id / scope.user_id / f"clerk-{scope.card_id}"
 
 
 # The harness reports what it read by MCP tool name; a person reading "Read: …" wants the record, not the protocol.
@@ -360,7 +360,7 @@ _HARNESS_READS: dict[str, tuple[str, str | None]] = {
 
 def _bare_tool(name: str) -> str:
     n = str(name or "").strip()
-    for prefix in ("mcp__meenoe__", "mcp__", "meenoe__", "meenoe_"):
+    for prefix in ("mcp__extensyv__", "mcp__", "extensyv__", "extensyv_"):
         n = n.removeprefix(prefix)
     return n
 
@@ -409,7 +409,7 @@ def harness_available(settings: Settings) -> bool:
 
 async def harness_answer(rt: Any, scope: AskScope, question: str, history: list[dict[str, Any]],  # noqa: ANN401
                          card: dict[str, Any]) -> Answer:
-    """The same record, read by a full harness agent with Meenoe's MCP tools."""
+    """The same record, read by a full harness agent with Extensyv's MCP tools."""
     from ..agents.agent_token import mint
     from ..agents.harness import HarnessEngine, HarnessUnavailable, turn_error
     from ..db import session_scope
@@ -429,14 +429,14 @@ async def harness_answer(rt: Any, scope: AskScope, question: str, history: list[
         f"## The question\n{question}",
         f"## Earlier in this conversation\n{_history_text(history)}",
         f"## The card (snapshot, as shown)\n```json\n{snapshot}\n```",
-        ("## How to answer\nRead what you need with your Meenoe tools (get_decision_context, get_card, get_ledger, "
+        ("## How to answer\nRead what you need with your Extensyv tools (get_decision_context, get_card, get_ledger, "
          "search_documents, compare_costs, check_terms, search_precedents), then answer in prose with citations. "
          "Nothing to approve, object or post: this is a conversation, not a turn in the deliberation."),
     ])
     runtime = await asyncio.to_thread(
         engine.open, home=_harness_home(rt.settings, scope), persona=persona,
         mcp_url=rt.settings.mcp_internal_url,
-        mcp_token=mint(scope.org_id, scope.meenoe_id, scope.decision_id, scope.user_id,
+        mcp_token=mint(scope.org_id, scope.extensyv_id, scope.decision_id, scope.user_id,
                        int(rt.settings.inquiry_harness_timeout_seconds) + 60),
         on_raw=None)
     try:

@@ -104,8 +104,8 @@
       "unanchored": "The audit log has entries but no recorded head",
       "head_mismatch": "The audit log does not end where its recorded head says it should",
       "anchor_invalid": "The recorded head was changed without the server key",
-      "meenoe_removed": "A Meenoe that was registered here no longer exists and was not purged: {{ids}}",
-      "unregistered": "A Meenoe exists that this log never registered, which is what a wiped log looks like: {{ids}}"
+      "extensyv_removed": "An Extensyv that was registered here no longer exists and was not purged: {{ids}}",
+      "unregistered": "An Extensyv exists that this log never registered, which is what a wiped log looks like: {{ids}}"
     },
     "empty": "No events",
     "col": {
@@ -120,7 +120,7 @@
     "title": "Settings",
     "lead": "Limits and provisioning rules for the whole organization.",
     "retention": "Retention (days)",
-    "retentionHint": "Closed Meenoes older than this are purged. Empty keeps them forever.",
+    "retentionHint": "Closed Extensyvs older than this are purged. Empty keeps them forever.",
     "keepForever": "Keep forever",
     "budget": "LLM monthly call budget",
     "budgetHint": "Model calls are refused once the organization reaches it in a calendar month. Empty means no limit.",
@@ -168,7 +168,7 @@
   },
   "webhooks": {
     "title": "Notification webhooks",
-    "lead": "Messages contain titles and a link only; deliberation content stays in Meenoe.",
+    "lead": "Messages contain titles and a link only; deliberation content stays in Extensyv.",
     "kind": {
       "slack": "Slack",
       "teams": "Microsoft Teams",
@@ -188,7 +188,7 @@
       "card_created": "A decision card is waiting",
       "decision_made": "A decision was made",
       "decision_failed": "A decision failed or expired",
-      "meenoe_started": "Deliberation started"
+      "extensyv_started": "Deliberation started"
     },
     "status": {
       "sent": "sent",

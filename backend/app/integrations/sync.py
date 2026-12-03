@@ -28,7 +28,7 @@ from . import connections, jobs, trackers
 from .http import ProviderError
 from .providers import TRACKERS
 
-log = logging.getLogger("meenoe.integrations")
+log = logging.getLogger("extensyv.integrations")
 _inbound: contextvars.ContextVar[str | None] = contextvars.ContextVar("integration_inbound", default=None)
 LINEAR_MAX_AGE_MS = 60_000
 ASANA_HANDSHAKE_TTL = timedelta(minutes=5)
@@ -60,7 +60,7 @@ def _fields(s: Session, item: ActionItem) -> trackers.TaskFields:
     owner = s.get(User, item.owner_id) if item.owner_id else None
     return trackers.TaskFields(
         title=item.title, detail=item.detail, status=item.status,
-        meenoe_url=f"{get_settings().public_url.rstrip('/')}/meenoes/{item.meenoe_id}",
+        extensyv_url=f"{get_settings().public_url.rstrip('/')}/extensyvs/{item.extensyv_id}",
         assignee_email=(owner.email or "").lower() or None if owner and owner.status == "active" else None,
         due_date=to_utc(item.due_date).date().isoformat() if item.due_date else None)
 

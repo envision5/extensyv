@@ -11,7 +11,7 @@ from .base import created_field, json_field, optional_dt, required_dt
 
 class Decision(SQLModel, table=True):
     id: str = Field(default_factory=new_id, primary_key=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     title: str
     description: str = ""
     decision_type: str = "approval"  # vote | approval | prioritization | resource | other
@@ -45,7 +45,7 @@ class Vote(SQLModel, table=True):
     """One human's vote on a non-single-rule decision, for one voting round (decision iteration)."""
     __tablename__ = "votes"
     id: str = Field(default_factory=new_id, primary_key=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str = Field(index=True)
     iteration: int = 1
     user_id: str = Field(index=True)

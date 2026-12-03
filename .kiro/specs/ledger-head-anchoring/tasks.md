@@ -18,7 +18,7 @@
 
 ## Amendment 2 tasks
 
-- [x] 13. Registry events at creation and purge; `register_missing_meenoes`; `init_db` and CLI call it.
-- [x] 14. `missing`, `meenoe_removed`, `unregistered` in `verify`; UI strings; `verify-ledgers` output.
+- [x] 13. Registry events at creation and purge; `register_missing_extensyvs`; `init_db` and CLI call it.
+- [x] 14. `missing`, `extensyv_removed`, `unregistered` in `verify`; UI strings; `verify-ledgers` output.
 - [x] 15. Tests for each reason, the legitimate purge, and explicit registration after a wipe.
 - [x] 16. `invariants.md`, `SECURITY.md`, `OPERATIONS.md` upgrade step.

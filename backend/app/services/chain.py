@@ -1,4 +1,4 @@
-"""Hash chains shared by the decision ledger (per Meenoe) and the security audit log (per organization).
+"""Hash chains shared by the decision ledger (per Extensyv) and the security audit log (per organization).
 
 Appends are serialised per chain: a process-local lock plus, on PostgreSQL, a transaction-scoped advisory lock, so
 several API and worker replicas can append to the same chain without forking it.
@@ -43,7 +43,7 @@ def lock_chain(s: Session, key: str) -> None:
         conn.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": key})
 
 
-REGISTRY_GRACE_SECONDS = 120  # a Meenoe is committed a moment before its first ledger and audit events
+REGISTRY_GRACE_SECONDS = 120  # an Extensyv is committed a moment before its first ledger and audit events
 
 
 class ChainUnanchored(RuntimeError):
@@ -84,7 +84,7 @@ def anchor_missing_heads(s: Session) -> int:
     from ..models import AuditEvent, LedgerEvent
 
     made = 0
-    for prefix, model, col in (("ledger", LedgerEvent, LedgerEvent.meenoe_id), ("audit", AuditEvent, AuditEvent.org_id)):
+    for prefix, model, col in (("ledger", LedgerEvent, LedgerEvent.extensyv_id), ("audit", AuditEvent, AuditEvent.org_id)):
         for ident, org_id, count in s.exec(select(col, func.max(model.org_id), func.count()).group_by(col)).all():
             key = f"{prefix}:{ident}"
             if s.get(ChainHead, key) is not None:

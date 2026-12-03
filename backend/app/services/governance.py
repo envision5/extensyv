@@ -25,7 +25,7 @@ from sqlmodel import Session, select
 from .. import crypto
 from ..db import session_scope
 from ..events import hub
-from ..models import Card, Decision, Mandate, Meenoe, User, Vote
+from ..models import Card, Decision, Mandate, Extensyv, User, Vote
 from ..orchestrator import authority
 from ..orchestrator.authority import AuthorityError
 from ..util import iso, to_utc, utcnow
@@ -43,20 +43,20 @@ VOTE_ACTOR = "vote"  # Commitment.committed_by / ledger actor when a tally close
 
 
 # ----------------------------------------------------------------------------------------------- setup
-def validate_spec(s: Session, meenoe: Meenoe, *, rule: str, threshold: float | None, approver_ids: list[str],
+def validate_spec(s: Session, extensyv: Extensyv, *, rule: str, threshold: float | None, approver_ids: list[str],
                   veto_ids: list[str], quorum: float | None, voters: list[str], notice_hours: float,
                   voting_deadline: datetime | None, deadline: datetime | None, created_at: datetime) -> dict[str, Any]:
     """Normalised governance columns for a new Decision. Raises Invalid on anything inconsistent."""
     rule = rule or "single"
     if rule not in RULES:
         raise Invalid(f"rule must be one of {sorted(RULES)}")
-    mandates = {m.user_id: m for m in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe.id)).all()}
+    mandates = {m.user_id: m for m in s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv.id)).all()}
 
     def ids(field: str, raw: list[str] | None) -> list[str]:
         out = list(dict.fromkeys(x.strip() for x in raw or [] if isinstance(x, str) and x.strip()))
         unknown = [x for x in out if x not in mandates]
         if unknown:
-            raise Invalid(f"{field}: {', '.join(unknown)} not a participant of this Meenoe")
+            raise Invalid(f"{field}: {', '.join(unknown)} not a participant of this Extensyv")
         return out
 
     voters, approver_ids, veto_ids = ids("voters", voters), ids("approver_ids", approver_ids), ids("veto_ids", veto_ids)
@@ -81,7 +81,7 @@ def validate_spec(s: Session, meenoe: Meenoe, *, rule: str, threshold: float | N
         raise Invalid("approver_ids only apply to the approvers rule")
     informed = [u for u in voters if mandates[u].authority_level == "informed"]
     if informed:
-        raise Invalid(f"voters: {', '.join(informed)} only observe this Meenoe (informed)")
+        raise Invalid(f"voters: {', '.join(informed)} only observe this Extensyv (informed)")
     roll = _roll(voters, approver_ids, veto_ids, mandates)
     if not roll:
         raise Invalid("this decision has no eligible voters")
@@ -113,7 +113,7 @@ def eligible_voters(s: Session, d: Decision) -> list[str]:
     """The voter roll: `voters` (default every non-informed participant), plus approvers and veto holders."""
     if not authority.is_collective(d):
         return []
-    mandates = {m.user_id: m for m in s.exec(select(Mandate).where(Mandate.meenoe_id == d.meenoe_id)
+    mandates = {m.user_id: m for m in s.exec(select(Mandate).where(Mandate.extensyv_id == d.extensyv_id)
                                               .order_by(Mandate.created_at)).all()}
     return [u for u in _roll(list(d.voters or []), list(d.approver_ids or []), list(d.veto_ids or []), mandates)
             if u in mandates]
@@ -336,21 +336,21 @@ def notify_if_open(decision_id: str, now: datetime | None = None) -> bool:
         d.voting_notified = True
         s.add(d)
         s.commit()
-        m = s.get(Meenoe, d.meenoe_id)
+        m = s.get(Extensyv, d.extensyv_id)
         if m is None:
-            return False  # the Meenoe was removed out of band: nobody to notify
+            return False  # the Extensyv was removed out of band: nobody to notify
         roll = eligible_voters(s, d)
         users = [u for u in s.exec(select(User).where(User.id.in_(roll))).all() if u.status == "active"]
-        org_id, title, meenoe_id = m.org_id, d.title, d.meenoe_id
+        org_id, title, extensyv_id = m.org_id, d.title, d.extensyv_id
         closes = iso(closes_at(d))
         rule = d.rule
     for u in users:
         notify.enqueue(u.email, f"Voting is open: {title}",
                        f"\"{title}\" is decided by {rule} vote. Cast your vote before {closes}:\n"
                        f"{notify._link('/inbox')}\n", org_id)
-    ledger.record(meenoe_id, "voting_opened", "system", {"rule": rule, "eligible": roll, "closes_at": closes},
+    ledger.record(extensyv_id, "voting_opened", "system", {"rule": rule, "eligible": roll, "closes_at": closes},
                   decision_id)
-    hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+    hub.publish({"type": "decision_updated", "decision_id": decision_id}, extensyv_id)
     return True
 
 
@@ -363,12 +363,12 @@ async def cast_vote(rt: "Runtime", decision_id: str, user_id: str, choice: str, 
         d = s.get(Decision, decision_id)
         if not d:
             raise NotFound("Decision not found")
-        meenoe_id = d.meenoe_id
+        extensyv_id = d.extensyv_id
         eligible = eligible_voters(s, d)
         try:
             authority.check_vote(user_id, d, set(eligible))
         except AuthorityError as e:
-            ledger.record(meenoe_id, "authority_denied", user_id, {"action": "vote", "reason": e.reason}, decision_id)
+            ledger.record(extensyv_id, "authority_denied", user_id, {"action": "vote", "reason": e.reason}, decision_id)
             raise
         if d.status in FINAL:
             raise Conflict(f"Decision already {d.status}")
@@ -401,7 +401,7 @@ async def cast_vote(rt: "Runtime", decision_id: str, user_id: str, choice: str, 
                                         Vote.user_id == user_id)).first()
         changed = row is not None
         if row is None:
-            row = Vote(meenoe_id=meenoe_id, decision_id=d.id, iteration=d.iteration, user_id=user_id, choice=choice)
+            row = Vote(extensyv_id=extensyv_id, decision_id=d.id, iteration=d.iteration, user_id=user_id, choice=choice)
         row.choice, row.option_id, row.note, row.updated_at = choice, option_id, sealed, now
         row.card_id = card.id if card else row.card_id
         s.add(row)
@@ -410,11 +410,11 @@ async def cast_vote(rt: "Runtime", decision_id: str, user_id: str, choice: str, 
             s.add(card)  # stays pending until the decision closes (votes may be changed until then)
         s.commit()
         iteration, rule = d.iteration, d.rule
-    ledger.record(meenoe_id, "vote_cast", user_id,
+    ledger.record(extensyv_id, "vote_cast", user_id,
                   {"choice": choice, "option_id": option_id, "note": sealed, "iteration": iteration, "rule": rule,
                    "changed": changed}, decision_id)
     if choice == "reject" and rule == "consent":
-        ledger.record(meenoe_id, "consent_objection", user_id, {"note": sealed, "iteration": iteration}, decision_id)
+        ledger.record(extensyv_id, "consent_objection", user_id, {"note": sealed, "iteration": iteration}, decision_id)
     return await settle(rt, decision_id, record_tally=True)
 
 
@@ -424,7 +424,7 @@ async def settle(rt: "Runtime", decision_id: str, *, record_tally: bool = False,
     from . import decisions
     with session_scope() as s:
         d = decisions.get_decision(s, decision_id)
-        meenoe_id = d.meenoe_id
+        extensyv_id = d.extensyv_id
         t = tally(s, d, now)
         endorsed = endorsers(s, d, t["option_id"]) if t and t["option_id"] else set()
         status = d.status
@@ -433,15 +433,15 @@ async def settle(rt: "Runtime", decision_id: str, *, record_tally: bool = False,
     public = {k: t[k] for k in ("eligible", "cast", "approve_by_option", "reject", "abstain", "quorum_met",
                                 "status", "option_id", "reason")}
     if record_tally:
-        ledger.record(meenoe_id, "vote_tallied", "system", public, decision_id)
+        ledger.record(extensyv_id, "vote_tallied", "system", public, decision_id)
     if status not in FINAL:
         if t["status"] == "passed":
             await _close_passed(rt, decision_id, t, endorsed)
         elif t["status"] == "failed":
-            ledger.record(meenoe_id, "decision_failed", "system", {"reason": t["reason"], "tally": public},
+            ledger.record(extensyv_id, "decision_failed", "system", {"reason": t["reason"], "tally": public},
                           decision_id)
             await decisions.fail(rt, decision_id, t["reason"], record=False)
-    hub.publish({"type": "decision_updated", "decision_id": decision_id, "tally": public}, meenoe_id)
+    hub.publish({"type": "decision_updated", "decision_id": decision_id, "tally": public}, extensyv_id)
     with session_scope() as s:
         return tally(s, decisions.get_decision(s, decision_id), now)
 
@@ -453,7 +453,7 @@ async def _close_passed(rt: "Runtime", decision_id: str, t: dict[str, Any], endo
     from . import decisions
     with session_scope() as s:
         d = decisions.get_decision(s, decision_id)
-        meenoe_id = d.meenoe_id
+        extensyv_id = d.extensyv_id
         if not d.outcome_reason:
             d.outcome_reason = t["reason"]
             s.add(d)
@@ -463,7 +463,7 @@ async def _close_passed(rt: "Runtime", decision_id: str, t: dict[str, Any], endo
             first = False
     public = {k: t[k] for k in ("eligible", "cast", "approve_by_option", "reject", "abstain", "quorum_met")}
     if first:
-        ledger.record(meenoe_id, "decision_passed", "system",
+        ledger.record(extensyv_id, "decision_passed", "system",
                       {"option_id": t["option_id"], "reason": t["reason"], "tally": public}, decision_id)
     try:
         await decisions.commit(rt, decision_id=decision_id, user_id=VOTE_ACTOR, option_id=t["option_id"],
@@ -474,7 +474,7 @@ async def _close_passed(rt: "Runtime", decision_id: str, t: dict[str, Any], endo
         if permanent or (approval and t["cast"] >= t["eligible"]):
             reason = "passed option is blocked by owner constraints: " + "; ".join(
                 v.reason for v in (permanent or approval))
-            ledger.record(meenoe_id, "decision_failed", "system", {"reason": reason, "tally": public}, decision_id)
+            ledger.record(extensyv_id, "decision_failed", "system", {"reason": reason, "tally": public}, decision_id)
             await decisions.fail(rt, decision_id, reason, record=False)
         # otherwise: waiting for a sign-off (or the approver's vote); settle() runs again when that arrives
 
@@ -497,7 +497,7 @@ async def tick(rt: "Runtime", now: datetime | None = None) -> int:
         rows = [(d.id, d.voting_notified, closes_at(d) <= now, bool(d.outcome_reason), to_utc(d.deadline) <= now)
                 for d in s.exec(select(Decision).where(Decision.rule != "single", Decision.status.not_in(FINAL),
                                                        Decision.voting_opened_at.is_not(None))).all()
-                if s.get(Meenoe, d.meenoe_id).status == "running"]
+                if s.get(Extensyv, d.extensyv_id).status == "running"]
     from . import decisions
     settled = 0
     for did, notified, due, passed_waiting, overdue in rows:

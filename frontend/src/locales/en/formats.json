@@ -79,7 +79,7 @@
     "topic": "Topic",
     "topicHint": "A neutral name for the subject. Talking points stay private.",
     "items": "Items to rank",
-    "itemsHint": "2 to 50 items. Cost lets Meenoe fund the best items within the budget.",
+    "itemsHint": "2 to 50 items. Cost lets Extensyv fund the best items within the budget.",
     "itemLabel": "Item",
     "itemDetail": "Detail",
     "itemCost": "Cost ($)",
@@ -119,14 +119,14 @@
   },
   "promote": {
     "target": "Decide it in",
-    "targetNew": "A new decision Meenoe",
-    "targetSame": "This Meenoe",
+    "targetNew": "A new decision Extensyv",
+    "targetSame": "This Extensyv",
     "button_one": "Promote to decision",
     "button_other": "Promote {{count}} options to a decision",
     "needTwo": "A decision needs at least two options.",
     "hint": "The same people and mandates deliberate it; the decider gets the card.",
     "started": "Promoted. The agents are deliberating the decision.",
-    "doneNew": "Promoted to a new Meenoe",
+    "doneNew": "Promoted to a new Extensyv",
     "doneSame": "Promoted to a decision here",
     "toDecision": "Promote to decision",
     "promoted": "Promoted"
@@ -214,7 +214,7 @@
     "itemsCreated_other": "{{count}} action items",
     "ownerRecords": "The owner records the notes here after the conversation.",
     "notes": "Notes",
-    "notesHint": "What was agreed. Everyone in the Meenoe can read it.",
+    "notesHint": "What was agreed. Everyone in the Extensyv can read it.",
     "actionItems": "Action items",
     "itemTitle": "Action item {{n}}",
     "itemOwner": "Owner of action item {{n}}",
@@ -225,7 +225,7 @@
     "saved": "Notes recorded."
   },
   "live": {
-    "title": "Meenoe recommends a {{minutes}}-minute live conversation",
+    "title": "Extensyv recommends a {{minutes}}-minute live conversation",
     "booked": "Booked for {{when}}",
     "openEvent": "Open the event",
     "unbooked": "No common free slot: arrange it yourselves",
@@ -259,7 +259,7 @@
   "approve": {
     "button": "Approve outcome",
     "title": "Approve the outcome",
-    "body": "Approving records it in the ledger. The Meenoe closes once no promoted decision is still open.",
+    "body": "Approving records it in the ledger. The Extensyv closes once no promoted decision is still open.",
     "note": "Note",
     "noteHint": "Sealed in the ledger with your approval.",
     "done": "Outcome approved."
@@ -271,7 +271,7 @@
   "actionItems_one": "{{count}} action item",
   "actionItems_other": "{{count}} action items",
   "empty": {
-    "waiting": "The format runs when the Meenoe starts",
+    "waiting": "The format runs when the Extensyv starts",
     "waitingBody": "Participants write their mandates first. The agents then work through the rounds and the outcome appears here.",
     "running": "The agents are working",
     "runningBody_one": "{{count}} contribution so far. The outcome appears here when the last round finishes.",
@@ -284,7 +284,7 @@
   "noOutcomeForDecisionBody": "Each decision gets its own card in the Inbox.",
   "unknownKind": "This server sent an outcome of kind {{kind}}, which this version cannot show.",
   "learning": {
-    "noCourse": "No course was created for this Meenoe.",
+    "noCourse": "No course was created for this Extensyv.",
     "draft": "The course is a draft: {{questions}} questions, and {{suggested}} drafted by an agent are waiting for you. Publish it to start.",
     "finished": "Every learner has finished. You can approve the results.",
     "running": "{{done}} of {{total}} learners have finished.",

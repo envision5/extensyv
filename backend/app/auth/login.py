@@ -1,4 +1,4 @@
-"""Turn a verified identity into a Meenoe user with an active organization."""
+"""Turn a verified identity into an Extensyv user with an active organization."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -57,7 +57,7 @@ def finish(s: Session, user: User, aliases: list[str] | None = None) -> LoginRes
     provisioned, preferred = _jit(s, user, aliases or [])
     active = orgs.active_memberships(s, user.id)
     if not active:
-        raise LoginDenied("Your account is not a member of any organization on Meenoe yet. "
+        raise LoginDenied("Your account is not a member of any organization on Extensyv yet. "
                           "Ask your administrator for an invitation.", user.id)
     ids = [m.org_id for m, _ in active]
     org_id = preferred if preferred in ids else ids[0]

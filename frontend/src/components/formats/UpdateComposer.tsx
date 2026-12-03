@@ -10,7 +10,7 @@ export const STATUS_PREFIXES = ['blocker:', 'ask:', 'decide:', 'next:'] as const
 export const RETRO_PREFIXES = ['+', '-', '>'] as const
 
 /** "Post my update" for the status format (and retro notes): free text, with the prefixes it parses, and blockers. */
-export default function UpdateComposer({ meenoeId, format }: { meenoeId: string; format: 'status' | 'retro' }) {
+export default function UpdateComposer({ extensyvId, format }: { extensyvId: string; format: 'status' | 'retro' }) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const toast = useToast()
@@ -19,7 +19,7 @@ export default function UpdateComposer({ meenoeId, format }: { meenoeId: string;
   const [blockers, setBlockers] = useState<string[]>([])
   const [draft, setDraft] = useState('')
   const post = useMutation({
-    mutationFn: () => api.postUpdate(meenoeId, text.trim(), [...blockers, draft].map((b) => b.trim()).filter(Boolean)),
+    mutationFn: () => api.postUpdate(extensyvId, text.trim(), [...blockers, draft].map((b) => b.trim()).filter(Boolean)),
     onSuccess: (entry) => {
       setText(''); setBlockers([]); setDraft('')
       // A pass was already running, so the digest that lands first will not have this. Say so, rather than
@@ -27,7 +27,7 @@ export default function UpdateComposer({ meenoeId, format }: { meenoeId: string;
       toast(t(entry.queued ? 'formats.update.queued' : 'formats.update.posted'), 'success')
     },
 
-    onSettled: () => { qc.invalidateQueries({ queryKey: ['format', meenoeId] }); qc.invalidateQueries({ queryKey: ['outcome', meenoeId] }) },
+    onSettled: () => { qc.invalidateQueries({ queryKey: ['format', extensyvId] }); qc.invalidateQueries({ queryKey: ['outcome', extensyvId] }) },
   })
   const prefixes = format === 'status' ? STATUS_PREFIXES : RETRO_PREFIXES
   const insert = (p: string) => setText((v) => (v && !v.endsWith('\n') ? `${v}\n${p} ` : `${v}${p} `))

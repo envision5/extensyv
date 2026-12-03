@@ -20,7 +20,7 @@ export function navFor(role: OrgRole | undefined): { primary: NavItem[]; org: Na
   if (isGuestRole(role)) {
     return {
       primary: [
-        { to: '/meenoes', label: l('meenoes'), icon: LayoutList, key: 'm', testid: 'nav-meenoes' },
+        { to: '/extensyvs', label: l('extensyvs'), icon: LayoutList, key: 'm', testid: 'nav-extensyvs' },
         { to: '/inbox', label: l('inbox'), icon: Inbox, key: 'i', testid: 'nav-inbox', badge: 'inbox' },
       ],
       org: [],
@@ -29,7 +29,7 @@ export function navFor(role: OrgRole | undefined): { primary: NavItem[]; org: Na
   const primary: NavItem[] = [
     { to: '/', label: l('home'), icon: House, key: 'h', end: true, testid: 'nav-home' },
     { to: '/inbox', label: l('inbox'), icon: Inbox, key: 'i', testid: 'nav-inbox', badge: 'inbox' },
-    { to: '/meenoes', label: l('meenoes'), icon: LayoutList, key: 'm', testid: 'nav-meenoes' },
+    { to: '/extensyvs', label: l('extensyvs'), icon: LayoutList, key: 'm', testid: 'nav-extensyvs' },
     { to: '/action-items', label: l('actionItems'), icon: ListTodo, key: 'a', testid: 'nav-action-items' },
     { to: '/ledger', label: l('ledger'), icon: ScrollText, key: 'l', testid: 'nav-ledger' },
   ]

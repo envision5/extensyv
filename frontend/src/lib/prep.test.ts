@@ -3,7 +3,7 @@ import { answered, groupFields, move, requiredLeft, showValue, stepOf } from './
 import type { PrepDraftField, PrepQuestion, PrepSession } from '../types'
 const q = (id: string, required = true): PrepQuestion => ({ id, topic: '', text: id, type: 'text', options: [], field: 'notes', purpose: '', required, decision_id: '' })
 const session = (over: Partial<PrepSession>): PrepSession => ({
-  meenoe_id: 'm', status: 'answering', mode: 'form', modes_used: ['form'], plan_source: 'standard', plan_note: '', questions: [q('a'), q('b'), q('c', false)],
+  extensyv_id: 'm', status: 'answering', mode: 'form', modes_used: ['form'], plan_source: 'standard', plan_note: '', questions: [q('a'), q('b'), q('c', false)],
   answers: {}, current: null, sources: [], transcript: [], draft: null, readback: null,
   mail: { enabled: false, connected: null, can_connect: [], count: 0 }, voice: { configured: false, notice_given: false }, ...over,
 })

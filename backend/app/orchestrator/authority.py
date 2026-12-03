@@ -6,7 +6,7 @@ card response (or a direct decision by the decider) closes a decision.
 """
 from __future__ import annotations
 
-from ..models import Decision, Mandate, Meenoe
+from ..models import Decision, Mandate, Extensyv
 
 AGENT_RIGHTS: dict[str, set[str]] = {
     "decider": {"propose", "evidence", "object", "revise", "synthesize"},
@@ -72,16 +72,16 @@ def check_close(user_id: str, decision: Decision, via: str | None = None) -> Non
         raise AuthorityError(user_id, "commit", f"only the decider ({decision.decider_id}) can decide this")
 
 
-def check_intervene(user_id: str, meenoe: Meenoe, mandate: Mandate | None) -> None:
-    if user_id == meenoe.owner_id:
+def check_intervene(user_id: str, extensyv: Extensyv, mandate: Mandate | None) -> None:
+    if user_id == extensyv.owner_id:
         return
     if mandate is None or mandate.authority_level == "informed":
         raise AuthorityError(user_id, "intervene", "informed participants cannot intervene")
 
 
-def check_freeze(user_id: str, meenoe: Meenoe, target_user_id: str) -> None:
+def check_freeze(user_id: str, extensyv: Extensyv, target_user_id: str) -> None:
     """You can freeze your own agent; the owner can freeze anyone's."""
-    if user_id not in (target_user_id, meenoe.owner_id):
+    if user_id not in (target_user_id, extensyv.owner_id):
         raise AuthorityError(user_id, "freeze", "you can only freeze your own agent")
 
 
@@ -101,6 +101,6 @@ def check_takeover(user_id: str, decision: Decision) -> None:
 
 
 def check_signoff(user_id: str, name: str, roles: list[str], role: str) -> None:
-    """Functional roles come from the person's membership in the Meenoe's organization (admin- or SCIM-managed)."""
+    """Functional roles come from the person's membership in the Extensyv's organization (admin- or SCIM-managed)."""
     if role not in (roles or []):
         raise AuthorityError(user_id, "signoff", f"{name} does not hold the {role} role")

@@ -20,7 +20,7 @@ dev:
 
 # Fresh database, everything started, demo seeded.
 demo:
-	rm -f backend/meenoe.db* && rm -rf $(SWARM_DATA)
+	rm -f backend/extensyv.db* && rm -rf $(SWARM_DATA)
 	mkdir -p $(SWARM_DATA)
 	trap 'kill 0' INT TERM EXIT; \
 	(cd swarmchat && PYTHONPATH=. ../$(PY) -m swarmchat serve --data $(SWARM_DATA) --port 8484) & \
@@ -40,8 +40,8 @@ e2e:
 	cd frontend && npx playwright test
 # Backend tests against throwaway PostgreSQL and Redis containers.
 test-pg:
-	docker run -d --rm --name meenoe-test-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=meenoe -p 55432:5432 postgres:17-alpine
-	docker run -d --rm --name meenoe-test-redis -p 56379:6379 redis:7-alpine
-	sleep 4; cd backend && MEENOE_TEST_DB_URL=postgresql://postgres:test@localhost:55432/meenoe MEENOE_TEST_REDIS_URL=redis://localhost:56379/0 .venv/bin/python -m pytest; status=$$?; docker rm -f meenoe-test-pg meenoe-test-redis; exit $$status
+	docker run -d --rm --name extensyv-test-pg -e POSTGRES_PASSWORD=test -e POSTGRES_DB=extensyv -p 55432:5432 postgres:17-alpine
+	docker run -d --rm --name extensyv-test-redis -p 56379:6379 redis:7-alpine
+	sleep 4; cd backend && EXTENSYV_TEST_DB_URL=postgresql://postgres:test@localhost:55432/extensyv EXTENSYV_TEST_REDIS_URL=redis://localhost:56379/0 .venv/bin/python -m pytest; status=$$?; docker rm -f extensyv-test-pg extensyv-test-redis; exit $$status
 prod-up:
 	docker compose -f docker-compose.prod.yml --env-file deploy/.env up -d --build

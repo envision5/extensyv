@@ -8,17 +8,17 @@
   "items_other": "{{count}} items",
   "clear": "All quiet. Suspiciously quiet.",
   "clearBody": "Your agents are handling everything; you are asked only when a decision needs you.",
-  "browse": "Browse Meenoes",
+  "browse": "Browse Extensyvs",
   "thisMonth": "This month",
-  "active": "Active Meenoes",
-  "all": "All Meenoes",
+  "active": "Active Extensyvs",
+  "all": "All Extensyvs",
   "calendar": {
     "title": "From your calendar",
-    "count_one": "{{count}} could be a Meenoe",
-    "count_other": "{{count}} could be Meenoes",
+    "count_one": "{{count}} could be an Extensyv",
+    "count_other": "{{count}} could be Extensyvs",
     "recurring": "recurring",
     "score": "fit {{score}}/100",
-    "scoreHint": "How well the meeting suits an asynchronous Meenoe",
+    "scoreHint": "How well the meeting suits an asynchronous Extensyv",
     "why": "Why:",
     "convert": "Convert"
   },
@@ -57,7 +57,7 @@
     "writeMandateBtn": "Write mandate"
   },
   "col": {
-    "meenoe": "Meenoe",
+    "extensyv": "Extensyv",
     "status": "Status",
     "decisions": "Decisions",
     "next": "Next step for you",
@@ -69,16 +69,16 @@
     "hoursDelta": "h vs last month",
     "notReported": "Not reported on this server",
     "decided": "Decisions closed",
-    "across_one": "across {{count}} Meenoe",
-    "across_other": "across {{count}} Meenoes",
+    "across_one": "across {{count}} Extensyv",
+    "across_other": "across {{count}} Extensyvs",
     "trust": "Your agent's representation",
     "ratings_one": "{{count}} rating",
     "ratings_other": "{{count}} ratings",
     "aligned": "{{pct}} aligned",
     "noRatings": "No ratings yet",
-    "active": "Active Meenoes",
+    "active": "Active Extensyvs",
     "running": "{{count}} running now"
   },
-  "noActive": "No active Meenoes",
+  "noActive": "No active Extensyvs",
   "noActiveBody": "Start one for a decision you would otherwise call a meeting for."
 }

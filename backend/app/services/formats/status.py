@@ -9,7 +9,7 @@ from .engine import Engine, add_entry, advocates
 
 
 async def run(eng: Engine) -> None:
-    mid = eng.meenoe_id
+    mid = eng.extensyv_id
     ctx = eng.ctx()
     users = advocates(ctx)
     st = eng.station("status")

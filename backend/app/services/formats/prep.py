@@ -1,4 +1,4 @@
-"""Conversation prep for 1:1s, feedback and conflicts. Meenoe does not replace these conversations: each agent
+"""Conversation prep for 1:1s, feedback and conflicts. Extensyv does not replace these conversations: each agent
 prepares its person's talking points PRIVATELY, a neutral step builds a shared agenda from neutral topic names only
 (no mandate content), and a 15-30 minute live conversation is requested (`live_meeting_requested`). Afterwards the
 owner records notes and action items (POST /notes)."""
@@ -11,7 +11,7 @@ from .engine import Engine, add_entry, advocates
 
 
 async def run(eng: Engine) -> None:
-    mid = eng.meenoe_id
+    mid = eng.extensyv_id
     ctx = eng.ctx()
     st = eng.station("prep")
     users = advocates(ctx)
@@ -33,7 +33,7 @@ async def run(eng: Engine) -> None:
     add_entry(mid, "system", "agenda", "; ".join(i.topic for i in agenda.agenda), agenda.model_dump(),
               actor_kind="system", round=1)
     reason = f"A {kind} conversation needs the people, not their agents."
-    eng.system(f"Meenoe prepared each person privately and suggests a {agenda.suggested_minutes}-minute live "
+    eng.system(f"Extensyv prepared each person privately and suggests a {agenda.suggested_minutes}-minute live "
                "conversation with the shared agenda. Record notes and action items here afterwards.",
                {"live_conversation": True}, round=1)
     outcomes.save(mid, "agenda", {"kind": kind, "topic": topic, "agenda": [i.model_dump() for i in agenda.agenda],

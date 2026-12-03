@@ -7,7 +7,7 @@ import { Badge, Button, ErrorNote } from '../ui'
 import { formatLabel } from '../../lib/format'
 import { locale } from '../../i18n'
 
-/** The owner's recurring Meenoes: when the next one is created, and pause, skip or stop. What was already created stays. */
+/** The owner's recurring Extensyvs: when the next one is created, and pause, skip or stop. What was already created stays. */
 export function SeriesList() {
   const { t } = useTranslation()
   const qc = useQueryClient()
@@ -37,7 +37,7 @@ export function SeriesList() {
             </div>
             <p className="text-sm text-muted">
               {s.describe}. {s.active ? t('setup.series.next', { when: new Date(s.next_start).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }), hours: s.lead_hours }) : t('setup.series.pausedHint')}
-              {s.last_meenoe_id && <> <Link className="underline" to={`/meenoes/${s.last_meenoe_id}`}>{t('setup.series.latest')}</Link></>}
+              {s.last_extensyv_id && <> <Link className="underline" to={`/extensyvs/${s.last_extensyv_id}`}>{t('setup.series.latest')}</Link></>}
             </p>
             {s.last_error && <p className="text-sm text-danger">{s.last_error}</p>}
             <div className="flex flex-wrap gap-2">

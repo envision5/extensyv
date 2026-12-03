@@ -10,7 +10,7 @@ import type { CardView } from '../types'
 
 /** A real card, rendered by the same component the decider uses, with sample content. */
 const PREVIEW: CardView = {
-  id: 'preview', decision_id: 'preview', meenoe_id: 'preview', meenoe_title: 'Q4 Vendor Consolidation', decision_title: 'Acme renewal',
+  id: 'preview', decision_id: 'preview', extensyv_id: 'preview', extensyv_title: 'Q4 Vendor Consolidation', decision_title: 'Acme renewal',
   user_id: 'alice', card_type: 'recommendation', status: 'pending', iteration: 2, shown_at: new Date().toISOString(), viewed_at: null,
   response: null, response_option_id: null, response_at: null, user_note: null, decision_status: 'converging',
   blockers: { 'acme-12': [] },
@@ -72,7 +72,7 @@ export default function Login() {
     // a full page load so nothing cached for a previous person survives
     onSuccess: () => browser.go(returnTo),
   })
-  useEffect(() => { document.title = `${t('login.title')} · Meenoe` }, [t])
+  useEffect(() => { document.title = `${t('login.title')} · Extensyv` }, [t])
   return (
     <div className="grid min-h-full lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <main className="flex min-h-full flex-col px-5 py-8 sm:px-10 lg:px-14">

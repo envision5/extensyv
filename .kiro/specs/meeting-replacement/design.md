@@ -5,7 +5,7 @@
 ```
  SETUP            PREP               DELIBERATE          ASKED               FOLLOW-THROUGH
  intent ->        per invitee:       exists today        Ping on the         Flow: steps with
- draft Meenoe     briefing,          (R0-R4, card,       person's channel,   dependencies,
+ draft Extensyv     briefing,          (R0-R4, card,       person's channel,   dependencies,
  (A)              interview,         ledger)             ladder, reserved    human gates,
                   readback, lock (B)                     list (C, D)         integrations (E)
 ```
@@ -14,11 +14,11 @@ The orchestrator and the five promises do not move. Each workstream attaches thr
 
 | Workstream | Seam it uses | New package |
 |---|---|---|
-| A Setup assistant | `services/meenoes.create_meenoe`, `integrations/calendar.py` | `agents/setup.py` (a station), `api/setup_api.py` |
+| A Setup assistant | `services/extensyvs.create_extensyv`, `integrations/calendar.py` | `agents/setup.py` (a station), `api/setup_api.py` |
 | B Prep | `Mandate`, `knowledge.search`, harness MCP, `similar decisions` tool | `app/prep/`, `agents/prep.py`, `llm/speech.py` |
 | C Pings and channels | `hooks` (`card_created`, `checkin_created`, ...), `notify`, `webhooks`, `integrations/chat.py`, `integrations/jobs.py` | `app/pings/` |
 | D Reserved actions | `constraints.py` pattern (code, not prompt), `authority.py` | `app/reserved/` |
-| E Flows | `hooks` (`decision_closed`, `meenoe_closed`, `outcome_ready`), `actions.py`, `integrations/sync.py`, `booking.py`, `minutes.py`, `promote.py` | `app/flows/` |
+| E Flows | `hooks` (`decision_closed`, `extensyv_closed`, `outcome_ready`), `actions.py`, `integrations/sync.py`, `booking.py`, `minutes.py`, `promote.py` | `app/flows/` |
 
 The new code goes in packages named for the concept, not into `services/chain.py` (the hash chain) so that the
 `chain-guard` hook and the tamper-evidence tests stay scoped to what they protect.
@@ -173,13 +173,13 @@ invited -> prep offered -> context gathered -> question plan -> interview (form 
 ### Context gathering
 
 The prep agent is a harness run (`AGENT_ENGINE=harness`) with its own MCP tool set, scoped to one person and one
-Meenoe by a token like `agent_token.py`. Tools are read-only:
+Extensyv by a token like `agent_token.py`. Tools are read-only:
 
 | Tool | Reads |
 |---|---|
-| `meenoe_brief` | objective, agenda, decisions, options, owner constraints (as every invitee sees them) |
-| `my_role` | membership role, functional roles, title, authority level in this Meenoe |
-| `org_context` | reporting line and groups from SCIM/membership, teammates in the Meenoe |
+| `extensyv_brief` | objective, agenda, decisions, options, owner constraints (as every invitee sees them) |
+| `my_role` | membership role, functional roles, title, authority level in this Extensyv |
+| `org_context` | reporting line and groups from SCIM/membership, teammates in the Extensyv |
 | `search_documents` | documents the person may see (`knowledge.access_predicate`) |
 | `similar_decisions` | how the organization decided similar questions (exists) |
 | `my_sources` | the person's opted-in connections: files (Drive, SharePoint), calendar, and, in release 2, mail |
@@ -192,19 +192,19 @@ stored is the list of source ids and the person's answers.
 ### Output
 
 ```
-prep_sessions   id, org_id, meenoe_id, user_id, mode, status, question_plan,
+prep_sessions   id, org_id, extensyv_id, user_id, mode, status, question_plan,
                 briefing_sealed, answers_sealed, draft_mandate_sealed, sources (ids and titles only),
                 started_at, confirmed_at
 ```
 
 The draft is a `MandateIn` plus an `origin` per field. Writing it to the mandate goes through the existing
-`PUT /api/meenoes/{id}/mandates/me`, called by the person's confirmation in the UI. The prep agent has no token for that
+`PUT /api/extensyvs/{id}/mandates/me`, called by the person's confirmation in the UI. The prep agent has no token for that
 route and none for `lock`.
 
 ### Readback and scenario tests
 
 After the interview, a second station produces: a plain-language summary of what the agent will argue and where it will
-refuse, and N scenarios built from the Meenoe's real options plus edge cases ("the best option exceeds your red line by
+refuse, and N scenarios built from the Extensyv's real options plus edge cases ("the best option exceeds your red line by
 10%"). For each scenario the agent states what it would do. The person marks each right or wrong. A wrong mark reopens the
 related question. The marks are kept in the session, not in the ledger.
 
@@ -231,13 +231,13 @@ All three read from one `question_plan` (ordered, each with a purpose, a type an
 
 ## A. Setup assistant
 
-A station that takes `{intent_text, calendar_event?, pasted_thread?}` and returns a `MeenoeDraft` (the schema
-`create_meenoe` already accepts, plus `suggested` flags). The draft goes to the existing creation form, pre-filled. A
-classifier branch implements A4: if the intent is relational, the draft is a `conversation_prep` Meenoe plus a
+A station that takes `{intent_text, calendar_event?, pasted_thread?}` and returns an `ExtensyvDraft` (the schema
+`create_extensyv` already accepts, plus `suggested` flags). The draft goes to the existing creation form, pre-filled. A
+classifier branch implements A4: if the intent is relational, the draft is a `conversation_prep` Extensyv plus a
 recommendation to schedule the live part (the existing `live_meeting_requested` route).
 
 Recurring conversion: `integrations/calendar.py` already lists events. A new endpoint takes an event series id and
-returns the draft plus a recurrence rule. The first Meenoe is created on acceptance, and a scheduler duty creates the next
+returns the draft plus a recurrence rule. The first Extensyv is created on acceptance, and a scheduler duty creates the next
 one the day before its start, copying agenda and invitees and leaving mandates unlocked (people re-confirm each time).
 
 ## E. Flows
@@ -246,7 +246,7 @@ one the day before its start, copying agenda and invitees and leaving mandates u
 
 ```
 flow_templates  id, org_id, name, trigger {format, decision_type, outcome_kind}, steps (JSON), accept_policy
-flows           id, org_id, meenoe_id, decision_id, template_id, status
+flows           id, org_id, extensyv_id, decision_id, template_id, status
                  (proposed|active|blocked|done|cancelled), anchor_event_hash, proposed_by, accepted_by, created_at
 flow_steps      id, flow_id, org_id, key, kind, params, depends_on [keys], owner_id, due, status
                  (pending|ready|running|held|awaiting_human|done|failed|skipped|cancelled),
@@ -258,7 +258,7 @@ event in the ledger repeats it, so a reader can follow a step back to the decisi
 
 ### Creating a flow
 
-1. A hook subscriber on `decision_closed` (outcome `decided`), `outcome_ready` after approval and `meenoe_closed` inserts a
+1. A hook subscriber on `decision_closed` (outcome `decided`), `outcome_ready` after approval and `extensyv_closed` inserts a
    `flow_proposal` job row and returns. (Hooks are synchronous and must not raise.)
 2. The scheduler runs the job: pick the template by trigger, then run a **FlowProposer** station that reads the decision, the
    chosen option's terms (`Commitment.terms`), constraints, linked documents and the template, and returns steps to add,
@@ -291,11 +291,11 @@ is not automatic. A failure becomes a ping, and the owner chooses.
 | `calendar_event` | books a follow-up through `booking.py` | none |
 | `tracker_ticket` | creates a Jira/Linear/Asana item through the existing sync | none |
 | `publish_minutes` | renders `minutes.py` output and files it to Drive or SharePoint | `share_confidential_externally` when the target is external |
-| `wait` | a time, or an event such as another step or another Meenoe closing | none |
+| `wait` | a time, or an event such as another step or another Extensyv closing | none |
 | `approval` | a human gate with a named person or role | the class set on the step |
 | `check` | asks the owner or a system whether the outcome happened; feeds Insights | none |
 | `webhook` | a signed call to an allowed host (`outbound.check_url`) | `production_change` unless the host is marked safe by an admin |
-| `spawn_meenoe` | opens a follow-up Meenoe (the 30 day review) using `meenoes.create_meenoe` | none |
+| `spawn_extensyv` | opens a follow-up Extensyv (the 30 day review) using `extensyvs.create_extensyv` | none |
 
 Any kind that can move money, bind the organization or sign is not a kind. It is an `approval` or an `action_item`
 that a person completes.
@@ -303,7 +303,7 @@ that a person completes.
 ### Worked example: a vendor contract
 
 Decision: "Choose analytics vendor", chosen option `vendor_b`, `amount 84000`, `term_months 24`.
-Constraint on the Meenoe: `required_signoff legal`.
+Constraint on the Extensyv: `required_signoff legal`.
 
 ```
 1 draft_document  contract summary and redlines vs our standard         -> output: summary
@@ -313,7 +313,7 @@ Constraint on the Meenoe: `required_signoff legal`.
 5 notify          Tell the vendor (draft by agent, approved) needs 4     class: send_external_message (human_authorizes)
 6 tracker_ticket  Onboarding project in Jira                needs 4
 7 calendar_event  Kick-off meeting                          needs 5
-8 spawn_meenoe    90-day review: "Is vendor_b delivering?"  wait 90 days after 7
+8 spawn_extensyv    90-day review: "Is vendor_b delivering?"  wait 90 days after 7
 ```
 
 Steps 3 and 4 never run in software. They become pings to the assigned people with the proof they need to provide. Step 5
@@ -322,7 +322,7 @@ becomes a `reserved_approval` ping with the exact message, and the system sends 
 ### Views
 
 - "Waiting on me" and "I am waiting on": one query over `flow_steps` and `pings` for the person.
-- Flow graph on the Meenoe page, next to the ledger tab.
+- Flow graph on the Extensyv page, next to the ledger tab.
 - Insights: completion rate, time from `decision_made` to the last step, steps most often late, by template and team.
   The pure helpers live in `frontend/src/lib/` with tests, as the structure rule requires.
 
@@ -353,7 +353,7 @@ instead. Nothing in this spec removes the existing paths.
    decider first.
 4. **Reserved entries.** Four floor entries are fixed in code. Every other shipped class is an org entry that only an
    admin can relax, with an audit event. People can add personal entries and remove their own.
-5. **E-mail for prep.** Release 2, read-only, opt-in per Meenoe, bodies not stored.
+5. **E-mail for prep.** Release 2, read-only, opt-in per Extensyv, bodies not stored.
 6. **Voice audio.** Transcript only, sealed with the person's key. Audio is kept only if the organization turns it on, with a
    notice at the start of each call.
 7. **Flow auto-accept.** Allowed for templates whose steps touch no reserved class. Otherwise the owner accepts.

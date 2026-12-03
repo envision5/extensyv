@@ -109,7 +109,7 @@ def test_slack_decision_card_blockers_authority_and_approve(client, demo, fake):
     # Object opens a modal; an empty note is refused inside the modal
     _interact(client, _block_action("UALICE", "object", card["id"]))
     modal = sent["views"][-1]["view"]
-    assert modal["callback_id"] == "meenoe_object" and modal["private_metadata"].startswith(card["id"])
+    assert modal["callback_id"] == "extensyv_object" and modal["private_metadata"].startswith(card["id"])
     sub = {"type": "view_submission", "team": {"id": "T1"}, "user": {"id": "UALICE"},
            "view": {**modal, "state": {"values": {"note": {"value": {"value": "  "}}}}}}
     r = _interact(client, sub)
@@ -137,7 +137,7 @@ def _knowledge(monkeypatch) -> list[tuple]:
         monkeypatch.setitem(sys.modules, "app.services.knowledge", mod)
         import app.services
         monkeypatch.setattr(app.services, "knowledge", mod, raising=False)
-    monkeypatch.setattr(mod, "get_checkin", lambda s, cid: {"id": cid, "org_id": ORG, "meenoe_id": None,
+    monkeypatch.setattr(mod, "get_checkin", lambda s, cid: {"id": cid, "org_id": ORG, "extensyv_id": None,
                                                             "question": "Did Acme send the redlines?"}, raising=False)
     monkeypatch.setattr(mod, "answer_checkin", lambda s, cid, uid, a: answers.append((cid, uid, a)), raising=False)
     return answers

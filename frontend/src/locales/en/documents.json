@@ -1,6 +1,6 @@
 {
   "visibility": {
-    "meenoe": "This Meenoe",
+    "extensyv": "This Extensyv",
     "private": "Only me",
     "org": "Organization"
   },
@@ -59,7 +59,7 @@
     "button": "Search",
     "none": "Nothing matches “{{q}}”.",
     "passage": "passage {{n}}",
-    "meenoeHint": "This Meenoe's documents and the organization library, with the matching passage.",
+    "extensyvHint": "This Extensyv's documents and the organization library, with the matching passage.",
     "libraryHint": "Every document you can read, with the matching passage."
   },
   "import": {
@@ -73,11 +73,11 @@
     "google": "Google Drive",
     "microsoft": "OneDrive / SharePoint"
   },
-  "meenoe": {
+  "extensyv": {
     "uploadTitle": "Add documents",
-    "uploadBody": "Shared with this Meenoe's agents, or kept to your own agent.",
-    "closed": "This Meenoe is closed, so nothing can be added to it. The documents it used are still here.",
-    "emptyClosed": "Nothing was added to this Meenoe while it was open.",
+    "uploadBody": "Shared with this Extensyv's agents, or kept to your own agent.",
+    "closed": "This Extensyv is closed, so nothing can be added to it. The documents it used are still here.",
+    "emptyClosed": "Nothing was added to this Extensyv while it was open.",
     "listTitle_one": "{{count}} document",
     "listTitle_other": "{{count}} documents"
   },

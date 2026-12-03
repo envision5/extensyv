@@ -12,7 +12,7 @@ from tests.conftest import h
 from tests.helpers_followups import get, in_hours, ledger_events, post, room, set_status, tamper  # noqa: F401
 BODY = "We, the undersigned, adopt the vendor security policy.\n\nSection 1. Passwords are kept in a manager."
 def base(mid):
-    return f"/api/meenoes/{mid}/signatures"
+    return f"/api/extensyvs/{mid}/signatures"
 def make(client, mid, **over):
     return post(client, "alice", base(mid), {"title": "Vendor security policy", "body": BODY,
                                               "signers": [{"user_id": "bob", "role": "Procurement"}, "carol"], **over}, 201).json()
@@ -37,14 +37,14 @@ def test_everyone_signs_and_the_request_completes_with_evidence(client, room):
     assert signed["body_hash"] == r["body_hash"] and signed["seal"] and BOB not in str(signed)  # the name is sealed
     check = get(client, "alice", f"{base(room)}/{r['id']}/verify").json()
     assert check["ok"] is True and check["evidence_ok"] and len(check["signatures"]) == 2
-    assert client.get(f"/api/meenoes/{room}/ledger/verify", headers=h("alice")).json()["ok"] is True
+    assert client.get(f"/api/extensyvs/{room}/ledger/verify", headers=h("alice")).json()["ok"] is True
 def test_a_signature_needs_the_signers_own_name_intent_and_the_exact_text(client, room):
     r = make(client, room)
     assert sign(client, room, r["id"], "bob", "Carol Okafor", r["body_hash"]).status_code == 422  # not their name
     assert sign(client, room, r["id"], "bob", BOB, r["body_hash"], intent=False).status_code == 422
     assert sign(client, room, r["id"], "bob", BOB, "0" * 64).status_code == 422  # not the text on record
     assert sign(client, room, r["id"], "alice", "Alice Chen", r["body_hash"]).status_code == 403
-    assert sign(client, room, r["id"], "dana", "Dana Ito", r["body_hash"]).status_code == 404  # not in this Meenoe
+    assert sign(client, room, r["id"], "dana", "Dana Ito", r["body_hash"]).status_code == 404  # not in this Extensyv
     assert get(client, "alice", f"{base(room)}/{r['id']}").json()["signed"] == 0
     assert ledger_events(room, "signature_signed") == []
 def test_a_sequential_request_waits_for_the_signer_before(client, room):
@@ -119,7 +119,7 @@ def test_verify_notices_a_removed_signature_and_a_forged_one(client, room):
     assert gone["ok"] is False and [c["row_present"] for c in gone["signatures"]] == [True, False]
     other = make(client, room, title="Other")
     with session_scope() as s:  # a row written outside the app: no seal can match, and the ledger has no event for it
-        s.add(Signature(org_id="acme-org", meenoe_id=room, request_id=other["id"], user_id="bob", action="signed",
+        s.add(Signature(org_id="acme-org", extensyv_id=room, request_id=other["id"], user_id="bob", action="signed",
                         typed_name=BOB, body_hash=other["body_hash"], seal="forged"))
         s.commit()
     assert verify(client, room, other["id"])["ok"] is False

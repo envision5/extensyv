@@ -20,7 +20,7 @@ from ..models import (
     Job,
     LedgerEvent,
     Mandate,
-    Meenoe,
+    Extensyv,
     Membership,
     Organization,
     Signoff,
@@ -29,7 +29,7 @@ from ..models import (
 from ..util import iso, to_utc, utcnow
 from . import audit, ledger
 
-log = logging.getLogger("meenoe.privacy")
+log = logging.getLogger("extensyv.privacy")
 ERASED_TEXT = "[removed at the author's request]"
 
 
@@ -105,7 +105,7 @@ def export_user(s: Session, user_id: str) -> dict[str, Any]:
                  "created_at": iso(u.created_at), "last_login_at": iso(u.last_login_at)},
         "memberships": [{"org_id": m.org_id, "role": m.role, "functional_roles": m.functional_roles,
                          "status": m.status} for m in memberships],
-        "mandates": [{"meenoe_id": m.meenoe_id, "preferences": m.preferences, "rules": m.rules,
+        "mandates": [{"extensyv_id": m.extensyv_id, "preferences": m.preferences, "rules": m.rules,
                       "escalation_thresholds": m.escalation_thresholds, "locked": m.locked} for m in mandates],
         "messages": [{"decision_id": m.decision_id, "content": m.content, "created_at": iso(m.created_at)}
                      for m in messages],
@@ -128,21 +128,21 @@ def _inquiries_export(s: Session, user_id: str) -> list[dict[str, Any]]:
             turns = json.loads(raw) if isinstance(raw, str) else []
         except ValueError:
             turns = []
-        out.append({"meenoe_id": r.meenoe_id, "card_id": r.card_id, "decision_id": r.decision_id,
+        out.append({"extensyv_id": r.extensyv_id, "card_id": r.card_id, "decision_id": r.decision_id,
                     "asked_at": iso(r.created_at), "turns": turns})
     return out
 
 
-def export_ledger(s: Session, meenoe_id: str) -> dict[str, Any]:
+def export_ledger(s: Session, extensyv_id: str) -> dict[str, Any]:
     """The complete chain with its verification result, for legal hold or offline audit."""
-    m = s.get(Meenoe, meenoe_id)
-    events = ledger.list_events(s, meenoe_id)
+    m = s.get(Extensyv, extensyv_id)
+    events = ledger.list_events(s, extensyv_id)
     return {
         "exported_at": iso(utcnow()),
-        "meenoe": {"id": m.id, "title": m.title, "org_id": m.org_id, "status": m.status},
-        "verification": ledger.verify(s, meenoe_id),
+        "extensyv": {"id": m.id, "title": m.title, "org_id": m.org_id, "status": m.status},
+        "verification": ledger.verify(s, extensyv_id),
         "hash_algorithm": "sha256(prev_hash + canonical_json(fields)); verify against `payload`, which may hold sealed text",
-        "events": [{"id": e.id, "seq": e.seq, "org_id": e.org_id, "meenoe_id": e.meenoe_id,
+        "events": [{"id": e.id, "seq": e.seq, "org_id": e.org_id, "extensyv_id": e.extensyv_id,
                     "decision_id": e.decision_id, "event_type": e.event_type, "actor_id": e.actor_id,
                     "payload": e.payload, "readable_payload": crypto.reveal(e.payload),
                     "created_at": iso(e.created_at), "prev_hash": e.prev_hash,
@@ -150,49 +150,49 @@ def export_ledger(s: Session, meenoe_id: str) -> dict[str, Any]:
     }
 
 
-def purge_meenoe(meenoe_id: str, reason: str, actor_id: str = "system") -> dict[str, Any]:
-    """Delete a Meenoe and everything under it. The audit log keeps the final ledger head as proof of what
+def purge_extensyv(extensyv_id: str, reason: str, actor_id: str = "system") -> dict[str, Any]:
+    """Delete an Extensyv and everything under it. The audit log keeps the final ledger head as proof of what
     existed. This is the only code path that removes ledger rows (bulk delete bypasses the ORM guard).
 
-    The audit event is written before the rows are deleted. Verification compares the audit log with the Meenoes that
+    The audit event is written before the rows are deleted. Verification compares the audit log with the Extensyvs that
     exist, so a purge that deleted first would look like a removal to anyone verifying in between. If the delete fails,
-    `meenoe_purge_failed` is recorded so the log never claims a purge that did not happen."""
+    `extensyv_purge_failed` is recorded so the log never claims a purge that did not happen."""
     with session_scope() as s:
-        m = s.get(Meenoe, meenoe_id)
+        m = s.get(Extensyv, extensyv_id)
         if not m:
             return {}
-        result = ledger.verify(s, meenoe_id)
-        summary = {"meenoe_id": meenoe_id, "title": m.title, "ledger_events": result["events"],
+        result = ledger.verify(s, extensyv_id)
+        summary = {"extensyv_id": extensyv_id, "title": m.title, "ledger_events": result["events"],
                    "ledger_head": result.get("head"), "ledger_ok": result["ok"], "reason": reason}
         org_id = m.org_id
-    audit.record(org_id, "meenoe_purged", actor_id, target_id=meenoe_id, payload=summary)
+    audit.record(org_id, "extensyv_purged", actor_id, target_id=extensyv_id, payload=summary)
     try:
         with session_scope() as s:
-            decision_ids = list(s.exec(select(Decision.id).where(Decision.meenoe_id == meenoe_id)).all())
+            decision_ids = list(s.exec(select(Decision.id).where(Decision.extensyv_id == extensyv_id)).all())
             if decision_ids:
                 s.execute(delete(Job).where(Job.decision_id.in_(decision_ids)))
             from ..models import Flow, FlowStep, PrepSession, Ping, PingDelivery, ShadowComparison
-            ping_ids = list(s.exec(select(Ping.id).where(Ping.meenoe_id == meenoe_id)).all())
+            ping_ids = list(s.exec(select(Ping.id).where(Ping.extensyv_id == extensyv_id)).all())
             if ping_ids:
                 s.execute(delete(PingDelivery).where(PingDelivery.ping_id.in_(ping_ids)))
             from ..models import (
                 CardInquiry, Course, CourseAttempt, CourseEnrollment, Poll, PollVote, Signature, SignatureRequest,
             )
             for table in (FlowStep, Flow, PrepSession, CardInquiry, Ping, ShadowComparison, PollVote, Poll,
-                          CourseAttempt, CourseEnrollment, Course, Signature, SignatureRequest):  # what the later workstreams keep per Meenoe
-                s.execute(delete(table).where(table.meenoe_id == meenoe_id))
+                          CourseAttempt, CourseEnrollment, Course, Signature, SignatureRequest):  # what the later workstreams keep per Extensyv
+                s.execute(delete(table).where(table.extensyv_id == extensyv_id))
             for table in (DeliberationMessage, Card, Commitment, Signoff, Decision, Mandate, LedgerEvent):
-                s.execute(delete(table).where(table.meenoe_id == meenoe_id))
-            s.execute(delete(ChainHead).where(ChainHead.chain_key == f"ledger:{meenoe_id}"))
-            s.execute(delete(Meenoe).where(Meenoe.id == meenoe_id))
+                s.execute(delete(table).where(table.extensyv_id == extensyv_id))
+            s.execute(delete(ChainHead).where(ChainHead.chain_key == f"ledger:{extensyv_id}"))
+            s.execute(delete(Extensyv).where(Extensyv.id == extensyv_id))
             s.commit()
     except Exception as e:
-        audit.record(org_id, "meenoe_purge_failed", actor_id, target_id=meenoe_id, payload={"error": str(e)[:300]})
+        audit.record(org_id, "extensyv_purge_failed", actor_id, target_id=extensyv_id, payload={"error": str(e)[:300]})
         raise
     return summary
 
 def run_retention() -> int:
-    """Purge closed Meenoes older than each organization's retention_days."""
+    """Purge closed Extensyvs older than each organization's retention_days."""
     purged = 0
     with session_scope() as s:
         orgs = [(o.id, o.settings.get("retention_days")) for o in s.exec(select(Organization)).all()]
@@ -201,11 +201,11 @@ def run_retention() -> int:
             continue
         cutoff = utcnow() - timedelta(days=int(days))
         with session_scope() as s:
-            ids = [m.id for m in s.exec(select(Meenoe).where(Meenoe.org_id == org_id, Meenoe.status == "closed"))
+            ids = [m.id for m in s.exec(select(Extensyv).where(Extensyv.org_id == org_id, Extensyv.status == "closed"))
                    .all() if to_utc(m.created_at) < cutoff]
         for mid in ids:
-            purge_meenoe(mid, f"retention ({days} days)")
+            purge_extensyv(mid, f"retention ({days} days)")
             purged += 1
     if purged:
-        log.info("retention purged %d meenoes", purged)
+        log.info("retention purged %d extensyvs", purged)
     return purged

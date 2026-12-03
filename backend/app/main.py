@@ -1,4 +1,4 @@
-"""Meenoe API. Run with: uvicorn app.main:app --reload --port 8000"""
+"""Extensyv API. Run with: uvicorn app.main:app --reload --port 8000"""
 from __future__ import annotations
 
 import asyncio
@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import metrics
-from .api import admin, auth, cards, decisions, ledger, mandates, meenoes, scim, system, users, ws
+from .api import admin, auth, cards, decisions, ledger, mandates, extensyvs, scim, system, users, ws
 from .api import flows_api, formats_api, integrations_api, knowledge_api, notifications_api, people_api, prep_api, reserved_api, setup_api
 from .api import ai_settings_api, followups_api, inquiry_api, measure_api
 from . import flows, pings  # noqa: F401  (subscribe flows and pings to domain events)
@@ -23,7 +23,7 @@ from .runtime import build_runtime, get_runtime, set_runtime
 from .security import RateLimiter, SecurityMiddleware, configure_logging
 from .services.errors import Blocked, ServiceError
 
-log = logging.getLogger("meenoe")
+log = logging.getLogger("extensyv")
 
 
 @asynccontextmanager
@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI):
     app.state.mcp_app, mcp_manager = build_app()  # the advocate agents' tool server (/mcp); one per start
     mcp_running = mcp_manager.run()
     await mcp_running.__aenter__()
-    log.info("meenoe started env=%s worker=%s sso=%s", settings.env, settings.run_worker, rt.oidc.enabled)
+    log.info("extensyv started env=%s worker=%s sso=%s", settings.env, settings.run_worker, rt.oidc.enabled)
     try:
         yield
     finally:
@@ -61,7 +61,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(json_logs=settings.env == "production")
     docs = settings.show_docs
-    app = FastAPI(title="Meenoe", version=settings.version, lifespan=lifespan,
+    app = FastAPI(title="Extensyv", version=settings.version, lifespan=lifespan,
                   docs_url="/docs" if docs else None, redoc_url=None, openapi_url="/openapi.json" if docs else None)
     app.state.limiter = RateLimiter(settings.redis_url)
     if settings.cors_list:  # only for a SPA on another origin; the default deployment is same-origin
@@ -101,7 +101,7 @@ def create_app() -> FastAPI:
     from .agents.mcp_tools import Dispatcher
     app.mount("/mcp", Dispatcher(lambda: getattr(app.state, "mcp_app", None)))
 
-    for r in (system.router, auth.router, users.router, admin.router, scim.router, meenoes.router, mandates.router,
+    for r in (system.router, auth.router, users.router, admin.router, scim.router, extensyvs.router, mandates.router,
               decisions.router, cards.router, ledger.router, ws.router, formats_api.router, integrations_api.router,
               knowledge_api.router, people_api.router, reserved_api.router, flows_api.router, notifications_api.router, prep_api.router, prep_api.speech_router,
               setup_api.router, measure_api.router, ai_settings_api.router, ai_settings_api.members_router,

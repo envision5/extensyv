@@ -6,7 +6,7 @@ import type { StepKey } from '../../lib/wizard'
 
 export interface StepItem { key: StepKey; label: string; done: boolean; locked: boolean }
 
-/** The progress of the New Meenoe form. Every step that can be opened is a button; a step you cannot reach yet is disabled.
+/** The progress of the New Extensyv form. Every step that can be opened is a button; a step you cannot reach yet is disabled.
  * Below the sm breakpoint the labels give way to numbers, and a line above names the current step. */
 export function Stepper({ steps, current, onSelect }: { steps: StepItem[]; current: StepKey; onSelect: (k: StepKey) => void }) {
   const { t } = useTranslation()

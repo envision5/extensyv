@@ -4,14 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { ListTodo, Plus } from 'lucide-react'
 import { api, isMissing, optional, useMe } from '../api/client'
-import { useMeenoes } from '../api/queries'
+import { useExtensyvs } from '../api/queries'
 import { ACTION_STATUSES, ActionItemDialog, ActionItemsTable, isOverdue } from '../components/actions/ActionItems'
 import { Button, EmptyState, PageHeader, Panel, Select, cn } from '../components/ui'
 import { useBreadcrumbs } from '../components/shell/crumbs'
 import { WaitingOnMe } from '../components/flows/Flows'
 import { FollowUpsWaiting } from '../components/followups/FollowUps'
 
-/** Follow-ups from the Meenoes: mine or everything I take part in, by status, overdue first in line. */
+/** Follow-ups from the Extensyvs: mine or everything I take part in, by status, overdue first in line. */
 export default function ActionItems() {
   const { t } = useTranslation()
   const me = useMe().data!
@@ -20,7 +20,7 @@ export default function ActionItems() {
   const status = params.get('status') ?? 'open'
   const [creating, setCreating] = useState(false)
   useBreadcrumbs([{ label: t('nav.actionItems') }])
-  const meenoes = useMeenoes()
+  const extensyvs = useExtensyvs()
   const items = useQuery({
     queryKey: ['action-items', scope, status],
     queryFn: async () => {
@@ -31,8 +31,8 @@ export default function ActionItems() {
     ...optional,
   })
   const set = (k: string, v: string, dflt: string) => { const n = new URLSearchParams(params); if (v === dflt) n.delete(k); else n.set(k, v); setParams(n, { replace: true }) }
-  const ownerOf = (mid: string) => meenoes.data?.find((m) => m.id === mid)?.owner_id
-  const writable = (meenoes.data ?? []).filter((m) => m.status !== 'closed' && m.participants.some((p) => p.user_id === me.user.id))
+  const ownerOf = (mid: string) => extensyvs.data?.find((m) => m.id === mid)?.owner_id
+  const writable = (extensyvs.data ?? []).filter((m) => m.status !== 'closed' && m.participants.some((p) => p.user_id === me.user.id))
   const canCreate = me.membership.role !== 'auditor' && writable.length > 0
   const overdue = (items.data ?? []).filter((a) => isOverdue(a)).length
   const proposed = (items.data ?? []).filter((a) => a.proposed && a.status !== 'cancelled').length
@@ -69,11 +69,11 @@ export default function ActionItems() {
       </div>
       <Panel>
         <ActionItemsTable
-          rows={items.data} loading={items.isPending} error={items.error} onRetry={() => items.refetch()} me={me.user.id} ownerOf={ownerOf} showMeenoe
+          rows={items.data} loading={items.isPending} error={items.error} onRetry={() => items.refetch()} me={me.user.id} ownerOf={ownerOf} showExtensyv
           empty={<EmptyState compact icon={ListTodo} title={status === 'open' ? t('actions.nothingToDo') : t('actions.nothingHere')}>{t('actions.emptyBody')}</EmptyState>}
         />
       </Panel>
-      {creating && <ActionItemDialog open onClose={() => setCreating(false)} meenoeChoices={writable.map((m) => ({ id: m.id, title: m.title }))} />}
+      {creating && <ActionItemDialog open onClose={() => setCreating(false)} extensyvChoices={writable.map((m) => ({ id: m.id, title: m.title }))} />}
     </div>
   )
 }

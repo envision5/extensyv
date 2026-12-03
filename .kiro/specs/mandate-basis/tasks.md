@@ -13,11 +13,11 @@
 - [x] 9. "Verify the record" button that shows the server's result, failures included.
 - [x] 10. Tests: statements render, verify shows ok, verify shows a broken chain.
 ## C. Live request
-- [x] 11. `live.request_by_person` and `POST /api/meenoes/{id}/live`.
+- [x] 11. `live.request_by_person` and `POST /api/extensyvs/{id}/live`.
 - [x] 12. Card: "Ask for a live conversation" with a required reason.
 - [x] 13. Insights: requests by people and by agents, with the caveat.
 - [x] 14. Tests: recorded with the person as actor and the reason sealed, room line without the reason, refused without a
-      reason or from a non-participant or on a closed Meenoe, hook emitted, Insights split.
+      reason or from a non-participant or on a closed Extensyv, hook emitted, Insights split.
 ## Found by a review of the finished work
 - [x] 15. A frozen agent does not run, so the basis counts only agents that argued (the runner's own test).
 - [x] 16. A lock pressed by the person records the same shape as one pressed by the owner (`user_id`, `forced`, `configured`, `has_content`).

@@ -5,9 +5,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Building, CornerDownLeft, Inbox, LayoutList, Plus, Rows3, SunMoon } from 'lucide-react'
 import { api, canCreateRole } from '../../api/client'
-import { useMeenoes } from '../../api/queries'
+import { useExtensyvs } from '../../api/queries'
 import type { Me } from '../../types'
-import { MEENOE_STATUS_LABEL } from '../../lib/format'
+import { EXTENSYV_STATUS_LABEL } from '../../lib/format'
 import { getDensity, resolvedTheme, setDensity, setTheme } from '../../lib/theme'
 import { Kbd, useToast } from '../ui'
 import { navFor } from './nav'
@@ -15,14 +15,14 @@ import { navFor } from './nav'
 const GROUP = 'px-1 pb-1 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted'
 const ITEM = 'flex h-9 cursor-default items-center gap-2.5 rounded-md px-2 text-base text-fg data-[selected=true]:bg-hover data-[disabled=true]:text-faint'
 
-/** ⌘K / Ctrl+K: jump to any Meenoe, any page, or run an action. */
+/** ⌘K / Ctrl+K: jump to any Extensyv, any page, or run an action. */
 export default function CommandPalette({ me, open, onOpenChange }: { me: Me; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { t } = useTranslation()
   const k = (key: string) => t(`shell.palette.${key}`)
   const nav = useNavigate()
   const qc = useQueryClient()
   const toast = useToast()
-  const meenoes = useMeenoes()
+  const extensyvs = useExtensyvs()
   const [page, setPage] = useState<'root' | 'orgs'>('root')
   const [search, setSearch] = useState('')
   const { primary, org } = navFor(me.membership.role)
@@ -57,13 +57,13 @@ export default function CommandPalette({ me, open, onOpenChange }: { me: Me; ope
         <Command.Empty className="px-4 py-8 text-center text-sm text-muted">{k('empty')}</Command.Empty>
         {page === 'root' && (
           <>
-            {meenoes.data && meenoes.data.length > 0 && (
-              <Command.Group heading={k('meenoes')} className={GROUP}>
-                {meenoes.data.map((m) => (
-                  <Command.Item key={m.id} value={`meenoe ${m.title} ${m.objective}`} onSelect={() => go(`/meenoes/${m.id}`)} className={ITEM}>
+            {extensyvs.data && extensyvs.data.length > 0 && (
+              <Command.Group heading={k('extensyvs')} className={GROUP}>
+                {extensyvs.data.map((m) => (
+                  <Command.Item key={m.id} value={`extensyv ${m.title} ${m.objective}`} onSelect={() => go(`/extensyvs/${m.id}`)} className={ITEM}>
                     <LayoutList aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} />
                     <span className="min-w-0 flex-1 truncate">{m.title}</span>
-                    <span className="text-xs text-muted">{MEENOE_STATUS_LABEL[m.status]}</span>
+                    <span className="text-xs text-muted">{EXTENSYV_STATUS_LABEL[m.status]}</span>
                   </Command.Item>
                 ))}
               </Command.Group>
@@ -82,8 +82,8 @@ export default function CommandPalette({ me, open, onOpenChange }: { me: Me; ope
             </Command.Group>
             <Command.Group heading={k('actions')} className={GROUP}>
               {canCreateRole(me.membership.role) && (
-                <Command.Item value={`action new meenoe create ${t('shell.newMeenoe')}`} onSelect={() => go('/meenoes/new')} className={ITEM}>
-                  <Plus aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">{t('shell.newMeenoe')}</span>
+                <Command.Item value={`action new extensyv create ${t('shell.newExtensyv')}`} onSelect={() => go('/extensyvs/new')} className={ITEM}>
+                  <Plus aria-hidden className="h-4 w-4 text-muted" strokeWidth={1.5} /><span className="flex-1">{t('shell.newExtensyv')}</span>
                 </Command.Item>
               )}
               <Command.Item value={`action open inbox ${k('openInbox')}`} onSelect={() => go('/inbox')} className={ITEM}>

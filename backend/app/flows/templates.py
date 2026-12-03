@@ -1,6 +1,6 @@
 """Built-in flow templates and the rule that picks one for a decision or an approved outcome.
 A step is `{key, kind, title, params, depends_on, owner, due_days, locked}`.
-  owner   "owner" (the Meenoe owner), "decider", "participants", "role:<functional role>", or a user id.
+  owner   "owner" (the Extensyv owner), "decider", "participants", "role:<functional role>", or a user id.
   locked  the proposer may not remove this step (for example legal review).
   params  may hold `{{decision.option.amount}}`-style placeholders. `steps.<key>.<field>` placeholders are filled when
           the step runs, from the output of a step it depends on.
@@ -61,7 +61,7 @@ BUILT_IN: tuple[Template, ...] = (
         S("kickoff", "calendar_event", "Kick-off meeting", params={"minutes": 30, "in_days": 7},
           depends_on=("tell_vendor",), due_days=7),
         S("quiet", "wait", "Let the first quarter pass", params={"days": 90}, depends_on=("kickoff",)),
-        S("review", "spawn_meenoe", "Open the 90-day review", params={
+        S("review", "spawn_extensyv", "Open the 90-day review", params={
             "title": "90-day review: {{decision.title}}", "objective": "Is \"{{decision.option.label}}\" delivering?",
             "in_days": 0}, depends_on=("quiet",)),
     )),
@@ -105,29 +105,29 @@ BUILT_IN: tuple[Template, ...] = (
         S("announce", "notify", "Tell everyone what was decided", params={
             "to": ["participants"], "subject": "Incident decision: {{decision.title}}",
             "body": "{{steps.postmortem.body}}"}, depends_on=("postmortem",)),
-        S("review", "spawn_meenoe", "Review the fix in two weeks", params={
+        S("review", "spawn_extensyv", "Review the fix in two weeks", params={
             "title": "Incident review: {{decision.title}}", "objective": "Did the fix hold?", "in_days": 14},
           depends_on=("announce",)),
     ), "auto_safe"),
     Template("learning_followup", "Follow-through for a learning session", {"outcome_kind": ["learning"]}, (
-        S("minutes", "publish_minutes", "File the minutes and results", params={"visibility": "meenoe"}),
+        S("minutes", "publish_minutes", "File the minutes and results", params={"visibility": "extensyv"}),
         S("announce", "notify", "Share the results", params={
-            "to": ["participants"], "subject": "Results: {{meenoe.title}}",
-            "body": "The results of \"{{meenoe.title}}\" were approved. Certificates are on each learner's course page."},
+            "to": ["participants"], "subject": "Results: {{extensyv.title}}",
+            "body": "The results of \"{{extensyv.title}}\" were approved. Certificates are on each learner's course page."},
           depends_on=("minutes",)),
         S("settle", "wait", "Let the learning settle", params={"days": 60}, depends_on=("announce",)),
         S("refresher", "check", "Does anyone need a refresher?", params={
-            "question": "Does anyone who took \"{{meenoe.title}}\" need a refresher?"}, depends_on=("settle",),
+            "question": "Does anyone who took \"{{extensyv.title}}\" need a refresher?"}, depends_on=("settle",),
           due_days=7),
     ), "auto_safe"),
     Template("outcome_followup", "Follow-through for a meeting outcome",
              {"outcome_kind": ["shortlist", "digest", "ranking", "alignment", "retro", "agenda"]}, (
-        S("minutes", "publish_minutes", "File the minutes", params={"visibility": "meenoe"}),
+        S("minutes", "publish_minutes", "File the minutes", params={"visibility": "extensyv"}),
         S("announce", "notify", "Share the outcome", params={
-            "to": ["participants"], "subject": "Outcome: {{meenoe.title}}",
-            "body": "The outcome of \"{{meenoe.title}}\" was approved. The minutes are in the Meenoe library."},
+            "to": ["participants"], "subject": "Outcome: {{extensyv.title}}",
+            "body": "The outcome of \"{{extensyv.title}}\" was approved. The minutes are in the Extensyv library."},
           depends_on=("minutes",)),
-        S("act", "action_item", "Act on the outcome", params={"detail": "See the approved outcome of \"{{meenoe.title}}\"."},
+        S("act", "action_item", "Act on the outcome", params={"detail": "See the approved outcome of \"{{extensyv.title}}\"."},
           depends_on=("announce",), owner="owner", due_days=7),
     ), "auto_safe"),
 )

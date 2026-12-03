@@ -10,17 +10,17 @@ import { Badge, Button, ErrorNote, Panel, PanelHeader, SkeletonList, Tooltip } f
 /** Not connected (409) or not on this server (404): the section is hidden instead of erroring. */
 const hidden = (e: unknown) => e instanceof ApiError && [404, 405, 409, 501].includes(e.status)
 
-/** "From your calendar": upcoming meetings that could be a Meenoe, with why; Convert opens Setup prefilled. */
+/** "From your calendar": upcoming meetings that could be an Extensyv, with why; Convert opens Setup prefilled. */
 export default function CalendarSuggestions() {
   const { t } = useTranslation()
   const nav = useNavigate()
   const q = useQuery({ queryKey: ['calendar', 'upcoming'], queryFn: api.calendarUpcoming, retry: false, staleTime: 5 * 60_000 })
   const convert = useMutation({
     mutationFn: (e: CalendarEvent) => api.calendarConvert(e.provider, e.event_id),
-    onSuccess: (draft) => nav('/meenoes/new', { state: { draft } }),
+    onSuccess: (draft) => nav('/extensyvs/new', { state: { draft } }),
   })
   if (hidden(q.error)) return null
-  const events = (q.data ?? []).filter((e) => e.could_be_meenoe).sort((a, b) => b.score - a.score).slice(0, 5)
+  const events = (q.data ?? []).filter((e) => e.could_be_extensyv).sort((a, b) => b.score - a.score).slice(0, 5)
   if (q.data && events.length === 0) return null
   return (
     <Panel aria-labelledby="from-calendar" data-testid="from-calendar">

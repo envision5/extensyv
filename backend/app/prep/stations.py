@@ -62,12 +62,12 @@ def standard_plan(brief: dict[str, Any]) -> QuestionPlan:
     options = [o for d in decisions for o in d.get("options", [])]
     has_amount = any(o.get("amount") for o in options)
     has_term = any(o.get("term_months") for o in options)
-    topic = brief["meenoe"]["objective"] or brief["meenoe"]["title"]
+    topic = brief["extensyv"]["objective"] or brief["extensyv"]["title"]
     factors = (["cost"] if has_amount else []) + (["flexibility"] if has_term else []) + ["risk", "speed", "relationships"]
     qs = [Question(id="notes", topic="Before we start", type="notes", field="notes_extra", required=False,
                    text="Is there anything else I should read before we start: notes, e-mails or documents? Paste notes here, "
                         "or add a document and refresh the sources. You can also say there is nothing.",
-                   purpose="Anything the person knows that is not in the Meenoe"),
+                   purpose="Anything the person knows that is not in the Extensyv"),
           Question(id="priorities", topic="What matters", type="rank", options=factors[:5], field="priorities",
                    text=f"For \"{topic}\", put what matters to you in order, most important first.",
                    purpose="Priorities for the agent to argue")]
@@ -188,7 +188,7 @@ async def chat_turn(llm: Any, brief: dict[str, Any], plan: QuestionPlan, answers
     current = next((q for q in plan.questions if q.id not in answers), None)
     if getattr(llm, "provider", "mock") == "mock":
         return offline_turn(plan, answers, message, current)
-    user = json.dumps({"meenoe": brief["meenoe"], "documents": brief.get("documents", []), "plan": plan.model_dump(),
+    user = json.dumps({"extensyv": brief["extensyv"], "documents": brief.get("documents", []), "plan": plan.model_dump(),
                        "answers": answers, "current_question": current.model_dump() if current else None,
                        "transcript": transcript[-12:], "message": message}, default=str, indent=2)
     try:

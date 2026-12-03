@@ -20,7 +20,7 @@ const calls = (method: string) => fetchMock.mock.calls.filter(([, init]) => init
 const bodyOf = (call: unknown[]) => JSON.parse(String((call[1] as RequestInit).body))
 beforeEach(() => {
   overview = {
-    prefs: { timezone: 'UTC', quiet_hours: null, per_kind: {}, digest_at: '08:00', paused_until: null, muted_meenoes: {}, reply_max_stakes: 'low', customized: false },
+    prefs: { timezone: 'UTC', quiet_hours: null, per_kind: {}, digest_at: '08:00', paused_until: null, muted_extensyvs: {}, reply_max_stakes: 'low', customized: false },
     channels: [],
     available: [avail('in_app', { assurance: 'high' }), avail('email'), avail('whatsapp', { user_managed: true, can_reply: true, full_card: true, available: false }),
       avail('sms', { user_managed: true, can_reply: true, assurance: 'low', configured: false, available: false })],

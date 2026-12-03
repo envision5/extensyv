@@ -7,7 +7,7 @@ figure that nobody constrained. This was seen in the running system: a 92% card 
 the owner pressed "Lock all". The record also could not say it afterwards: the `mandate_locked` event for a forced lock
 did not record whether a mandate had been written, and `forced` was true for every mandate that button locked.
 
-A second gap is the shadow meeting. Meenoe replaces a meeting only if the people involved do not hold one anyway. No
+A second gap is the shadow meeting. Extensyv replaces a meeting only if the people involved do not hold one anyway. No
 code can stop that. It can make "I still want to talk" a recorded act, and it can show the person what was checked so
 that "just to be safe" has less to stand on.
 
@@ -42,13 +42,13 @@ This spec was written after the basis work (part A) and before the other two par
 ### B. Assurance on the card
 8. THE SYSTEM SHALL show on a card which guarantees apply to it and where each is enforced, using only statements
    that are true of every card.
-9. WHEN the person asks to verify the record from the card, THE SYSTEM SHALL run the Meenoe's ledger verification and
+9. WHEN the person asks to verify the record from the card, THE SYSTEM SHALL run the Extensyv's ledger verification and
    show its actual result, including a failure.
 
 ### C. Asking for a live conversation
 10. WHEN a participant asks for a live conversation with a reason, THE SYSTEM SHALL record `live_meeting_requested`
     with that person as the actor, seal the reason with their key, tell the room without the reason, and emit the
     same hook the agents' request emits.
-11. THE SYSTEM SHALL refuse a request with no reason, from a non-participant, or on a closed Meenoe.
+11. THE SYSTEM SHALL refuse a request with no reason, from a non-participant, or on a closed Extensyv.
 12. THE SYSTEM SHALL report requests by people and by agents as two figures, never one, and SHALL say that a low
     figure does not mean no meeting was held elsewhere.

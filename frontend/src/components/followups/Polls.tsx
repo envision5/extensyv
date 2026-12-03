@@ -34,7 +34,7 @@ function ResultView({ poll, result }: { poll: Poll; result: PollResult }) {
     </div>
   )
 }
-function VoteForm({ poll, meenoeId }: { poll: Poll; meenoeId: string }) {
+function VoteForm({ poll, extensyvId }: { poll: Poll; extensyvId: string }) {
   const { t } = useTranslation()
   const toast = useToast()
   const refresh = useRefreshFollowups()
@@ -42,7 +42,7 @@ function VoteForm({ poll, meenoeId }: { poll: Poll; meenoeId: string }) {
   const current = picked ?? poll.my_vote?.options.filter((o) => !(poll.kind === 'approval' && o === 'abstain')) ?? []
   const options = poll.options.filter((o) => !(poll.kind === 'approval' && o.id === 'abstain'))
   const cast = useMutation({
-    mutationFn: (opts: string[]) => api.pollVote(meenoeId, poll.id, opts),
+    mutationFn: (opts: string[]) => api.pollVote(extensyvId, poll.id, opts),
     onSuccess: () => { setPicked(null); toast(t('followups.poll.recorded'), 'success') },
     onSettled: refresh,
   })
@@ -84,12 +84,12 @@ function VoteForm({ poll, meenoeId }: { poll: Poll; meenoeId: string }) {
   )
 }
 /** One poll: the question, who has voted, the ballot while it is open, the result once it has closed. */
-export function PollCard({ poll, meenoeId, isOwner }: { poll: Poll; meenoeId: string; isOwner: boolean }) {
+export function PollCard({ poll, extensyvId, isOwner }: { poll: Poll; extensyvId: string; isOwner: boolean }) {
   const { t } = useTranslation()
   const toast = useToast()
   const refresh = useRefreshFollowups()
-  const close = useMutation({ mutationFn: () => api.closePoll(meenoeId, poll.id), onSuccess: () => toast(t('followups.poll.closedToast'), 'success'), onSettled: refresh })
-  const cancel = useMutation({ mutationFn: () => api.cancelPoll(meenoeId, poll.id), onSettled: refresh })
+  const close = useMutation({ mutationFn: () => api.closePoll(extensyvId, poll.id), onSuccess: () => toast(t('followups.poll.closedToast'), 'success'), onSettled: refresh })
+  const cancel = useMutation({ mutationFn: () => api.cancelPoll(extensyvId, poll.id), onSettled: refresh })
   const tr = turnout(poll)
   return (
     <article className="px-4 py-4" data-testid="poll" data-status={poll.status} aria-label={poll.title}>
@@ -113,7 +113,7 @@ export function PollCard({ poll, meenoeId, isOwner }: { poll: Poll; meenoeId: st
         <Progress value={tr.voted} total={Math.max(1, tr.voters)} />
       </div>
       <div className="mt-4 space-y-3">
-        {poll.status === 'open' && poll.eligible && <VoteForm poll={poll} meenoeId={meenoeId} />}
+        {poll.status === 'open' && poll.eligible && <VoteForm poll={poll} extensyvId={extensyvId} />}
         {poll.status === 'open' && !poll.eligible && <p className="text-sm text-muted">{t('followups.poll.notAsked')}</p>}
         {poll.status === 'open' && poll.running && <div><h4 className="mb-1.5 text-sm font-semibold text-fg">{t('followups.poll.running')}</h4><ResultView poll={poll} result={poll.running} /></div>}
         {poll.status === 'closed' && poll.result && <ResultView poll={poll} result={poll.result} />}
@@ -141,8 +141,8 @@ export function PollCard({ poll, meenoeId, isOwner }: { poll: Poll; meenoeId: st
 }
 const KINDS: PollKind[] = ['single', 'multi', 'approval']
 const RULES: PollRule[] = ['plurality', 'majority', 'unanimous', 'threshold']
-/** The new-poll form. Only the owner of a started Meenoe gets here; the server checks it again. */
-export function PollDialog({ open, onClose, meenoeId, people }: { open: boolean; onClose: () => void; meenoeId: string; people: { id: string; name: string }[] }) {
+/** The new-poll form. Only the owner of a started Extensyv gets here; the server checks it again. */
+export function PollDialog({ open, onClose, extensyvId, people }: { open: boolean; onClose: () => void; extensyvId: string; people: { id: string; name: string }[] }) {
   const { t } = useTranslation()
   const toast = useToast()
   const refresh = useRefreshFollowups()
@@ -170,7 +170,7 @@ export function PollDialog({ open, onClose, meenoeId, people }: { open: boolean;
         ...(kind === 'multi' ? { max_choices: Math.max(1, Math.min(Number(maxChoices) || 2, lines.length || 2)) } : {}),
         ...(rule === 'threshold' ? { threshold: Number(threshold) } : {}),
       }
-      return api.createPoll(meenoeId, body)
+      return api.createPoll(extensyvId, body)
     },
     onSuccess: () => { toast(t('followups.poll.created'), 'success'); onClose() },
     onSettled: refresh,

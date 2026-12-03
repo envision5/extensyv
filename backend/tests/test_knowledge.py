@@ -61,10 +61,10 @@ def make_xlsx() -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
-def upload(client, user: str, meenoe_id: str | None, name: str, data: bytes, visibility: str = "meenoe",  # noqa: ANN001
+def upload(client, user: str, extensyv_id: str | None, name: str, data: bytes, visibility: str = "extensyv",  # noqa: ANN001
            mime: str = "application/octet-stream"):
-    url = f"/api/meenoes/{meenoe_id}/documents" if meenoe_id else "/api/library/documents"
-    form = {"visibility": visibility} if meenoe_id else {}
+    url = f"/api/extensyvs/{extensyv_id}/documents" if extensyv_id else "/api/library/documents"
+    form = {"visibility": visibility} if extensyv_id else {}
     return client.post(url, files={"file": (name, data, mime)}, data=form, headers=h(user))
 def token(demo, user: str) -> str:  # noqa: ANN001
     return agent_token.mint("acme-org", demo["id"], demo["decisions"]["Acme renewal"]["id"], user, 600)
@@ -115,7 +115,7 @@ def test_upload_is_encrypted_at_rest_ledgered_and_downloadable(client, demo, kno
     r = upload(client, "bob", demo["id"], "acme.txt", data)
     assert r.status_code == 201, r.text
     doc = r.json()
-    assert doc["visibility"] == "meenoe" and doc["kind"] == "txt" and doc["chunks"] == 1
+    assert doc["visibility"] == "extensyv" and doc["kind"] == "txt" and doc["chunks"] == 1
     stored = (knowledge_settings.knowledge_storage_dir + f"/acme-org/{doc['id']}.bin")
     with open(stored, "rb") as f:
         blob = f.read()
@@ -126,7 +126,7 @@ def test_upload_is_encrypted_at_rest_ledgered_and_downloadable(client, demo, kno
     meta = client.get(f"/api/documents/{doc['id']}", headers=h("carol")).json()
     assert "auto-renewal" in meta["preview"]
     with session_scope() as s:
-        events = s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == demo["id"],
+        events = s.exec(select(LedgerEvent).where(LedgerEvent.extensyv_id == demo["id"],
                                                   LedgerEvent.event_type == "document_added")).all()
         assert events and events[-1].payload["filename"] == "acme.txt"
         assert s.exec(select(AuditEvent).where(AuditEvent.event_type == "document_downloaded")).first()
@@ -139,7 +139,7 @@ def test_access_control_matrix(client, demo):
     private = upload(client, "bob", mid, "bob-notes.txt", b"Bob private negotiation floor", "private").json()
     shared = upload(client, "bob", mid, "shared.txt", b"Shared vendor scorecard").json()
     library = upload(client, "alice", None, "policy.txt", b"Procurement policy for every vendor").json()
-    assert library["visibility"] == "org" and library["meenoe_id"] is None
+    assert library["visibility"] == "org" and library["extensyv_id"] is None
     expect = {  # who sees what (dana: auditor, not a participant; gina: another organization)
         private["id"]: {"bob": 200, "carol": 404, "alice": 404, "dana": 404, "gina": 404},
         shared["id"]: {"bob": 200, "carol": 200, "alice": 200, "dana": 404, "gina": 404},
@@ -149,9 +149,9 @@ def test_access_control_matrix(client, demo):
         for user, status in by_user.items():
             assert client.get(f"/api/documents/{doc_id}", headers=h(user)).status_code == status, (doc_id, user)
             assert client.get(f"/api/documents/{doc_id}/download", headers=h(user)).status_code == status
-    listed = {d["id"] for d in client.get(f"/api/meenoes/{mid}/documents", headers=h("carol")).json()}
+    listed = {d["id"] for d in client.get(f"/api/extensyvs/{mid}/documents", headers=h("carol")).json()}
     assert listed == {shared["id"]}
-    assert client.get(f"/api/meenoes/{mid}/documents", headers=h("dana")).status_code == 404
+    assert client.get(f"/api/extensyvs/{mid}/documents", headers=h("dana")).status_code == 404
     assert {d["id"] for d in client.get("/api/library/documents", headers=h("gina")).json()} == set()
     assert client.post("/api/library/documents", files={"file": ("a.txt", b"x", "text/plain")},
                        headers=h("dana")).status_code == 403  # auditors are read-only
@@ -181,7 +181,7 @@ def test_bm25_ranks_relevant_passages_and_respects_access(client, demo):
     upload(client, "bob", mid, "pricing.txt", b"Pricing tiers: Acme charges 240k per year. Beta charges more.")
     upload(client, "bob", mid, "mention.txt", b"Someone mentioned renewal once in a meeting about lunch.")
     upload(client, "bob", mid, "secret.txt", b"Bob's secret auto-renewal fallback position", "private")
-    res = client.post("/api/documents/search", json={"q": "auto-renewal clause", "meenoe_id": mid},
+    res = client.post("/api/documents/search", json={"q": "auto-renewal clause", "extensyv_id": mid},
                       headers=h("carol")).json()["results"]
     assert res[0]["filename"] == "renewal.txt" and res[0]["score"] > 0 and "auto-renewal" in res[0]["excerpt"].lower()
     assert "secret.txt" not in {r["filename"] for r in res}
@@ -191,10 +191,10 @@ def test_bm25_ranks_relevant_passages_and_respects_access(client, demo):
     assert price[0]["filename"] == "pricing.txt"
     assert client.post("/api/documents/search", json={"q": "pricing"}, headers=h("dana")).json()["results"] == []
     # the cached index follows deletes
-    rid = next(d["id"] for d in client.get(f"/api/meenoes/{mid}/documents", headers=h("bob")).json()
+    rid = next(d["id"] for d in client.get(f"/api/extensyvs/{mid}/documents", headers=h("bob")).json()
                if d["filename"] == "renewal.txt")
     assert client.delete(f"/api/documents/{rid}", headers=h("bob")).status_code == 204
-    after = client.post("/api/documents/search", json={"q": "auto-renewal clause", "meenoe_id": mid},
+    after = client.post("/api/documents/search", json={"q": "auto-renewal clause", "extensyv_id": mid},
                         headers=h("carol")).json()["results"]
     assert "renewal.txt" not in {r["filename"] for r in after}
 # ----------------------------------------------------------------------------------------------- MCP tools
@@ -271,10 +271,10 @@ def test_default_after_the_wait_then_late_answer_becomes_a_directive(client, dem
     assert client.post(f"/api/checkins/{got['checkin_id']}/answer", json={"answer": "hijack"},
                        headers=h("carol")).status_code == 404
     # the owner sees counts only; others see nothing of Bob's
-    owner = client.get(f"/api/meenoes/{demo['id']}/checkins", headers=h("alice")).json()
+    owner = client.get(f"/api/extensyvs/{demo['id']}/checkins", headers=h("alice")).json()
     assert owner["mine"] == [] and owner["counts"] == {"answered": 1}
-    assert client.get(f"/api/meenoes/{demo['id']}/checkins", headers=h("carol")).json() == {"mine": [], "counts": None}
-    assert client.get(f"/api/meenoes/{demo['id']}/checkins", headers=h("bob")).json()["mine"][0]["answer"] == \
+    assert client.get(f"/api/extensyvs/{demo['id']}/checkins", headers=h("carol")).json() == {"mine": [], "counts": None}
+    assert client.get(f"/api/extensyvs/{demo['id']}/checkins", headers=h("bob")).json()["mine"][0]["answer"] == \
         "14 months is fine"
     with session_scope() as s:
         ev = s.exec(select(LedgerEvent).where(LedgerEvent.event_type == "checkin_answered")).one()
@@ -304,7 +304,7 @@ def test_rate_limit_and_expiry(client, demo, knowledge_settings):
 # ----------------------------------------------------------------------------------------------- mandate amendment
 def test_mandate_can_be_amended_while_running(client, demo):
     lock_everyone_and_start(client, demo["id"])
-    url = f"/api/meenoes/{demo['id']}/mandates/me"
+    url = f"/api/extensyvs/{demo['id']}/mandates/me"
     assert client.put(url, json={"preferences": {}, "rules": [], "escalation_thresholds": {}},
                       headers=h("bob")).status_code == 409  # the normal edit stays locked
     r = client.patch(f"{url}/amend", json={"notes_append": "Q3 reorg moved to Q1", "red_lines_add": ["No price "

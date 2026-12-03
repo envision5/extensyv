@@ -15,7 +15,7 @@ from ..models import Course, FlowStep, Poll, SignatureRequest
 from ..services import courses, polls, signatures
 from ..util import utcnow
 from . import engine
-log = logging.getLogger("meenoe.flows")
+log = logging.getLogger("extensyv.flows")
 KINDS = ("poll", "course", "signature")
 def _latest(s: Session, model: Any, step_id: str) -> Any:  # noqa: ANN401
     return s.exec(select(model).where(model.flow_step_id == step_id).order_by(model.created_at.desc()).limit(1)).first()
@@ -145,11 +145,11 @@ def sweep(now: datetime | None = None) -> int:
         except Exception:  # noqa: BLE001 - one step's trouble does not stop the others
             log.exception("could not settle step %s", step_id)
     return n
-def on_followup_changed(kind: str = "", entity_id: str = "", meenoe_id: str = "", flow_step_id: str | None = None,
+def on_followup_changed(kind: str = "", entity_id: str = "", extensyv_id: str = "", flow_step_id: str | None = None,
                         **_: Any) -> None:
     """Hook: a poll, course or signature request changed."""
     if flow_step_id:
         settle_step(flow_step_id)
-    if kind == "course" and meenoe_id:
+    if kind == "course" and extensyv_id:
         from ..services.formats import learning
-        learning.recompile(meenoe_id)
+        learning.recompile(extensyv_id)

@@ -24,12 +24,12 @@ All schema work goes in migration `0005` (one file per phase if the phases ship 
 - [x] 2.2 Step kind registry with declared classes; handlers `action_item`, `notify`, `calendar_event`, `tracker_ticket`, `publish_minutes`, `wait`, `approval`, `check`.
 - [x] 2.3 Executor `flows.tick()`: promotion, conditional claim, gate, constraint check, output, retries with backoff, block and ping on failure. Wire into `runner._loop`.
 - [x] 2.4 Ledger events with `anchor_event_hash`; sealing of free text; `verify` test after a full flow run.
-- [x] 2.5 Hook subscribers (`decision_closed`, `outcome_ready`, `meenoe_closed`) that only insert a proposal job.
+- [x] 2.5 Hook subscribers (`decision_closed`, `outcome_ready`, `extensyv_closed`) that only insert a proposal job.
 - [x] 2.6 `FlowProposer` station, prompt in `llm/prompts/`, schema in `agents/schemas.py`, offline version for tests; abstain on invalid output.
 - [x] 2.7 Starter templates: vendor approval, hiring offer (reserved, human-only), incident follow-up, retro actions, project kickoff, budget approval.
 - [x] 2.8 Tracker two-way: a Jira/Linear/Asana status change completes the matching step.
-- [x] 2.9 `draft_document`, `webhook` and `spawn_meenoe` kinds.
-- [x] 2.10 UI: proposal review (accept, edit, reject), flow graph, "waiting on me" and "I am waiting on", flow tab on the Meenoe page. Strings in `en` and `es`.
+- [x] 2.9 `draft_document`, `webhook` and `spawn_extensyv` kinds.
+- [x] 2.10 UI: proposal review (accept, edit, reject), flow graph, "waiting on me" and "I am waiting on", flow tab on the Extensyv page. Strings in `en` and `es`.
 - [x] 2.11 Insights: completion rate, time to last step, late steps; helpers in `frontend/src/lib/` with tests.
 - [x] 2.12 Tests: dependency order, two workers one run, idempotency, retries, failure blocks dependents, held step never runs, constraint violation blocks a step.
 
@@ -48,7 +48,7 @@ All schema work goes in migration `0005` (one file per phase if the phases ship 
 ## Phase 4: prep (B), form and chat
 
 - [x] 4.1 Model `PrepSession`; migration; sealed fields.
-- [~] 4.2 Prep MCP tools (`meenoe_brief`, `my_role`, `org_context`, `search_documents`, `similar_decisions`, `my_sources`, `ask_user`) and the scoped token. NOT DONE: context is gathered in plain Python (app/prep/context.py), not through MCP tools and a scoped token.
+- [~] 4.2 Prep MCP tools (`extensyv_brief`, `my_role`, `org_context`, `search_documents`, `similar_decisions`, `my_sources`, `ask_user`) and the scoped token. NOT DONE: context is gathered in plain Python (app/prep/context.py), not through MCP tools and a scoped token.
 - [x] 4.3 `PrepStation` (question plan) and `ReadbackStation` (summary and scenarios); prompts and schemas; offline versions; neutrality test.
 - [x] 4.4 API and UI: prep offered on the invitation, form mode and chat mode over one plan, source list with remove, draft with origin per field, readback and scenario marks, confirm, lock.
 - [x] 4.5 `mandate_prepared` ledger event (no content); `prep_status` visible to the owner.
@@ -62,11 +62,11 @@ All schema work goes in migration `0005` (one file per phase if the phases ship 
 - [x] 5.3 `llm/speech.py`: provider interface, org settings, mock for tests.
 - [x] 5.4 Browser voice mode for prep (push-to-talk, barge-in, transcript saved sealed, notice before start).
 - [~] 5.5 Voice call channel for urgent pings (outbound call that reads the title and deadline and takes a spoken yes or no only for options the person allowed `reply` on). CHANGED: voice calls notify only (decided with the owner); a spoken yes or no is not built.
-- [x] 5.6 Mail connector for prep (read-only, per-Meenoe opt-in, bodies not stored).
+- [x] 5.6 Mail connector for prep (read-only, per-Extensyv opt-in, bodies not stored).
 
 ## Phase 6: setup assistant and recurring meetings (A)
 
-- [x] 6.1 `SetupStation`, schema `MeenoeDraft`, prompt, offline version; `suggested` flag on constraints.
+- [x] 6.1 `SetupStation`, schema `ExtensyvDraft`, prompt, offline version; `suggested` flag on constraints.
 - [x] 6.2 Relational-meeting branch (A4) producing a `conversation_prep` draft and a live-meeting recommendation.
 - [x] 6.3 Create-from-intent UI and API; draft review before creation.
 - [x] 6.4 Calendar series conversion and the scheduler duty that creates the next occurrence.
@@ -74,7 +74,7 @@ All schema work goes in migration `0005` (one file per phase if the phases ship 
 
 ## Phase 7: measurement
 
-- [x] 7.1 Shadow mode: run Meenoe next to a real meeting or on past decisions, and compare the card with the outcome.
+- [x] 7.1 Shadow mode: run Extensyv next to a real meeting or on past decisions, and compare the card with the outcome.
 - [x] 7.2 Insights by meeting type: agreement rate, ping response time per channel, flow completion, minutes returned.
 - [x] 7.3 Gate formats on evidence: a team sees "not yet measured" until it has enough closed decisions of that type.
 

@@ -14,10 +14,10 @@ def _sealed():
     return Field(default=None, sa_column=Column(JSON, nullable=True))
 class PrepSession(SQLModel, table=True):
     __tablename__ = "prep_sessions"
-    __table_args__ = (UniqueConstraint("meenoe_id", "user_id", name="uq_prep_meenoe_user"),)
+    __table_args__ = (UniqueConstraint("extensyv_id", "user_id", name="uq_prep_extensyv_user"),)
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     user_id: str = Field(index=True)
     mode: str = "form"  # form | chat | voice (the last one used)
     modes_used: str = "form"  # comma separated, in the order used

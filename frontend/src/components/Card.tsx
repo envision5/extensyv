@@ -112,7 +112,7 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
         <dl className="mt-3 border-y border-border py-1.5">
           <HeadLine k={t('card.to')}>{to ?? (readOnly ? t('card.toDecider') : p.vote ? t('card.toVoter') : t('card.toYou'))}</HeadLine>
           <HeadLine k={t('card.from')}>
-            {t('card.fromAgents')}{card.meenoe_title ? <span className="text-muted"> · {card.meenoe_title}</span> : null}
+            {t('card.fromAgents')}{card.extensyv_title ? <span className="text-muted"> · {card.extensyv_title}</span> : null}
           </HeadLine>
           <HeadLine k={t('card.re')}><span className="font-medium">{p.title}</span></HeadLine>
           <HeadLine k={t('card.due')}><time dateTime={p.deadline} title={fullDate(p.deadline)} className="tabular-nums">{when(p.deadline)}</time></HeadLine>
@@ -233,7 +233,7 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
         </div>
       </div>
 
-      {assurance && card.meenoe_id && <Assurance meenoeId={card.meenoe_id} />}
+      {assurance && card.extensyv_id && <Assurance extensyvId={card.extensyv_id} />}
       {actions}
       {pending && (
         <footer className="rounded-b-lg border-t border-border bg-subtle/50">
@@ -334,7 +334,7 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
           </div>
           </div>
           {live && mode === 'idle' && (
-            <div className="-mt-3 px-5 pb-3 @xl:px-6"><LiveRequest meenoeId={card.meenoe_id} decisionId={card.decision_id} disabled={busy} /></div>
+            <div className="-mt-3 px-5 pb-3 @xl:px-6"><LiveRequest extensyvId={card.extensyv_id} decisionId={card.decision_id} disabled={busy} /></div>
           )}
           {ask && (
             <div id={`${noteId}-ask`}>

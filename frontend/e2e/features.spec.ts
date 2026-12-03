@@ -11,7 +11,7 @@ async function signIn(page: Page, email: string, returnTo = '/') {
 
 test('a brainstorm: created in Setup, run by the agents, and its shortlist promoted to a decision', async ({ page }) => {
   await signIn(page, 'alice@acme.example')
-  await page.goto('/meenoes/new')
+  await page.goto('/extensyvs/new')
   // the form goes step by step: the format picker comes first
   await page.getByTestId('format-brainstorm').click()
   await page.getByTestId('effort-fast').click()
@@ -25,7 +25,7 @@ test('a brainstorm: created in Setup, run by the agents, and its shortlist promo
   await page.getByTestId('invite-carol').selectOption('consulted')
   await page.getByTestId('step-review').click()
   await page.getByTestId('create').click()
-  await expect(page.getByTestId('meenoe-title')).toHaveText('Onboarding ideas')
+  await expect(page.getByTestId('extensyv-title')).toHaveText('Onboarding ideas')
 
 
   // start: the agents run the rounds; the shortlist lands on the Outcome tab
@@ -44,7 +44,7 @@ test('a brainstorm: created in Setup, run by the agents, and its shortlist promo
 
 test('a guest: invited from the Participants panel during setup and listed as active', async ({ page }) => {
   await signIn(page, 'alice@acme.example')
-  await page.goto('/meenoes/new')
+  await page.goto('/extensyvs/new')
   await page.getByTestId('format-status').click()
   await page.getByTestId('step-basics').click()
   await page.getByTestId('title').fill('Partner sync')
@@ -52,7 +52,7 @@ test('a guest: invited from the Participants panel during setup and listed as ac
   await page.getByTestId('cfg-period').fill('Week 48')
   await page.getByTestId('step-review').click()
   await page.getByTestId('create').click()
-  await expect(page.getByTestId('meenoe-title')).toHaveText('Partner sync')
+  await expect(page.getByTestId('extensyv-title')).toHaveText('Partner sync')
   await page.getByTestId('invite-guest').click()
   await page.getByTestId('guest-email').fill('pat@partner.example')
   await page.getByTestId('guest-name').fill('Pat Partner')

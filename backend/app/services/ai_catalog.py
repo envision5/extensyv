@@ -17,7 +17,7 @@ from sqlmodel import Session, select
 from .. import crypto
 from ..config import get_settings
 from ..llm.client import LLMError
-from ..models import AiModel, AiProvider, Mandate, Meenoe, OrgAiSettings, OrgLlmConfig
+from ..models import AiModel, AiProvider, Mandate, Extensyv, OrgAiSettings, OrgLlmConfig
 from ..util import iso, utcnow
 from . import audit, outbound
 from .errors import Conflict, Invalid, NotFound
@@ -111,10 +111,10 @@ def model_out(m: AiModel, providers: dict[str, str], usage: dict[str, int]) -> d
             "kind": m.kind, "label": m.label or m.model_id, "enabled": m.enabled, "user_selectable": m.user_selectable,
             "options": m.options or {}, "in_use": usage.get(m.id, 0)}
 def usage(s: Session, org_id: str) -> dict[str, int]:
-    """How many things point at each model: members' agents in Meenoes that are not closed, and the organization's own choices."""
+    """How many things point at each model: members' agents in Extensyvs that are not closed, and the organization's own choices."""
     counts: dict[str, int] = {}
-    rows = s.exec(select(Mandate.agent_model_id).join(Meenoe, Meenoe.id == Mandate.meenoe_id)
-                  .where(Meenoe.org_id == org_id, Meenoe.status != "closed", Mandate.agent_model_id.is_not(None))).all()
+    rows = s.exec(select(Mandate.agent_model_id).join(Extensyv, Extensyv.id == Mandate.extensyv_id)
+                  .where(Extensyv.org_id == org_id, Extensyv.status != "closed", Mandate.agent_model_id.is_not(None))).all()
     for mid in rows:
         counts[mid] = counts.get(mid, 0) + 1
     ai = s.get(OrgAiSettings, org_id)

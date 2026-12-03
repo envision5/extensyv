@@ -17,10 +17,10 @@ from .. import crypto, tenancy
 from ..db import session_scope
 from ..events import hub
 from ..llm import metering
-from ..models import Mandate, Meenoe, Membership, PrepSession, User
+from ..models import Mandate, Extensyv, Membership, PrepSession, User
 from ..orchestrator import constraints
 from ..runtime import Runtime
-from ..services import ledger, meenoes
+from ..services import ledger, extensyvs
 from ..services.errors import Conflict, Invalid, NotFound
 from ..util import iso, utcnow
 from .. import speech
@@ -42,12 +42,12 @@ def unseal(sealed: Any, default: Any) -> Any:
     except ValueError:
         return default
 # ----------------------------------------------------------------------------------------------- reading
-def get(s: Session, meenoe_id: str, user_id: str) -> PrepSession | None:
-    return s.exec(select(PrepSession).where(PrepSession.meenoe_id == meenoe_id, PrepSession.user_id == user_id)).first()
-def require(s: Session, meenoe_id: str, user_id: str) -> PrepSession:
-    p = get(s, meenoe_id, user_id)
+def get(s: Session, extensyv_id: str, user_id: str) -> PrepSession | None:
+    return s.exec(select(PrepSession).where(PrepSession.extensyv_id == extensyv_id, PrepSession.user_id == user_id)).first()
+def require(s: Session, extensyv_id: str, user_id: str) -> PrepSession:
+    p = get(s, extensyv_id, user_id)
     if p is None:
-        raise NotFound("You have not started preparing for this Meenoe")
+        raise NotFound("You have not started preparing for this Extensyv")
     return p
 def _plan(p: PrepSession) -> QuestionPlan:
     return QuestionPlan.model_validate(unseal(p.plan_sealed, {"questions": []}))
@@ -56,17 +56,17 @@ def _answers(p: PrepSession) -> dict[str, Any]:
 def _store(p: PrepSession) -> dict[str, Any]:
     return unseal(p.briefing_sealed, {})
 def _note_sources(p: PrepSession) -> list[dict[str, Any]]:
-    """Sources beyond the Meenoe: notes the person pasted, and mail they opted into for this Meenoe."""
+    """Sources beyond the Extensyv: notes the person pasted, and mail they opted into for this Extensyv."""
     text = _answers(p).get("notes")
     out_ = [{"id": "note:1", "kind": "note", "title": "Notes you wrote", "text": text}] if text else []
     return out_ + [{**m, "kind": "mail"} for m in _store(p).get("mail", [])]
-def _meenoe(s: Session, meenoe_id: str) -> Meenoe:
-    m = s.get(Meenoe, meenoe_id)
+def _extensyv(s: Session, extensyv_id: str) -> Extensyv:
+    m = s.get(Extensyv, extensyv_id)
     if m is None:
-        raise NotFound("Meenoe not found")
+        raise NotFound("Extensyv not found")
     return m
 def _briefing(s: Session, p: PrepSession) -> dict[str, Any]:
-    return context.gather(s, _meenoe(s, p.meenoe_id), p.user_id, set(p.excluded or []), _note_sources(p))
+    return context.gather(s, _extensyv(s, p.extensyv_id), p.user_id, set(p.excluded or []), _note_sources(p))
 def out(s: Session, p: PrepSession) -> dict[str, Any]:
     """Everything the person may see about their own session."""
     plan, answers = _plan(p), _answers(p)
@@ -77,7 +77,7 @@ def out(s: Session, p: PrepSession) -> dict[str, Any]:
     return {"mail": {"enabled": bool(stored.get("mail_opt_in")), "connected": conn.provider if conn else None,
                      "can_connect": mail.can_connect(), "count": len(stored.get("mail", []))},
             "voice": {"configured": speech.get_provider(org_id=p.org_id) is not None, "notice_given": bool(stored.get("voice_notice_at"))},
-            "id": p.id, "meenoe_id": p.meenoe_id, "mode": p.mode, "modes_used": p.modes_used.split(","), "status": p.status,
+            "id": p.id, "extensyv_id": p.extensyv_id, "mode": p.mode, "modes_used": p.modes_used.split(","), "status": p.status,
             "plan_source": p.plan_source, "plan_note": stored.get("plan_note", ""),
             "questions": [q.model_dump() for q in plan.questions], "answers": answers,
             "current": current.model_dump() if current else None,
@@ -102,11 +102,11 @@ def _save(s: Session, p: PrepSession, **fields: Any) -> None:
     s.add(p)
     s.commit()
     s.refresh(p)
-def _check_open(s: Session, meenoe_id: str, user_id: str) -> None:
-    m = _meenoe(s, meenoe_id)
-    mandate = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id, Mandate.user_id == user_id)).first()
+def _check_open(s: Session, extensyv_id: str, user_id: str) -> None:
+    m = _extensyv(s, extensyv_id)
+    mandate = s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id, Mandate.user_id == user_id)).first()
     if mandate is None:
-        raise NotFound("Meenoe not found")
+        raise NotFound("Extensyv not found")
     if mandate.locked or m.status != "setup":
         raise Conflict("Your mandate is locked, so there is nothing left to prepare")
 def _mode(mode: str) -> str:
@@ -119,20 +119,20 @@ def _use_mode(p: PrepSession, mode: str) -> dict[str, Any]:
         used.append(mode)
     return {"mode": mode, "modes_used": ",".join(used)}
 # ----------------------------------------------------------------------------------------------- starting
-async def start(rt: Runtime, org_id: str, meenoe_id: str, user_id: str, mode: str = "form") -> dict[str, Any]:
+async def start(rt: Runtime, org_id: str, extensyv_id: str, user_id: str, mode: str = "form") -> dict[str, Any]:
     mode = _mode(mode)
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        existing = get(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        existing = get(s, extensyv_id, user_id)
         if existing is not None:
             _save(s, existing, **_use_mode(existing, mode))
             return out(s, existing)
-        meenoe = _meenoe(s, meenoe_id)
-        gathered = context.gather(s, meenoe, user_id)
+        extensyv = _extensyv(s, extensyv_id)
+        gathered = context.gather(s, extensyv, user_id)
     with metering.for_org(org_id):
         plan, source, note = await stations.make_plan(rt.llm, gathered["briefing"])
     with tenancy.as_tenant(org_id), session_scope() as s:
-        p = PrepSession(org_id=org_id, meenoe_id=meenoe_id, user_id=user_id, mode=mode, modes_used=mode,
+        p = PrepSession(org_id=org_id, extensyv_id=extensyv_id, user_id=user_id, mode=mode, modes_used=mode,
                         question_count=len(plan.questions), source_count=len(gathered["sources"]), plan_source=source,
                         plan_sealed=seal(user_id, plan.model_dump()), answers_sealed=seal(user_id, {}),
                         transcript_sealed=seal(user_id, []),
@@ -141,16 +141,16 @@ async def start(rt: Runtime, org_id: str, meenoe_id: str, user_id: str, mode: st
         s.commit()
         s.refresh(p)
         return out(s, p)
-def switch_mode(org_id: str, meenoe_id: str, user_id: str, mode: str) -> dict[str, Any]:
+def switch_mode(org_id: str, extensyv_id: str, user_id: str, mode: str) -> dict[str, Any]:
     with tenancy.as_tenant(org_id), session_scope() as s:
-        p = require(s, meenoe_id, user_id)
+        p = require(s, extensyv_id, user_id)
         _save(s, p, **_use_mode(p, _mode(mode)))
         return out(s, p)
-def set_excluded(org_id: str, meenoe_id: str, user_id: str, ids: list[str]) -> dict[str, Any]:
-    """The person removes sources the assistant may read. Sources that are always there (the Meenoe, their own role) stay."""
+def set_excluded(org_id: str, extensyv_id: str, user_id: str, ids: list[str]) -> dict[str, Any]:
+    """The person removes sources the assistant may read. Sources that are always there (the Extensyv, their own role) stay."""
     with tenancy.as_tenant(org_id), session_scope() as s:
-        p = require(s, meenoe_id, user_id)
-        keep = [x for x in dict.fromkeys(ids) if x not in ("meenoe", "role")][:200]
+        p = require(s, extensyv_id, user_id)
+        keep = [x for x in dict.fromkeys(ids) if x not in ("extensyv", "role")][:200]
         _save(s, p, excluded=keep)
         _save(s, p, source_count=len([x for x in _briefing(s, p)["sources"] if x["included"]]))
         return out(s, p)
@@ -162,31 +162,31 @@ def _record(s: Session, p: PrepSession, q: Question, value: Any) -> None:
     _save(s, p, answers_sealed=seal(p.user_id, answers), answer_count=len(answers),
           status="answering" if p.status in ("started", "answering") else "answering",
           draft_sealed=None, marks_sealed=None)  # a changed answer makes an old draft and readback stale
-def answer(org_id: str, meenoe_id: str, user_id: str, question_id: str, value: Any, via: str = "form") -> dict[str, Any]:
+def answer(org_id: str, extensyv_id: str, user_id: str, question_id: str, value: Any, via: str = "form") -> dict[str, Any]:
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        p = require(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        p = require(s, extensyv_id, user_id)
         q = next((x for x in _plan(p).questions if x.id == question_id), None)
         if q is None:
             raise Invalid("That question is not part of your preparation")
         _record(s, p, q, stations.normalize(q, value))
         return out(s, p)
-async def chat(rt: Runtime, org_id: str, meenoe_id: str, user_id: str, message: str, via: str = "chat") -> dict[str, Any]:
+async def chat(rt: Runtime, org_id: str, extensyv_id: str, user_id: str, message: str, via: str = "chat") -> dict[str, Any]:
     message = (message or "").strip()
     if not message:
         raise Invalid("Say something first")
     if len(message) > 4000:
         raise Invalid("That message is too long")
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        p = require(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        p = require(s, extensyv_id, user_id)
         brief = _briefing(s, p)["briefing"]
         plan, answers = _plan(p), _answers(p)
         transcript = unseal(p.transcript_sealed, [])
     with metering.for_org(org_id):
         turn = await stations.chat_turn(rt.llm, brief, plan, answers, transcript, message)
     with tenancy.as_tenant(org_id), session_scope() as s:
-        p = require(s, meenoe_id, user_id)
+        p = require(s, extensyv_id, user_id)
         now = iso(utcnow())
         transcript += [{"role": "person", "text": message, "at": now, "via": via}, {"role": "assistant", "text": turn.reply, "at": now}]
         _save(s, p, transcript_sealed=seal(user_id, transcript[-200:]), **_use_mode(p, _mode(via)))
@@ -196,11 +196,11 @@ async def chat(rt: Runtime, org_id: str, meenoe_id: str, user_id: str, message: 
         o = out(s, p)
     return {"reply": turn.reply, "answered": turn.answer.question_id if turn.answer else None,
             "done": o["current"] is None or all(q["id"] in o["answers"] for q in o["questions"] if q["required"]), "session": o}
-async def set_mail(org_id: str, meenoe_id: str, user_id: str, enabled: bool) -> dict[str, Any]:
-    """Let the assistant read mail about this Meenoe (or stop). Read-only, per Meenoe, previews only."""
+async def set_mail(org_id: str, extensyv_id: str, user_id: str, enabled: bool) -> dict[str, Any]:
+    """Let the assistant read mail about this Extensyv (or stop). Read-only, per Extensyv, previews only."""
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        p = require(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        p = require(s, extensyv_id, user_id)
         store = _store(p)
         if not enabled:
             store.pop("mail", None)
@@ -211,37 +211,37 @@ async def set_mail(org_id: str, meenoe_id: str, user_id: str, enabled: bool) -> 
         if conn is None:
             raise Conflict("Connect your mail first, from your account settings")
         conn_id, provider = conn.id, conn.provider
-        query = mail.search_text(context.gather(s, _meenoe(s, meenoe_id), user_id)["briefing"])
+        query = mail.search_text(context.gather(s, _extensyv(s, extensyv_id), user_id)["briefing"])
     items = await mail.fetch(conn_id, provider, query)
     with tenancy.as_tenant(org_id), session_scope() as s:
-        p = require(s, meenoe_id, user_id)
+        p = require(s, extensyv_id, user_id)
         store = _store(p)
         store["mail"], store["mail_opt_in"] = items, True
         _save(s, p, briefing_sealed=seal(user_id, store))
         _save(s, p, source_count=len([x for x in _briefing(s, p)["sources"] if x["included"]]), plan_sealed=p.plan_sealed)
         return out(s, p)
-def voice_notice(org_id: str, meenoe_id: str, user_id: str) -> dict[str, Any]:
+def voice_notice(org_id: str, extensyv_id: str, user_id: str) -> dict[str, Any]:
     """The person has been told how voice works: the microphone is used, audio is turned into text by the speech service and
     is not kept. Voice answers are refused until this has happened."""
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        p = require(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        p = require(s, extensyv_id, user_id)
         store = _store(p)
         store["voice_notice_at"] = iso(utcnow())
         _save(s, p, briefing_sealed=seal(user_id, store))
         return out(s, p)
-def voice_ready(org_id: str, meenoe_id: str, user_id: str) -> bool:
+def voice_ready(org_id: str, extensyv_id: str, user_id: str) -> bool:
     with tenancy.as_tenant(org_id), session_scope() as s:
-        return bool(_store(require(s, meenoe_id, user_id)).get("voice_notice_at"))
-def current_question_text(org_id: str, meenoe_id: str, user_id: str) -> str | None:
+        return bool(_store(require(s, extensyv_id, user_id)).get("voice_notice_at"))
+def current_question_text(org_id: str, extensyv_id: str, user_id: str) -> str | None:
     with tenancy.as_tenant(org_id), session_scope() as s:
-        p = require(s, meenoe_id, user_id)
+        p = require(s, extensyv_id, user_id)
         answers = _answers(p)
         q = next((x for x in _plan(p).questions if x.id not in answers), None)
         return (q.text + (f" ({', '.join(q.options)})" if q.type == "rank" else "")) if q else None
-def discard(org_id: str, meenoe_id: str, user_id: str) -> None:
+def discard(org_id: str, extensyv_id: str, user_id: str) -> None:
     with tenancy.as_tenant(org_id), session_scope() as s:
-        p = get(s, meenoe_id, user_id)
+        p = get(s, extensyv_id, user_id)
         if p is not None:
             s.delete(p)
             s.commit()
@@ -260,7 +260,7 @@ def build_draft(s: Session, p: PrepSession) -> dict[str, Any]:
     """Fields with their origin. Stated fields start accepted. Inferred and suggested ones wait for the person's yes."""
     answers, gathered = _answers(p), _briefing(s, p)
     brief = gathered["briefing"]
-    mandate = s.exec(select(Mandate).where(Mandate.meenoe_id == p.meenoe_id, Mandate.user_id == p.user_id)).one()
+    mandate = s.exec(select(Mandate).where(Mandate.extensyv_id == p.extensyv_id, Mandate.user_id == p.user_id)).one()
     fields: list[dict[str, Any]] = []
     def add(field: str, value: Any, origin: str, source: str, question_id: str = "") -> None:
         if value in (None, "", []):
@@ -299,17 +299,17 @@ def build_draft(s: Session, p: PrepSession) -> dict[str, Any]:
     for pm in brief.get("previous_mandates", []):
         for rl in pm["red_lines"]:
             if rl.lower() not in have_red:
-                add("red_line", rl, "inferred", f"your mandate in \"{pm['meenoe']}\"")
+                add("red_line", rl, "inferred", f"your mandate in \"{pm['extensyv']}\"")
                 have_red.add(rl.lower())
         for ru in pm["rules"]:
             if ru.lower() not in have_rule:
-                add("rule", ru, "inferred", f"your mandate in \"{pm['meenoe']}\"")
+                add("rule", ru, "inferred", f"your mandate in \"{pm['extensyv']}\"")
                 have_rule.add(ru.lower())
         if not any(f["field"] == "priorities" for f in fields) and pm["priorities"]:
-            add("priorities", pm["priorities"], "inferred", f"your mandate in \"{pm['meenoe']}\"")
+            add("priorities", pm["priorities"], "inferred", f"your mandate in \"{pm['extensyv']}\"")
     # suggested: an idea from the assistant, built from the owner's constraints and the person's own role
     me = brief["you"]
-    for c in constraints.parse(_meenoe(s, p.meenoe_id).constraints):
+    for c in constraints.parse(_extensyv(s, p.extensyv_id).constraints):
         if c.kind == "required_signoff" and c.params.get("role") in me["functional_roles"]:
             text = f"Nothing goes ahead without my sign-off as {c.params['role']}."
             if text.lower() not in have_rule:
@@ -326,20 +326,20 @@ def mandate_from(draft: dict[str, Any]) -> dict[str, Any]:
     return {"priorities": list(first("priorities") or []), "red_lines": _clean(red),
             "rules": _clean([f["value"] for f in acc if f["field"] == "rule"]), "notes": first("notes") or "",
             "stakes_above": first("stakes_above"), "term_limit": limit}
-def make_draft(org_id: str, meenoe_id: str, user_id: str) -> dict[str, Any]:
+def make_draft(org_id: str, extensyv_id: str, user_id: str) -> dict[str, Any]:
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        p = require(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        p = require(s, extensyv_id, user_id)
         plan, answers = _plan(p), _answers(p)
         missing = [q.id for q in plan.questions if q.required and q.id not in answers]
         if missing:
             raise Conflict("Answer the remaining questions first")
         _save(s, p, draft_sealed=seal(user_id, build_draft(s, p)), marks_sealed=None, status="drafted")
         return out(s, p)
-def accept_fields(org_id: str, meenoe_id: str, user_id: str, accept: dict[str, bool]) -> dict[str, Any]:
+def accept_fields(org_id: str, extensyv_id: str, user_id: str, accept: dict[str, bool]) -> dict[str, Any]:
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        p = require(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        p = require(s, extensyv_id, user_id)
         draft = unseal(p.draft_sealed, None)
         if draft is None:
             raise Conflict("There is no draft yet")
@@ -355,7 +355,7 @@ def accept_fields(org_id: str, meenoe_id: str, user_id: str, accept: dict[str, b
 def _num(x: Any) -> float | None:
     return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) else None
 def scenarios(brief: dict[str, Any], m: dict[str, Any]) -> list[dict[str, Any]]:
-    """Cases built from the Meenoe's real options and the edges of the person's numbers, with what their agent would do. The
+    """Cases built from the Extensyv's real options and the edges of the person's numbers, with what their agent would do. The
     answer is computed from the fields, not guessed by a model."""
     limit, stakes = _num(m.get("term_limit")), _num(m.get("stakes_above"))
     out_: list[dict[str, Any]] = []
@@ -389,10 +389,10 @@ def scenarios(brief: dict[str, Any], m: dict[str, Any]) -> list[dict[str, Any]]:
     while len(out_) < 3:
         add("edge", *generic[1], "priorities")
     return out_[:8]
-async def readback(rt: Runtime, org_id: str, meenoe_id: str, user_id: str) -> dict[str, Any]:
+async def readback(rt: Runtime, org_id: str, extensyv_id: str, user_id: str) -> dict[str, Any]:
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        p = require(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        p = require(s, extensyv_id, user_id)
         draft = unseal(p.draft_sealed, None)
         if draft is None:
             raise Conflict("There is no draft yet")
@@ -401,14 +401,14 @@ async def readback(rt: Runtime, org_id: str, meenoe_id: str, user_id: str) -> di
     with metering.for_org(org_id):
         summary = await stations.readback_summary(rt.llm, m)
     with tenancy.as_tenant(org_id), session_scope() as s:
-        p = require(s, meenoe_id, user_id)
+        p = require(s, extensyv_id, user_id)
         _save(s, p, marks_sealed=seal(user_id, {"summary": summary, "scenarios": scenarios(brief, m), "marks": {}}))
         return out(s, p)["readback"]
-def mark(org_id: str, meenoe_id: str, user_id: str, scenario_id: str, ok: bool) -> dict[str, Any]:
+def mark(org_id: str, extensyv_id: str, user_id: str, scenario_id: str, ok: bool) -> dict[str, Any]:
     """Right or wrong. A wrong mark says which question to go back to; the readback must then be made again."""
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        p = require(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        p = require(s, extensyv_id, user_id)
         data = unseal(p.marks_sealed, None)
         sc = next((x for x in (data or {}).get("scenarios", []) if x["id"] == scenario_id), None)
         if sc is None:
@@ -426,11 +426,11 @@ def mark(org_id: str, meenoe_id: str, user_id: str, scenario_id: str, ok: bool) 
               status="answering")
         return {"ok": False, "reopen_question_id": reopen, "readback": None}
 # ----------------------------------------------------------------------------------------------- writing the mandate
-def confirm(org_id: str, meenoe_id: str, user_id: str) -> dict[str, Any]:
+def confirm(org_id: str, extensyv_id: str, user_id: str) -> dict[str, Any]:
     """The person says this is what their agent should argue. Writes the accepted fields to their mandate. Never locks."""
     with tenancy.as_tenant(org_id), session_scope() as s:
-        _check_open(s, meenoe_id, user_id)
-        p = require(s, meenoe_id, user_id)
+        _check_open(s, extensyv_id, user_id)
+        p = require(s, extensyv_id, user_id)
         draft = unseal(p.draft_sealed, None)
         data = unseal(p.marks_sealed, None)
         if draft is None or not data:
@@ -438,33 +438,33 @@ def confirm(org_id: str, meenoe_id: str, user_id: str) -> dict[str, Any]:
         if not all(data["marks"].get(sc["id"]) is True for sc in data["scenarios"]):
             raise Conflict("Check every case first: each one has to be right")
         m = mandate_from(draft)
-        mandate = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id, Mandate.user_id == user_id)).one()
+        mandate = s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id, Mandate.user_id == user_id)).one()
         prefs = {**(mandate.preferences or {}), "priorities": m["priorities"], "red_lines": m["red_lines"], "notes": m["notes"]}
         thresholds = {**(mandate.escalation_thresholds or {})}
         if m["stakes_above"]:
             thresholds["stakes_above"] = m["stakes_above"]
         else:
             thresholds.pop("stakes_above", None)
-        meenoes.set_mandate(s, meenoe_id, user_id, preferences=prefs, rules=m["rules"], escalation_thresholds=thresholds)
+        extensyvs.set_mandate(s, extensyv_id, user_id, preferences=prefs, rules=m["rules"], escalation_thresholds=thresholds)
         accepted = sum(1 for f in draft["fields"] if f["accepted"])
         _save(s, p, status="confirmed", confirmed_at=utcnow())
         counts = {"mode": p.mode, "modes_used": p.modes_used.split(","), "questions": p.question_count,
                   "answers": p.answer_count, "sources": p.source_count, "fields_accepted": accepted}
-        result = meenoes.mandate_out(s.get(Mandate, mandate.id), full=True)
-    ledger.record(meenoe_id, "mandate_configured", user_id, {"configured": True})  # content stays private
-    ledger.record(meenoe_id, "mandate_prepared", user_id, counts)
-    hub.publish({"type": "meenoe_updated"}, meenoe_id)
+        result = extensyvs.mandate_out(s.get(Mandate, mandate.id), full=True)
+    ledger.record(extensyv_id, "mandate_configured", user_id, {"configured": True})  # content stays private
+    ledger.record(extensyv_id, "mandate_prepared", user_id, counts)
+    hub.publish({"type": "extensyv_updated"}, extensyv_id)
     return result
-def overview(s: Session, org_id: str, meenoe_id: str) -> list[dict[str, Any]]:
-    rows = s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all()
-    sessions = {p.user_id: p for p in s.exec(select(PrepSession).where(PrepSession.meenoe_id == meenoe_id)).all()}
+def overview(s: Session, org_id: str, extensyv_id: str) -> list[dict[str, Any]]:
+    rows = s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id)).all()
+    sessions = {p.user_id: p for p in s.exec(select(PrepSession).where(PrepSession.extensyv_id == extensyv_id)).all()}
     names = {u.id: u.name for u in s.exec(select(User).where(User.id.in_([m.user_id for m in rows]))).all()} if rows else {}
     return [status_out(sessions.get(m.user_id), m.user_id, names.get(m.user_id, m.user_id)) for m in rows]
 def export_for(s: Session, user_id: str) -> list[dict[str, Any]]:
     """The person's own prep sessions for their data export, opened."""
     out_ = []
     for p in s.exec(select(PrepSession).where(PrepSession.user_id == user_id)).all():
-        out_.append({"meenoe_id": p.meenoe_id, "mode": p.mode, "status": p.status, "answers": _answers(p),
+        out_.append({"extensyv_id": p.extensyv_id, "mode": p.mode, "status": p.status, "answers": _answers(p),
                      "transcript": unseal(p.transcript_sealed, []), "draft": unseal(p.draft_sealed, None)})
     return out_
 _ = (datetime, Membership)

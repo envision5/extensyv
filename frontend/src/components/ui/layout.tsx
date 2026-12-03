@@ -153,12 +153,12 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
   )
 }
 
-/** The wordmark: "Meenoe" in Newsreader with a short vermilion rule. */
+/** The wordmark: "Extensyv" in Newsreader with a short vermilion rule. */
 export function Wordmark({ size = 'md', className }: { size?: 'sm' | 'md' | 'lg'; className?: string }) {
   return (
     <span className={cn('relative inline-flex items-baseline font-serif font-medium leading-none tracking-[-0.01em] text-fg',
       size === 'lg' ? 'text-[28px]' : size === 'sm' ? 'text-[17px]' : 'text-[20px]', className)} translate="no">
-      Meenoe
+      Extensyv
       <span aria-hidden className={cn('ml-[3px] inline-block rounded-full bg-accent', size === 'lg' ? 'h-[6px] w-[6px]' : 'h-[4px] w-[4px]')} />
     </span>
   )

@@ -11,7 +11,7 @@ export const LANGUAGES = [
   { code: 'es', label: 'Español' },
 ] as const
 export type Lang = (typeof LANGUAGES)[number]['code']
-export const LANG_KEY = 'meenoe-lang'
+export const LANG_KEY = 'extensyv-lang'
 
 const resources: Record<string, { translation: Record<string, unknown> }> = {}
 for (const [path, mod] of Object.entries(files)) {

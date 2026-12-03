@@ -7,7 +7,7 @@ Kinds:
   field_min         {field, min}                numeric option key `field` may not be below `min`
   field_required    {field, value?}             option key `field` must be present and truthy (or equal `value`)
   approval_above    {amount, approver_id?}      options above `amount` may only be decided by the approver
-                                                (default: the Meenoe owner)
+                                                (default: the Extensyv owner)
   required_signoff  {role, applies_to?}         the decision cannot be committed until a human holding `role`
                                                 has signed off (`applies_to` limits it to decision types)
   rule              {text}                      a qualitative owner rule ("must not delay the Q1 launch"), checked

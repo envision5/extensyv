@@ -1,12 +1,12 @@
-/* Meenoe service worker: shows a push notification and opens the item it is about.
+/* Extensyv service worker: shows a push notification and opens the item it is about.
    The payload is only ever a title and a path; the push service sees ciphertext. */
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = {} }
-  const title = typeof data.title === 'string' && data.title ? data.title : 'Meenoe'
+  const title = typeof data.title === 'string' && data.title ? data.title : 'Extensyv'
   event.waitUntil(self.registration.showNotification(title, {
-    body: 'Open Meenoe to respond.',
-    tag: data.ping_id || 'meenoe',
+    body: 'Open Extensyv to respond.',
+    tag: data.ping_id || 'extensyv',
     data: { path: typeof data.path === 'string' ? data.path : '/' },
   }))
 })

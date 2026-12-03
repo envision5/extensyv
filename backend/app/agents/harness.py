@@ -1,9 +1,9 @@
-"""Full agent harnesses for advocate agents: one forked DeepSeek Harness runtime (profile `meenoe`) per participant.
+"""Full agent harnesses for advocate agents: one forked DeepSeek Harness runtime (profile `extensyv`) per participant.
 
 Each runtime is a child process speaking the SDK's JSON-RPC over stdio. It has its own DSH_HOME (persisted sessions,
-so the agent remembers earlier rounds), a persona naming its principal, Meenoe's MCP tools (scoped by a token to that
+so the agent remembers earlier rounds), a persona naming its principal, Extensyv's MCP tools (scoped by a token to that
 principal), SearXNG web search, web fetch, subagents and planning. The shell is disabled and the permission mode is
-read-only (see deepseek-harness/packages/bundle/meenoe-agent).
+read-only (see deepseek-harness/packages/bundle/extensyv-agent).
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from typing import Any
 
 from ..config import Settings
 
-log = logging.getLogger("meenoe.harness")
+log = logging.getLogger("extensyv.harness")
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 TRACE_TEXT_LIMIT = 600
 
@@ -118,7 +118,7 @@ def turn_error(steps: list[dict]) -> dict | None:
 
 # ----------------------------------------------------------------------------------------------- runtime
 class AgentRuntime:
-    """One live harness process. Thread-safe for sequential asks; Meenoe asks one thing at a time per agent."""
+    """One live harness process. Thread-safe for sequential asks; Extensyv asks one thing at a time per agent."""
 
     def __init__(self, harness: Any, home: Path, on_raw: Callable[[str, dict], None] | None = None):
         self.harness = harness
@@ -211,13 +211,13 @@ class HarnessEngine:
         return self.problem() is None
 
     def _provider_patch(self, base_url: str, model: str) -> str:
-        """Profile patch registering the model endpoint as an OpenAI-compatible pi-ai provider named `meenoe`."""
+        """Profile patch registering the model endpoint as an OpenAI-compatible pi-ai provider named `extensyv`."""
         return (
             "- id: llm-pi-ai\n"
             "  config:\n"
             "    providers:\n"
-            "      meenoe:\n"
-            "        apiKeyEnv: MEENOE_LLM_API_KEY\n"
+            "      extensyv:\n"
+            "        apiKeyEnv: EXTENSYV_LLM_API_KEY\n"
             "        api: openai-completions\n"
             f"        baseURL: {json.dumps(base_url)}\n"
             "        retryPolicy:\n"
@@ -249,24 +249,24 @@ class HarnessEngine:
         base_url = base_url or st.llm_base_url
         model = model or (st.llm_model_proposal or st.llm_model)
         home.mkdir(parents=True, exist_ok=True)
-        patch = home / "meenoe-provider.patch.yml"
+        patch = home / "extensyv-provider.patch.yml"
         patch.write_text(self._provider_patch(base_url, model), encoding="utf-8")
         env = {
             "DSH_HOME": str(home),
             "DSH_PERMISSION_MODE": "read-only",
             "DSH_TELEMETRY_MODE": "DISABLED",
-            "MEENOE_AGENT_PERSONA": persona,
-            "MEENOE_LLM_API_KEY": api_key if api_key is not None else (st.llm_api_key or "none"),
+            "EXTENSYV_AGENT_PERSONA": persona,
+            "EXTENSYV_LLM_API_KEY": api_key if api_key is not None else (st.llm_api_key or "none"),
             "SEARXNG_URL": st.searxng_url,
             "NO_COLOR": "1",
         }
         if mcp_url and mcp_token:
-            env.update(MEENOE_MCP_URL=mcp_url, MEENOE_MCP_TOKEN=mcp_token)
+            env.update(EXTENSYV_MCP_URL=mcp_url, EXTENSYV_MCP_TOKEN=mcp_token)
         workspace = home / "workspace"
         workspace.mkdir(exist_ok=True)
-        args = (self.node(), str(self.entry()), "--profile", "meenoe", "--patch", str(patch))
+        args = (self.node(), str(self.entry()), "--profile", "extensyv", "--patch", str(patch))
         harness = DeepSeekHarness(
-            _launch_args=args, provider="meenoe", model=model, cwd=str(workspace), dsh_home=str(home),
+            _launch_args=args, provider="extensyv", model=model, cwd=str(workspace), dsh_home=str(home),
             env={**{k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "APPDATA",
                                                                  "LOCALAPPDATA", "USERPROFILE", "HOME")}, **env},
             max_tokens=st.harness_max_tokens, initialize_timeout_seconds=60, shutdown_timeout_seconds=3,

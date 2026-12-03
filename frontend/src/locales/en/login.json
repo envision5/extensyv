@@ -1,6 +1,6 @@
 {
   "title": "Sign in",
-  "heading": "Sign in to Meenoe",
+  "heading": "Sign in to Extensyv",
   "facts": {
     "mandate": "Each participant writes a private mandate for their own advocate agent.",
     "rounds": "The agents deliberate in rounds; the decider gets one card with the strongest objection.",
@@ -12,7 +12,7 @@
   "notConfigured": "Sign-in is not configured on this server. Ask your administrator.",
   "dev": "Development sign-in",
   "devOnly": "local servers only",
-  "tagline": "Meenoe replaces the meeting with its record.",
+  "tagline": "Extensyv replaces the meeting with its record.",
   "preview": "What a decider receives instead of a meeting",
   "previewAria": "What a decision card looks like",
   "linkProblem": "That sign-in link did not work.",

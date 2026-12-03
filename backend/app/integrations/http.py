@@ -10,7 +10,7 @@ import httpx
 
 from ..config import get_settings
 
-log = logging.getLogger("meenoe.integrations")
+log = logging.getLogger("extensyv.integrations")
 
 # Tests set this to `lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler))`.
 client_factory: Callable[[], httpx.AsyncClient] | None = None
@@ -32,7 +32,7 @@ def client() -> httpx.AsyncClient:
     if client_factory is not None:
         return client_factory()
     return httpx.AsyncClient(timeout=get_settings().integrations_timeout, follow_redirects=False,
-                             headers={"User-Agent": "Meenoe-Integrations/1.0"})
+                             headers={"User-Agent": "Extensyv-Integrations/1.0"})
 
 
 def _detail(r: httpx.Response) -> str:

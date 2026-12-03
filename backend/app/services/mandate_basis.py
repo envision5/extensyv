@@ -37,11 +37,11 @@ def lock_fields(m: Mandate) -> dict[str, bool]:
     return {"configured": bool(m.configured), "has_content": has_content(m)}
 
 
-def for_decision(s: Session, meenoe_id: str, views: dict[str, Any]) -> dict[str, Any]:
+def for_decision(s: Session, extensyv_id: str, views: dict[str, Any]) -> dict[str, Any]:
     """The basis of one card. `views` is the deliberation context's mandates: user id to a view with `name`, `authority`
     and `agent_state`. Only agents that argued are counted: informed participants are silent and frozen agents do not run. The result goes into the card payload, so the
     ledger keeps exactly what the decider saw."""
-    rows = {m.user_id: m for m in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all()}
+    rows = {m.user_id: m for m in s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id)).all()}
     people = []
     for uid, v in views.items():
         # the same test as the runner's for who argues: an informed participant is silent and a frozen agent does not run,

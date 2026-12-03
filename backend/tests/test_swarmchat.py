@@ -54,7 +54,7 @@ def swarmchat(tmp_path):
 def test_bus_user_ids_are_valid_swarmchat_ids():
     assert bus_user_id("alice") == "alice"
     assert bus_user_id("agent:alice") == "agent-alice"
-    assert bus_user_id("system") == "meenoe-system"
+    assert bus_user_id("system") == "extensyv-system"
     assert bus_user_id("Agent:Bob Smith!") == "agent-bob-smith-"
 
 
@@ -90,7 +90,7 @@ def test_adapter_creates_channel_thread_and_posts(swarmchat, tmp_path):
 def test_deliberation_is_mirrored_into_swarmchat(swarmchat, tmp_path):
     from fastapi.testclient import TestClient
 
-    from app.demo_data import MANDATES, USERS, meenoe_payload
+    from app.demo_data import MANDATES, USERS, extensyv_payload
     from app.main import app
     from datetime import datetime, timedelta, timezone
 
@@ -104,22 +104,22 @@ def test_deliberation_is_mirrored_into_swarmchat(swarmchat, tmp_path):
         with TestClient(app) as c:
             from app.devtools import seed_demo_people
             seed_demo_people()
-            m = c.post("/api/meenoes", json=meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=1)),
+            m = c.post("/api/extensyvs", json=extensyv_payload(datetime.now(timezone.utc) + timedelta(hours=1)),
                        headers=h("alice")).json()
             for uid, mandate in MANDATES.items():
-                c.put(f"/api/meenoes/{m['id']}/mandates/me", json=mandate, headers=h(uid))
+                c.put(f"/api/extensyvs/{m['id']}/mandates/me", json=mandate, headers=h(uid))
             lock_everyone_and_start(c, m["id"])
-            did = c.get(f"/api/meenoes/{m['id']}/decisions", headers=h("alice")).json()[0]["id"]
+            did = c.get(f"/api/extensyvs/{m['id']}/decisions", headers=h("alice")).json()[0]["id"]
             wait_card(c, "alice", did)
 
-            meenoe = c.get(f"/api/meenoes/{m['id']}", headers=h("alice")).json()
-            assert meenoe["channel_id"] and not meenoe["channel_id"].startswith("local:")
+            extensyv = c.get(f"/api/extensyvs/{m['id']}", headers=h("alice")).json()
+            assert extensyv["channel_id"] and not extensyv["channel_id"].startswith("local:")
             msgs = c.get(f"/api/decisions/{did}/messages", headers=h("alice")).json()
             assert all(x["id"] for x in msgs)
 
             async def read_channel():
                 token = await rt.bus._token_for("system")
-                return await rt.bus._call("read", {"chat": meenoe["channel_id"], "all": True, "limit": 500}, token)
+                return await rt.bus._call("read", {"chat": extensyv["channel_id"], "all": True, "limit": 500}, token)
 
             channel = c.portal.call(read_channel)["messages"]
             texts = [x["text"] for x in channel]
@@ -127,7 +127,7 @@ def test_deliberation_is_mirrored_into_swarmchat(swarmchat, tmp_path):
             assert any(t.startswith("[EVIDENCE]") for t in texts)
             assert any(t.startswith("[OBJECTION]") for t in texts)
             assert any(t.startswith("DECISION:") for t in texts)  # a thread root per decision
-            assert {x["from"] for x in channel} >= {"agent-alice", "agent-bob", "agent-carol", "meenoe-system"}
+            assert {x["from"] for x in channel} >= {"agent-alice", "agent-bob", "agent-carol", "extensyv-system"}
             threaded = [x for x in channel if x.get("reply_to")]
             assert threaded  # decision messages are replies in the decision's thread
     finally:
@@ -142,7 +142,7 @@ def test_a_dead_swarmchat_never_blocks_deliberation(tmp_path):
 
     from fastapi.testclient import TestClient
 
-    from app.demo_data import MANDATES, USERS, meenoe_payload
+    from app.demo_data import MANDATES, USERS, extensyv_payload
     from app.main import app
 
     s = Settings(db_url=f"sqlite:///{(tmp_path / 'down.db').as_posix()}", llm_provider="mock", bus="swarmchat",
@@ -160,14 +160,14 @@ def test_a_dead_swarmchat_never_blocks_deliberation(tmp_path):
         with TestClient(app) as c:
             from app.devtools import seed_demo_people
             seed_demo_people()
-            m = c.post("/api/meenoes", json=meenoe_payload(datetime.now(timezone.utc) + timedelta(hours=1)),
+            m = c.post("/api/extensyvs", json=extensyv_payload(datetime.now(timezone.utc) + timedelta(hours=1)),
                        headers=h("alice")).json()
             for uid, mandate in MANDATES.items():
-                c.put(f"/api/meenoes/{m['id']}/mandates/me", json=mandate, headers=h(uid))
+                c.put(f"/api/extensyvs/{m['id']}/mandates/me", json=mandate, headers=h(uid))
             lock_everyone_and_start(c, m["id"])
             card = wait_card(c, "alice")
             assert card["payload"]["strongest_objection"]
-            assert c.get(f"/api/meenoes/{m['id']}", headers=h("alice")).json()["channel_id"].startswith("local:")
+            assert c.get(f"/api/extensyvs/{m['id']}", headers=h("alice")).json()["channel_id"].startswith("local:")
     finally:
         set_runtime(None)
         db.get_engine().dispose()

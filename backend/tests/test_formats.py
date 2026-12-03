@@ -11,7 +11,7 @@ import pytest
 from sqlmodel import select
 
 from app.db import session_scope
-from app.demo_data import ACME, MANDATES, meenoe_payload
+from app.demo_data import ACME, MANDATES, extensyv_payload
 from app.services import hooks, webhooks
 from tests.conftest import h, lock_everyone_and_start, wait_card, wait_for
 
@@ -22,28 +22,28 @@ def create(client, fmt: str, config: dict | None = None, **extra) -> dict:
     body = {"title": f"{fmt} test", "objective": extra.pop("objective", ""), "format": fmt,
             "format_config": config or {}, "invitees": INVITEES,
             "start_time": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(), **extra}
-    r = client.post("/api/meenoes", json=body, headers=h("alice"))
+    r = client.post("/api/extensyvs", json=body, headers=h("alice"))
     assert r.status_code == 201, r.text
     m = r.json()
     for uid, mandate in MANDATES.items():
-        assert client.put(f"/api/meenoes/{m['id']}/mandates/me", json=mandate, headers=h(uid)).status_code == 200
+        assert client.put(f"/api/extensyvs/{m['id']}/mandates/me", json=mandate, headers=h(uid)).status_code == 200
     return m
 
 
 def start(client, mid: str) -> None:
-    r = client.post(f"/api/meenoes/{mid}/start", headers=h("alice"))
+    r = client.post(f"/api/extensyvs/{mid}/start", headers=h("alice"))
     assert r.status_code == 200, r.text
 
 
 def outcome(client, mid: str, user: str = "alice") -> dict:
     def ready():
-        r = client.get(f"/api/meenoes/{mid}/outcome", headers=h(user))
+        r = client.get(f"/api/extensyvs/{mid}/outcome", headers=h(user))
         return r.json() if r.status_code == 200 else None
     return wait_for(ready, what=f"the outcome of {mid}")
 
 
 def ledger_types(client, mid: str) -> list[str]:
-    return [e["event_type"] for e in client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()]
+    return [e["event_type"] for e in client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()]
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ def captured():
     """Collects domain hook events emitted during the test."""
     seen: list[tuple[str, dict]] = []
     fns = {}
-    for name in ("live_meeting_requested", "outcome_ready", "meenoe_created"):
+    for name in ("live_meeting_requested", "outcome_ready", "extensyv_created"):
         fns[name] = hooks.subscribe(name, lambda _n=name, **data: seen.append((_n, data)))
     yield seen
     for name, fn in fns.items():
@@ -70,11 +70,11 @@ def test_effort_is_derived_from_stakes_and_can_be_set(client, people):
     assert derive_effort("prioritization", None, {"items": [{"cost": 260_000}]}) == "thorough"
 
     start_time = datetime.now(timezone.utc) + timedelta(hours=1)
-    demo = client.post("/api/meenoes", json=meenoe_payload(start_time), headers=h("alice")).json()
+    demo = client.post("/api/extensyvs", json=extensyv_payload(start_time), headers=h("alice")).json()
     assert demo["format"] == "decision" and demo["effort"] == "thorough" and demo["effort_auto"] is True
-    explicit = client.post("/api/meenoes", json={**meenoe_payload(start_time), "effort": "fast"}, headers=h("alice"))
+    explicit = client.post("/api/extensyvs", json={**extensyv_payload(start_time), "effort": "fast"}, headers=h("alice"))
     assert explicit.json()["effort"] == "fast" and explicit.json()["effort_auto"] is False
-    assert client.get(f"/api/meenoes/{demo['id']}", headers=h("alice")).json()["format_config"] == {}
+    assert client.get(f"/api/extensyvs/{demo['id']}", headers=h("alice")).json()["format_config"] == {}
 
 
 def test_format_inputs_are_validated(client, people):
@@ -92,7 +92,7 @@ def test_format_inputs_are_validated(client, people):
          "format_config": {"items": [{"label": "a"}, {"label": "b"}], "decider_id": "dana"}},
     ]
     for body in bad:
-        assert client.post("/api/meenoes", json=body, headers=h("alice")).status_code == 422, body
+        assert client.post("/api/extensyvs", json=body, headers=h("alice")).status_code == 422, body
     listed = client.get("/api/formats", headers=h("bob")).json()
     assert {f["name"] for f in listed} >= {"decision", "brainstorm", "status", "prioritization", "alignment", "retro",
                                            "incident", "conversation_prep", "governance"}
@@ -101,7 +101,7 @@ def test_format_inputs_are_validated(client, people):
 # ----------------------------------------------------------------------------------------------- brainstorm
 def test_brainstorm_produces_a_deduplicated_shortlist_and_promotes_to_a_decision(client, people, captured):
     m = create(client, "brainstorm", {"problem": "Onboarding new customers takes six weeks"})
-    view = client.get(f"/api/meenoes/{m['id']}/format", headers=h("bob")).json()
+    view = client.get(f"/api/extensyvs/{m['id']}/format", headers=h("bob")).json()
     assert view["format"] == "brainstorm" and view["state"] == "waiting" and view["entries"] == []
     start(client, m["id"])
     o = outcome(client, m["id"])
@@ -112,47 +112,47 @@ def test_brainstorm_produces_a_deduplicated_shortlist_and_promotes_to_a_decision
     pilot = next(x for x in options if x["label"] == "Low-cost pilot")
     assert set(pilot["supporters"]) == {"alice", "bob", "carol"} and len(pilot["idea_ids"]) == 3
     assert all(x["supporters"] for x in options) and any(x["risks"] for x in options)
-    entries = client.get(f"/api/meenoes/{m['id']}/format", headers=h("carol")).json()["entries"]
+    entries = client.get(f"/api/extensyvs/{m['id']}/format", headers=h("carol")).json()["entries"]
     ideas = [e for e in entries if e["kind"] == "ideas"]
     assert len(ideas) == 3 and all(e["visibility"] == "public" for e in ideas)  # revealed together
     assert all(2 <= len(e["payload"]["ideas"]) <= 4 for e in ideas)
     assert {e["kind"] for e in entries} >= {"ideas", "critique", "cluster"}
     types = ledger_types(client, m["id"])
     assert "format_started" in types and "outcome_ready" in types
-    assert ("outcome_ready", {"meenoe_id": m["id"], "outcome_id": o["id"], "kind": "shortlist"}) in captured
+    assert ("outcome_ready", {"extensyv_id": m["id"], "outcome_id": o["id"], "kind": "shortlist"}) in captured
 
     # only the owner promotes; at least two options are needed
-    r = client.post(f"/api/meenoes/{m['id']}/outcome/promote", headers=h("bob"), json={})
+    r = client.post(f"/api/extensyvs/{m['id']}/outcome/promote", headers=h("bob"), json={})
     assert r.status_code == 403
-    r = client.post(f"/api/meenoes/{m['id']}/outcome/promote", headers=h("alice"),
+    r = client.post(f"/api/extensyvs/{m['id']}/outcome/promote", headers=h("alice"),
                     json={"option_ids": [options[0]["id"]]})
     assert r.status_code == 422
-    r = client.post(f"/api/meenoes/{m['id']}/outcome/promote", headers=h("alice"),
+    r = client.post(f"/api/extensyvs/{m['id']}/outcome/promote", headers=h("alice"),
                     json={"target": "new", "option_ids": [x["id"] for x in options[:3]]})
     assert r.status_code == 201, r.text
     promo = r.json()
-    assert promo["meenoe_id"] != m["id"] and [x["label"] for x in promo["decision"]["options"]] == \
+    assert promo["extensyv_id"] != m["id"] and [x["label"] for x in promo["decision"]["options"]] == \
         [x["label"] for x in options[:3]]
-    new = client.get(f"/api/meenoes/{promo['meenoe_id']}", headers=h("bob")).json()
+    new = client.get(f"/api/extensyvs/{promo['extensyv_id']}", headers=h("bob")).json()
     assert new["format"] == "decision" and new["status"] == "running"
     assert {p["user_id"] for p in new["participants"]} == {"alice", "bob", "carol"}
     me = next(p for p in new["participants"] if p["user_id"] == "bob")
     assert me["preferences"] == MANDATES["bob"]["preferences"]  # the same people, the same mandates
     card = wait_card(client, "alice", promo["decision_id"])
     assert card["payload"]["strongest_objection"]
-    assert client.get(f"/api/meenoes/{m['id']}/outcome", headers=h("alice")).json()["payload"]["promotions"][0][
+    assert client.get(f"/api/extensyvs/{m['id']}/outcome", headers=h("alice")).json()["payload"]["promotions"][0][
         "decision_id"] == promo["decision_id"]
 
 
 # ----------------------------------------------------------------------------------------------- status
 def test_status_digest_from_posted_updates_and_promoting_a_decision_needed(client, people):
     m = create(client, "status", {"period": "Week 47"})
-    r = client.post(f"/api/meenoes/{m['id']}/updates", headers=h("bob"), json={
+    r = client.post(f"/api/extensyvs/{m['id']}/updates", headers=h("bob"), json={
         "text": "Finished the vendor shortlist\nblocker: waiting on @carol for the contract review\n"
                 "next: send the Q4 forecast\ndecide: hire a contractor or delay the launch",
         "blockers": ["Budget code not approved"]})
     assert r.status_code == 201, r.text
-    assert client.post(f"/api/meenoes/{m['id']}/updates", headers=h("dana"), json={"text": "x"}).status_code == 404
+    assert client.post(f"/api/extensyvs/{m['id']}/updates", headers=h("dana"), json={"text": "x"}).status_code == 404
     start(client, m["id"])
     o = outcome(client, m["id"])
     p = o["payload"]
@@ -167,13 +167,13 @@ def test_status_digest_from_posted_updates_and_promoting_a_decision_needed(clien
     assert proposed[0]["source"] == "agent" and proposed[0]["due_date"]
     assert {u["user_id"]: u["posted"] for u in p["updates"]} == {"alice": False, "bob": True, "carol": False}
 
-    r = client.post(f"/api/meenoes/{m['id']}/outcome/promote", headers=h("alice"),
+    r = client.post(f"/api/extensyvs/{m['id']}/outcome/promote", headers=h("alice"),
                     json={"target": "same", "item_id": "dn-1"})
     assert r.status_code == 201, r.text
     promo = r.json()
-    assert promo["meenoe_id"] == m["id"] and promo["decision"]["title"].startswith("Decide: hire a contractor")
+    assert promo["extensyv_id"] == m["id"] and promo["decision"]["title"].startswith("Decide: hire a contractor")
     wait_card(client, "alice", promo["decision_id"])
-    assert client.post(f"/api/meenoes/{m['id']}/outcome/promote", headers=h("alice"),
+    assert client.post(f"/api/extensyvs/{m['id']}/outcome/promote", headers=h("alice"),
                        json={"item_id": "dn-9"}).status_code == 422
 
 
@@ -208,15 +208,15 @@ def test_prioritization_ranks_funds_within_budget_and_the_decider_approves(clien
     assert o["kind"] == "ranking" and o["approver_id"] == "alice" and len(p["ranked"]) == 4
     assert p["total_cost"] <= 80_000 and p["funded"]
     assert all(len(r["reasons"]) == 3 and all(1 <= x["score"] <= 5 for x in r["reasons"]) for r in p["ranked"])
-    scores = [e for e in client.get(f"/api/meenoes/{m['id']}/format", headers=h("bob")).json()["entries"]
+    scores = [e for e in client.get(f"/api/extensyvs/{m['id']}/format", headers=h("bob")).json()["entries"]
               if e["kind"] == "scores"]
     assert len(scores) == 3 and all(len(e["payload"]["scores"]) == 4 for e in scores)
-    assert client.post(f"/api/meenoes/{m['id']}/outcome/approve", headers=h("bob"), json={}).status_code == 403
-    r = client.post(f"/api/meenoes/{m['id']}/outcome/approve", headers=h("alice"), json={"note": "Go"})
+    assert client.post(f"/api/extensyvs/{m['id']}/outcome/approve", headers=h("bob"), json={}).status_code == 403
+    r = client.post(f"/api/extensyvs/{m['id']}/outcome/approve", headers=h("alice"), json={"note": "Go"})
     assert r.status_code == 200 and r.json()["status"] == "approved" and r.json()["approved_by"] == "alice"
-    assert client.post(f"/api/meenoes/{m['id']}/outcome/approve", headers=h("alice"), json={}).status_code == 409
-    assert client.get(f"/api/meenoes/{m['id']}", headers=h("alice")).json()["status"] == "closed"
-    assert {"outcome_approved", "meenoe_closed"} <= set(ledger_types(client, m["id"]))
+    assert client.post(f"/api/extensyvs/{m['id']}/outcome/approve", headers=h("alice"), json={}).status_code == 409
+    assert client.get(f"/api/extensyvs/{m['id']}", headers=h("alice")).json()["status"] == "closed"
+    assert {"outcome_approved", "extensyv_closed"} <= set(ledger_types(client, m["id"]))
 
 
 # ----------------------------------------------------------------------------------------------- alignment
@@ -231,19 +231,19 @@ def test_alignment_questions_answers_and_acknowledgments(client, people):
     assert any("18-month" in q["text"] and q["raised_by"] == "bob" for q in concerns)  # bob's 12-month line
     assert set(o["payload"]["pending_acknowledgments"]) == {"alice", "bob", "carol"}
     q = qa[0]
-    assert client.post(f"/api/meenoes/{m['id']}/answers", headers=h("bob"),
+    assert client.post(f"/api/extensyvs/{m['id']}/answers", headers=h("bob"),
                        json={"question_id": q["question_id"], "answer": "x"}).status_code == 403
-    assert client.post(f"/api/meenoes/{m['id']}/answers", headers=h("alice"),
+    assert client.post(f"/api/extensyvs/{m['id']}/answers", headers=h("alice"),
                        json={"question_id": "q-99", "answer": "x"}).status_code == 404
-    r = client.post(f"/api/meenoes/{m['id']}/answers", headers=h("alice"),
+    r = client.post(f"/api/extensyvs/{m['id']}/answers", headers=h("alice"),
                     json={"question_id": q["question_id"], "answer": "Budget is $1.2M, approved by the board."})
     assert r.status_code == 200, r.text
     assert next(x for x in r.json()["payload"]["qa"] if x["question_id"] == q["question_id"])["answer"]
-    assert client.post(f"/api/meenoes/{m['id']}/acknowledge", headers=h("bob"),
+    assert client.post(f"/api/extensyvs/{m['id']}/acknowledge", headers=h("bob"),
                        json={"status": "understood"}).status_code == 200
-    assert client.post(f"/api/meenoes/{m['id']}/acknowledge", headers=h("carol"),
+    assert client.post(f"/api/extensyvs/{m['id']}/acknowledge", headers=h("carol"),
                        json={"status": "disagree"}).status_code == 422  # say why
-    r = client.post(f"/api/meenoes/{m['id']}/acknowledge", headers=h("carol"),
+    r = client.post(f"/api/extensyvs/{m['id']}/acknowledge", headers=h("carol"),
                     json={"status": "disagree", "note": "No exit path is defined."})
     p = r.json()["payload"]
     assert p["pending_acknowledgments"] == ["alice"] and not p["aligned"]
@@ -254,7 +254,7 @@ def test_alignment_questions_answers_and_acknowledgments(client, people):
 # ----------------------------------------------------------------------------------------------- retro
 def test_retro_clusters_themes_and_proposes_action_items(client, people):
     m = create(client, "retro", {"period": "Q3"})
-    client.post(f"/api/meenoes/{m['id']}/updates", headers=h("carol"),
+    client.post(f"/api/extensyvs/{m['id']}/updates", headers=h("carol"),
                 json={"text": "+ Legal review was fast\n- Contract review started late\n> Start contract review at kickoff"})
     start(client, m["id"])
     o = outcome(client, m["id"])
@@ -270,7 +270,7 @@ def test_retro_clusters_themes_and_proposes_action_items(client, people):
 def test_incident_skips_to_the_card_after_the_reveal(client, people):
     m = create(client, "incident", decisions=[ACME])
     assert m["effort"] == "fast"
-    decision = client.get(f"/api/meenoes/{m['id']}/decisions", headers=h("alice")).json()[0]
+    decision = client.get(f"/api/extensyvs/{m['id']}/decisions", headers=h("alice")).json()[0]
     deadline = datetime.fromisoformat(decision["deadline"].replace("Z", "+00:00"))
     assert deadline - datetime.fromisoformat(m["start_time"].replace("Z", "+00:00")) == timedelta(minutes=60)
     lock_everyone_and_start(client, m["id"])
@@ -294,18 +294,18 @@ def test_conversation_prep_keeps_talking_points_private_and_requests_a_live_conv
         assert mandate["preferences"]["notes"].lower() not in shared
         for line in mandate["preferences"]["red_lines"]:
             assert line.lower() not in shared
-    bob_view = client.get(f"/api/meenoes/{m['id']}/format", headers=h("bob")).json()["entries"]
+    bob_view = client.get(f"/api/extensyvs/{m['id']}/format", headers=h("bob")).json()["entries"]
     points = [e for e in bob_view if e["kind"] == "talking_points"]
     assert [e["user_id"] for e in points] == ["bob"] and points[0]["visibility"] == "private"
     assert "12 months" in points[0]["content"]  # bob's own red line, only for him
-    alice_view = client.get(f"/api/meenoes/{m['id']}/format", headers=h("alice")).json()["entries"]
+    alice_view = client.get(f"/api/extensyvs/{m['id']}/format", headers=h("alice")).json()["entries"]
     assert [e["user_id"] for e in alice_view if e["kind"] == "talking_points"] == ["alice"]
-    live = [d for n, d in captured if n == "live_meeting_requested" and d["meenoe_id"] == m["id"]]
+    live = [d for n, d in captured if n == "live_meeting_requested" and d["extensyv_id"] == m["id"]]
     assert live and live[0]["decision_id"] is None and set(live[0]["attendee_ids"]) == {"alice", "bob", "carol"}
     assert live[0]["suggested_minutes"] == p["suggested_minutes"] and live[0]["agenda"]
 
-    assert client.post(f"/api/meenoes/{m['id']}/notes", headers=h("bob"), json={"notes": "x"}).status_code == 403
-    r = client.post(f"/api/meenoes/{m['id']}/notes", headers=h("alice"), json={
+    assert client.post(f"/api/extensyvs/{m['id']}/notes", headers=h("bob"), json={"notes": "x"}).status_code == 403
+    r = client.post(f"/api/extensyvs/{m['id']}/notes", headers=h("alice"), json={
         "notes": "Agreed to share review drafts earlier.",
         "action_items": [{"title": "Share the next review draft by Friday", "owner_id": "bob"}]})
     assert r.status_code == 201, r.text
@@ -318,7 +318,7 @@ def test_conversation_prep_keeps_talking_points_private_and_requests_a_live_conv
 # ----------------------------------------------------------------------------------------------- action items
 def test_action_items_api_permissions_and_mine(client, people):
     m = create(client, "status")
-    base = f"/api/meenoes/{m['id']}/action-items"
+    base = f"/api/extensyvs/{m['id']}/action-items"
     r = client.post(base, headers=h("alice"), json={"title": "Draft the plan", "owner_id": "bob",
                                                     "due_date": (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()})
     assert r.status_code == 201, r.text
@@ -327,7 +327,7 @@ def test_action_items_api_permissions_and_mine(client, people):
     assert client.post(base, headers=h("alice"), json={"title": "x", "owner_id": "nobody"}).status_code == 422
     assert client.get(base, headers=h("dana")).status_code == 404  # not a participant
     mine = client.get("/api/action-items", params={"mine": "true"}, headers=h("bob")).json()
-    assert [i["id"] for i in mine] == [item["id"]] and mine[0]["meenoe_title"] == m["title"]
+    assert [i["id"] for i in mine] == [item["id"]] and mine[0]["extensyv_title"] == m["title"]
     assert client.get("/api/action-items", params={"mine": "true"}, headers=h("carol")).json() == []
     assert client.get("/api/action-items", params={"status": "bogus"}, headers=h("bob")).status_code == 422
     url = f"/api/action-items/{item['id']}"
@@ -341,7 +341,7 @@ def test_action_items_api_permissions_and_mine(client, people):
 
     from app.services import actions
     with session_scope() as s:
-        proposed = actions.create(s, meenoe_id=m["id"], title="Agent idea", created_by="agent:bob", source="agent",
+        proposed = actions.create(s, extensyv_id=m["id"], title="Agent idea", created_by="agent:bob", source="agent",
                                   proposed=True)
         pid = proposed.id
     assert client.patch(f"/api/action-items/{pid}", headers=h("alice"), json={"proposed": False}).json()["proposed"] is False
@@ -359,27 +359,27 @@ def test_due_and_overdue_reminders_once_per_item_per_day(client, people):
         m = create(client, "status")
         now = datetime.now(timezone.utc)
         with session_scope() as s:
-            soon = actions.create(s, meenoe_id=m["id"], title="Due soon", created_by="alice", owner_id="bob",
+            soon = actions.create(s, extensyv_id=m["id"], title="Due soon", created_by="alice", owner_id="bob",
                                   due_date=now + timedelta(hours=5)).id
-            late = actions.create(s, meenoe_id=m["id"], title="Overdue", created_by="alice",
+            late = actions.create(s, extensyv_id=m["id"], title="Overdue", created_by="alice",
                                   due_date=now - timedelta(days=1)).id
-            actions.create(s, meenoe_id=m["id"], title="Later", created_by="alice", owner_id="bob",
+            actions.create(s, extensyv_id=m["id"], title="Later", created_by="alice", owner_id="bob",
                            due_date=now + timedelta(days=5))
-            actions.create(s, meenoe_id=m["id"], title="Proposed", created_by="agent:bob", source="agent",
+            actions.create(s, extensyv_id=m["id"], title="Proposed", created_by="agent:bob", source="agent",
                            proposed=True, due_date=now + timedelta(hours=1))
-            done = actions.create(s, meenoe_id=m["id"], title="Done", created_by="alice", owner_id="bob",
+            done = actions.create(s, extensyv_id=m["id"], title="Done", created_by="alice", owner_id="bob",
                                   due_date=now - timedelta(hours=1))
             actions.update(s, done.id, "alice", status="done")
         assert reminders.run(now) == 2
         assert reminders.run(now) == 0  # once per item per day
         assert reminders.run(now + timedelta(days=1)) == 2  # still due/overdue the next day: reminded again
         with session_scope() as s:
-            rows = s.exec(select(ActionItemReminder).where(ActionItemReminder.meenoe_id == m["id"])).all()
+            rows = s.exec(select(ActionItemReminder).where(ActionItemReminder.extensyv_id == m["id"])).all()
             kinds = {(r.action_item_id, r.day): r.kind for r in rows}
             assert kinds[(soon, now.date().isoformat())] == "due_soon"
             assert kinds[(late, now.date().isoformat())] == "overdue"
             mails = [e for e in s.exec(select(EmailOutbox)).all() if e.subject.startswith("Action item")]
-            assert {e.to_email for e in mails} == {"bob@acme.example", "alice@acme.example"}  # owner, else Meenoe owner
+            assert {e.to_email for e in mails} == {"bob@acme.example", "alice@acme.example"}  # owner, else Extensyv owner
             deliveries = s.exec(select(WebhookDelivery).where(WebhookDelivery.event == "action_item_due")).all()
             assert len(deliveries) == 4
     finally:
@@ -398,7 +398,7 @@ def test_agents_propose_action_items_through_the_mcp_tool(client, people):
         assert out["proposed"] and out["owner_id"] == "carol"
         with pytest.raises(ToolError):
             tools_formats.propose_action_item("x", owner_name="Dana")  # not a participant
-        assert tools_formats.format_context()["meenoe"]["format"] == "status"
+        assert tools_formats.format_context()["extensyv"]["format"] == "status"
     finally:
         current_scope.reset(token)
     token = current_scope.set(AgentScope(people["org_id"], m["id"], "d", "dana", 2**31))
@@ -407,7 +407,7 @@ def test_agents_propose_action_items_through_the_mcp_tool(client, people):
             tools_formats.propose_action_item("Sneaky")  # dana is not a participant
     finally:
         current_scope.reset(token)
-    items = client.get(f"/api/meenoes/{m['id']}/action-items", headers=h("alice")).json()
+    items = client.get(f"/api/extensyvs/{m['id']}/action-items", headers=h("alice")).json()
     assert [(i["title"], i["proposed"], i["source"], i["created_by"]) for i in items] == \
         [("Book the vendor call", True, "agent", "agent:bob")]
 
@@ -417,7 +417,7 @@ def test_interpersonal_conflict_flag_requests_a_live_conversation(client, demo, 
     mid, acme = demo["id"], demo["decisions"]["Acme renewal"]
     bob = {**MANDATES["bob"], "preferences": {**MANDATES["bob"]["preferences"],
                                               "notes": "There is real tension between me and Alice about this vendor."}}
-    assert client.put(f"/api/meenoes/{mid}/mandates/me", json=bob, headers=h("bob")).status_code == 200
+    assert client.put(f"/api/extensyvs/{mid}/mandates/me", json=bob, headers=h("bob")).status_code == 200
     lock_everyone_and_start(client, mid)
     wait_card(client, "alice", acme["id"])
     live = [d for n, d in captured if n == "live_meeting_requested" and d["decision_id"] == acme["id"]]
@@ -458,15 +458,15 @@ def test_an_update_that_lands_during_a_pass_is_folded_into_a_second_pass(client,
     real = fmt_engine.run
     passes = {"n": 0}
 
-    async def run_then_someone_posts(rt, meenoe_id):  # noqa: ANN001
+    async def run_then_someone_posts(rt, extensyv_id):  # noqa: ANN001
         passes["n"] += 1
-        await real(rt, meenoe_id)  # this pass read its input before the post below existed
+        await real(rt, extensyv_id)  # this pass read its input before the post below existed
         if passes["n"] == 1:
-            fmt_engine.add_entry(meenoe_id, "bob", "update", "Shipped the billing export.",
+            fmt_engine.add_entry(extensyv_id, "bob", "update", "Shipped the billing export.",
                                  {"text": "Shipped the billing export.", "blockers": []}, actor_kind="human")
 
     monkeypatch.setattr(fmt_engine, "run", run_then_someone_posts)
-    assert client.post(f"/api/meenoes/{m['id']}/format/run", headers=h("alice")).status_code == 200
+    assert client.post(f"/api/extensyvs/{m['id']}/format/run", headers=h("alice")).status_code == 200
     wait_for(lambda: passes["n"] >= 2, what="the pass to run a second time")
     assert _posted(client, m["id"])["bob"] is True  # the second pass folded the post in
     assert passes["n"] == 2  # and only one extra pass: the check does not loop
@@ -480,24 +480,24 @@ def test_a_post_during_a_pass_says_it_is_queued_instead_of_claiming_it_is_in_the
 
     gate, real, passes = threading.Event(), fmt_engine.run, {"n": 0}
 
-    async def slow_run(rt, meenoe_id):  # noqa: ANN001
+    async def slow_run(rt, extensyv_id):  # noqa: ANN001
         passes["n"] += 1
         if passes["n"] == 1:
             await asyncio.to_thread(gate.wait, 10)
-        await real(rt, meenoe_id)
+        await real(rt, extensyv_id)
 
     monkeypatch.setattr(fmt_engine, "run", slow_run)
-    assert client.post(f"/api/meenoes/{m['id']}/format/run", headers=h("alice")).status_code == 200
+    assert client.post(f"/api/extensyvs/{m['id']}/format/run", headers=h("alice")).status_code == 200
     wait_for(lambda: passes["n"] >= 1, what="the pass to start")
     try:
-        r = client.post(f"/api/meenoes/{m['id']}/updates", headers=h("bob"), json={"text": "Shipped the export."})
+        r = client.post(f"/api/extensyvs/{m['id']}/updates", headers=h("bob"), json={"text": "Shipped the export."})
         assert r.status_code == 201 and r.json()["queued"] is True
     finally:
         gate.set()
     wait_for(lambda: passes["n"] >= 2, what="the queued pass to run")
     assert _posted(client, m["id"])["bob"] is True
     # with nothing running, the same post is reported as folded in, not queued
-    r = client.post(f"/api/meenoes/{m['id']}/updates", headers=h("carol"), json={"text": "Review queue is clear."})
+    r = client.post(f"/api/extensyvs/{m['id']}/updates", headers=h("carol"), json={"text": "Review queue is clear."})
     assert r.status_code == 201 and r.json()["queued"] is False
 
 
@@ -514,7 +514,7 @@ def test_a_running_job_row_does_not_hide_a_finished_digest(client, people):
         s.add(Job(kind="format", decision_id=m["id"], status="running", lease_owner="gone",
                   lease_expires_at=utcnow() + timedelta(hours=1)))
         s.commit()
-    v = client.get(f"/api/meenoes/{m['id']}/format", headers=h("alice")).json()
+    v = client.get(f"/api/extensyvs/{m['id']}/format", headers=h("alice")).json()
     assert v["state"] == "outcome_ready" and v["outcome"] is not None
 
 
@@ -532,6 +532,6 @@ def test_an_agent_that_returns_nothing_says_so_instead_of_going_silent(client, p
     m = create(client, "brainstorm", {"problem": "Cut onboarding time"})
     start(client, m["id"])
     outcome(client, m["id"])
-    entries = client.get(f"/api/meenoes/{m['id']}/format", headers=h("alice")).json()["entries"]
+    entries = client.get(f"/api/extensyvs/{m['id']}/format", headers=h("alice")).json()["entries"]
     notes = [e for e in entries if e["actor_kind"] == "system" and e["payload"].get("empty")]
     assert notes and all("had nothing to add" in e["content"] for e in notes)

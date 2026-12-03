@@ -1,4 +1,4 @@
-"""PostgreSQL row-level security, as the restricted application role. Skipped without MEENOE_TEST_DB_URL."""
+"""PostgreSQL row-level security, as the restricted application role. Skipped without EXTENSYV_TEST_DB_URL."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -11,12 +11,12 @@ from sqlmodel import select
 from app import tenancy
 from app.db import session_scope
 from app.models import (
-    ActionItem, AuditEvent, Course, Document, LedgerEvent, Mandate, Meenoe, Poll, ReservedEntry, Signature, SignatureRequest, Vote,
+    ActionItem, AuditEvent, Course, Document, LedgerEvent, Mandate, Extensyv, Poll, ReservedEntry, Signature, SignatureRequest, Vote,
 )
 from app.services import orgs
 from tests.conftest import APP_ROLE, PG_URL, h
 
-pytestmark = pytest.mark.skipif(not PG_URL, reason="set MEENOE_TEST_DB_URL to a PostgreSQL URL")
+pytestmark = pytest.mark.skipif(not PG_URL, reason="set EXTENSYV_TEST_DB_URL to a PostgreSQL URL")
 SOON = datetime.now(timezone.utc) + timedelta(hours=1)
 
 
@@ -25,7 +25,7 @@ def two_tenants(client, demo):
     with session_scope() as s:
         org = orgs.create_org(s, "Globex", slug="globex", org_id="globex-org")
         orgs.add_member(s, org.id, orgs.ensure_user(s, "zed@globex.example", "Zed", user_id="zed"), role="owner")
-    r = client.post("/api/meenoes", headers=h("zed"), json={"title": "Globex secret", "start_time": SOON.isoformat()})
+    r = client.post("/api/extensyvs", headers=h("zed"), json={"title": "Globex secret", "start_time": SOON.isoformat()})
     assert r.status_code == 201
     return demo["id"], r.json()["id"]
 
@@ -33,55 +33,55 @@ def two_tenants(client, demo):
 def test_a_query_without_an_org_filter_still_sees_one_tenant(two_tenants):
     acme, globex = two_tenants
     with tenancy.as_tenant("acme-org"), session_scope() as s:
-        assert {m.id for m in s.exec(select(Meenoe)).all()} == {acme}  # no WHERE clause on purpose
-        assert {m.meenoe_id for m in s.exec(select(Mandate)).all()} == {acme}
-        assert {e.meenoe_id for e in s.exec(select(LedgerEvent)).all()} == {acme}
+        assert {m.id for m in s.exec(select(Extensyv)).all()} == {acme}  # no WHERE clause on purpose
+        assert {m.extensyv_id for m in s.exec(select(Mandate)).all()} == {acme}
+        assert {e.extensyv_id for e in s.exec(select(LedgerEvent)).all()} == {acme}
     with tenancy.as_tenant("globex-org"), session_scope() as s:
-        assert {m.id for m in s.exec(select(Meenoe)).all()} == {globex}
+        assert {m.id for m in s.exec(select(Extensyv)).all()} == {globex}
     with session_scope() as s:  # platform code (no tenant) bypasses, e.g. the scheduler
-        assert {m.id for m in s.exec(select(Meenoe)).all()} == {acme, globex}
+        assert {m.id for m in s.exec(select(Extensyv)).all()} == {acme, globex}
 
 
 def test_rows_cannot_be_written_into_another_tenant(two_tenants):
     with tenancy.as_tenant("acme-org"), session_scope() as s:
-        s.add(Meenoe(org_id="globex-org", owner_id="zed", title="planted", start_time=SOON))
+        s.add(Extensyv(org_id="globex-org", owner_id="zed", title="planted", start_time=SOON))
         with pytest.raises(DBAPIError, match="row-level security"):
             s.commit()
 
 
-def _plant_new_feature_rows(org_id: str, meenoe_id: str, owner: str) -> None:
+def _plant_new_feature_rows(org_id: str, extensyv_id: str, owner: str) -> None:
     with tenancy.as_tenant(org_id), session_scope() as s:
-        s.add(Document(org_id=org_id, meenoe_id=meenoe_id, owner_id=owner, filename=f"{org_id}.txt", mime="text/plain",
+        s.add(Document(org_id=org_id, extensyv_id=extensyv_id, owner_id=owner, filename=f"{org_id}.txt", mime="text/plain",
                        kind="txt", size=1, sha256="0" * 64))
-        s.add(ActionItem(org_id=org_id, meenoe_id=meenoe_id, title=f"{org_id} task", created_by=owner))
-        s.add(Vote(meenoe_id=meenoe_id, decision_id=f"{meenoe_id}-d", user_id=owner, choice="approve"))
+        s.add(ActionItem(org_id=org_id, extensyv_id=extensyv_id, title=f"{org_id} task", created_by=owner))
+        s.add(Vote(extensyv_id=extensyv_id, decision_id=f"{extensyv_id}-d", user_id=owner, choice="approve"))
         s.commit()
 
 
 def test_new_feature_tables_are_isolated_per_tenant(two_tenants):
-    """Migration 0003: documents and action items (org_id policy), votes (policy through their Meenoe)."""
+    """Migration 0003: documents and action items (org_id policy), votes (policy through their Extensyv)."""
     acme, globex = two_tenants
     _plant_new_feature_rows("acme-org", acme, "alice")
     _plant_new_feature_rows("globex-org", globex, "zed")
     for org, mine, other in (("acme-org", acme, globex), ("globex-org", globex, acme)):
         with tenancy.as_tenant(org), session_scope() as s:  # no WHERE clause on purpose
             assert {d.org_id for d in s.exec(select(Document)).all()} == {org}
-            assert {a.meenoe_id for a in s.exec(select(ActionItem)).all()} == {mine}
-            assert {v.meenoe_id for v in s.exec(select(Vote)).all()} == {mine}
+            assert {a.extensyv_id for a in s.exec(select(ActionItem)).all()} == {mine}
+            assert {v.extensyv_id for v in s.exec(select(Vote)).all()} == {mine}
             # another tenant's rows are invisible to UPDATE and DELETE too
-            assert s.execute(text("UPDATE votes SET choice = 'reject' WHERE meenoe_id = :m"), {"m": other}).rowcount == 0
-            assert s.execute(text("DELETE FROM action_items WHERE meenoe_id = :m"), {"m": other}).rowcount == 0
+            assert s.execute(text("UPDATE votes SET choice = 'reject' WHERE extensyv_id = :m"), {"m": other}).rowcount == 0
+            assert s.execute(text("DELETE FROM action_items WHERE extensyv_id = :m"), {"m": other}).rowcount == 0
             s.commit()
     with session_scope() as s:  # platform code (no tenant) sees both
-        assert {v.meenoe_id for v in s.exec(select(Vote)).all()} == {acme, globex}
+        assert {v.extensyv_id for v in s.exec(select(Vote)).all()} == {acme, globex}
         assert {v.choice for v in s.exec(select(Vote)).all()} == {"approve"}
 
 
 @pytest.mark.parametrize("make", [
     lambda globex: Document(org_id="globex-org", owner_id="zed", filename="x.txt", mime="text/plain", kind="txt",
                             size=1, sha256="0" * 64),
-    lambda globex: ActionItem(org_id="globex-org", meenoe_id=globex, title="planted", created_by="alice"),
-    lambda globex: Vote(meenoe_id=globex, decision_id="d", user_id="alice", choice="approve"),
+    lambda globex: ActionItem(org_id="globex-org", extensyv_id=globex, title="planted", created_by="alice"),
+    lambda globex: Vote(extensyv_id=globex, decision_id="d", user_id="alice", choice="approve"),
 ], ids=["documents", "action_items", "votes"])
 def test_new_feature_rows_cannot_be_written_into_another_tenant(two_tenants, make):
     _, globex = two_tenants
@@ -104,23 +104,23 @@ def test_reserved_entries_are_isolated_per_tenant(two_tenants):
         with pytest.raises(DBAPIError, match="row-level security"):
             s.commit()
 def test_series_and_templates_are_isolated_per_tenant(two_tenants):
-    """Migration 0010: recurring Meenoes, their runs and saved drafts belong to one tenant."""
+    """Migration 0010: recurring Extensyvs, their runs and saved drafts belong to one tenant."""
     from datetime import datetime, timezone
-    from app.models import MeenoeSeries, MeenoeTemplate, SeriesRun
+    from app.models import ExtensyvSeries, ExtensyvTemplate, SeriesRun
     when = datetime(2030, 1, 1, tzinfo=timezone.utc)
     for org, user in (("acme-org", "alice"), ("globex-org", "zed")):
         with tenancy.as_tenant(org), session_scope() as s:
-            row = MeenoeSeries(org_id=org, owner_id=user, title="Weekly", next_start=when)
+            row = ExtensyvSeries(org_id=org, owner_id=user, title="Weekly", next_start=when)
             s.add(row)
             s.add(SeriesRun(org_id=org, series_id=row.id, starts_at=when))
-            s.add(MeenoeTemplate(org_id=org, owner_id=user, name="T"))
+            s.add(ExtensyvTemplate(org_id=org, owner_id=user, name="T"))
             s.commit()
     with tenancy.as_tenant("acme-org"), session_scope() as s:  # no WHERE clause on purpose
-        for model in (MeenoeSeries, SeriesRun, MeenoeTemplate):
+        for model in (ExtensyvSeries, SeriesRun, ExtensyvTemplate):
             assert {r.org_id for r in s.exec(select(model)).all()} == {"acme-org"}
-        for table in ("meenoe_series", "meenoe_series_runs", "meenoe_templates"):
+        for table in ("extensyv_series", "extensyv_series_runs", "extensyv_templates"):
             assert s.execute(text(f"DELETE FROM {table} WHERE org_id = 'globex-org'")).rowcount == 0
-        s.add(MeenoeTemplate(org_id="globex-org", owner_id="zed", name="Sneaky"))
+        s.add(ExtensyvTemplate(org_id="globex-org", owner_id="zed", name="Sneaky"))
         with pytest.raises(DBAPIError, match="row-level security"):
             s.commit()
 def test_shadow_comparisons_are_isolated_and_cannot_be_edited(two_tenants):
@@ -128,7 +128,7 @@ def test_shadow_comparisons_are_isolated_and_cannot_be_edited(two_tenants):
     from app.models import ShadowComparison
     for org, user in (("acme-org", "alice"), ("globex-org", "zed")):
         with tenancy.as_tenant(org), session_scope() as s:
-            s.add(ShadowComparison(org_id=org, meenoe_id=f"m-{org}", decision_id=f"d-{org}", recorded_by=user))
+            s.add(ShadowComparison(org_id=org, extensyv_id=f"m-{org}", decision_id=f"d-{org}", recorded_by=user))
             s.commit()
     with tenancy.as_tenant("acme-org"), session_scope() as s:
         assert {r.org_id for r in s.exec(select(ShadowComparison)).all()} == {"acme-org"}
@@ -171,17 +171,17 @@ def test_follow_up_tables_are_isolated_per_tenant_and_a_signature_cannot_be_upda
     acme, globex = two_tenants
     for org, mid, owner in (("acme-org", acme, "alice"), ("globex-org", globex, "zed")):
         with tenancy.as_tenant(org), session_scope() as s:
-            s.add(Poll(org_id=org, meenoe_id=mid, title=f"{org} poll", created_by=owner))
-            s.add(Course(org_id=org, meenoe_id=mid, title=f"{org} course", created_by=owner))
-            s.add(SignatureRequest(org_id=org, meenoe_id=mid, title=f"{org} request", created_by=owner))
-            s.add(Signature(org_id=org, meenoe_id=mid, request_id=f"{org}-r", user_id=owner, typed_name="x", seal="s"))
+            s.add(Poll(org_id=org, extensyv_id=mid, title=f"{org} poll", created_by=owner))
+            s.add(Course(org_id=org, extensyv_id=mid, title=f"{org} course", created_by=owner))
+            s.add(SignatureRequest(org_id=org, extensyv_id=mid, title=f"{org} request", created_by=owner))
+            s.add(Signature(org_id=org, extensyv_id=mid, request_id=f"{org}-r", user_id=owner, typed_name="x", seal="s"))
             s.commit()
     for org, mine in (("acme-org", acme), ("globex-org", globex)):
         with tenancy.as_tenant(org), session_scope() as s:  # no WHERE clause on purpose
-            assert {p.meenoe_id for p in s.exec(select(Poll)).all()} == {mine}
-            assert {c.meenoe_id for c in s.exec(select(Course)).all()} == {mine}
-            assert {r.meenoe_id for r in s.exec(select(SignatureRequest)).all()} == {mine}
-            assert {x.meenoe_id for x in s.exec(select(Signature)).all()} == {mine}
+            assert {p.extensyv_id for p in s.exec(select(Poll)).all()} == {mine}
+            assert {c.extensyv_id for c in s.exec(select(Course)).all()} == {mine}
+            assert {r.extensyv_id for r in s.exec(select(SignatureRequest)).all()} == {mine}
+            assert {x.extensyv_id for x in s.exec(select(Signature)).all()} == {mine}
     with tenancy.as_tenant("acme-org"), session_scope() as s:
         with pytest.raises(DBAPIError, match="permission denied"):
             s.execute(text("UPDATE signatures SET typed_name = 'changed'"))

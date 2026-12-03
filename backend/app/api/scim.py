@@ -459,7 +459,7 @@ def service_provider_config():
         "filter": {"supported": True, "maxResults": 500}, "changePassword": {"supported": False},
         "sort": {"supported": False}, "etag": {"supported": False},
         "authenticationSchemes": [{"type": "oauthbearertoken", "name": "Bearer token",
-                                   "description": "Per-organization token created in Meenoe admin settings"}],
+                                   "description": "Per-organization token created in Extensyv admin settings"}],
     })
 
 

@@ -1,6 +1,6 @@
-# Meenoe interface spec
+# Extensyv interface spec
 
-Meenoe is an operational tool. People open it to answer "what needs me?" and to act on it. The interface is dense, quiet and table-first, and color is used only to show state. Tokens live in `frontend/src/index.css`. Primitives live in `frontend/src/components/ui/`, and the shell lives in `frontend/src/components/shell/`.
+Extensyv is an operational tool. People open it to answer "what needs me?" and to act on it. The interface is dense, quiet and table-first, and color is used only to show state. Tokens live in `frontend/src/index.css`. Primitives live in `frontend/src/components/ui/`, and the shell lives in `frontend/src/components/shell/`.
 
 ## Principles
 
@@ -85,17 +85,17 @@ Chip labels stay in `fg`. Only the icon carries the tone, so the chip text alway
 **Sidebar**
 - 248px wide. It collapses to a 56px icon rail (persisted), and becomes a drawer below 1024px.
 - Top: the workspace switcher shows the org tile, name and role, and switches orgs with `POST /api/me/org`.
-- Primary items: Home, Inbox (badge = pending cards + pending check-ins), Meenoes, Action items, Ledger.
+- Primary items: Home, Inbox (badge = pending cards + pending check-ins), Extensyvs, Action items, Ledger.
 - An "Organization" group follows: People, Documents, Insights, Integrations, Settings. It only lists what the role can use.
 - Footer: the time-returned meter, help and shortcuts, and the user menu (profile, organization settings, theme, density, sign out).
-- Guests see only Meenoes and Inbox.
+- Guests see only Extensyvs and Inbox.
 
 **Top bar**
 - 48px tall.
-- Holds the breadcrumbs, "Search or jump to… ⌘K", the live connection dot (its popover shows model, agent engine and bus) and "New Meenoe". The New Meenoe button is hidden for auditors and guests.
+- Holds the breadcrumbs, "Search or jump to… ⌘K", the live connection dot (its popover shows model, agent engine and bus) and "New Extensyv". The New Extensyv button is hidden for auditors and guests.
 
 **Keyboard**
-- ⌘K or Ctrl+K opens the command palette. It jumps to Meenoes and pages, and runs actions: new Meenoe, open inbox, toggle theme, toggle density, switch organization.
+- ⌘K or Ctrl+K opens the command palette. It jumps to Extensyvs and pages, and runs actions: new Extensyv, open inbox, toggle theme, toggle density, switch organization.
 - `g h / g i / g m / g a / g l` navigate. `?` opens the shortcuts dialog.
 - In the Inbox, `j / k` move, `Enter` opens, and `a / o / t` approve, object or take over.
 

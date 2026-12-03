@@ -1,4 +1,4 @@
-# Meenoe enterprise plan
+# Extensyv enterprise plan
 
 Goal: turn the v0.1 prototype into a multi-tenant B2B SaaS that an enterprise security review can accept.
 This document records each decision, the alternatives considered, and where the work lives in the code.
@@ -7,9 +7,9 @@ certificate or infrastructure decision that only the operator can make.
 
 ## Decisions
 
-### 1. Identity: delegate to a standards-based identity broker, Meenoe is an OIDC relying party
+### 1. Identity: delegate to a standards-based identity broker, Extensyv is an OIDC relying party
 
-- **Choice.** Meenoe never stores passwords. It signs users in with OpenID Connect (authorization code + PKCE)
+- **Choice.** Extensyv never stores passwords. It signs users in with OpenID Connect (authorization code + PKCE)
   against one configurable issuer. The reference deployment uses **Keycloak 26 with Organizations**: one realm,
   one issuer, each customer organization gets its own federated IdP (SAML or OIDC: Entra ID, Okta, Google,
   ADFS) and email-domain routing. Keycloak also provides MFA, passkeys, password policy and brute-force
@@ -22,8 +22,8 @@ certificate or infrastructure decision that only the operator can make.
   ([Phase Two](https://phasetwo.io/tutorials/authorization/multi-tenancy/),
   [home-realm discovery](https://skycloak.io/blog/home-realm-discovery-keycloak-organizations/)).
   WorkOS is the faster managed alternative ([Keycloak vs WorkOS](https://skycloak.io/blog/keycloak-vs-workos-comparison/)).
-  Because Meenoe only speaks OIDC, switching later is configuration, not code.
-- **Rejected.** Building SAML and password storage into Meenoe (large security surface, slow to certify);
+  Because Extensyv only speaks OIDC, switching later is configuration, not code.
+- **Rejected.** Building SAML and password storage into Extensyv (large security surface, slow to certify);
   realm-per-tenant Keycloak (operationally heavy).
 
 ### 2. Browser sessions: backend-for-frontend, opaque server-side session cookie
@@ -38,11 +38,11 @@ certificate or infrastructure decision that only the operator can make.
   [summary of the BCP](https://nhimg.org/session-cookies-vs-bearer-tokens-guide)).
 - **Rejected.** JWTs in `localStorage` (XSS-exfiltratable, cannot be revoked).
 
-### 3. Provisioning: SCIM 2.0 in Meenoe
+### 3. Provisioning: SCIM 2.0 in Extensyv
 
 - **Choice.** `/scim/v2/Users` and `/scim/v2/Groups` (RFC 7643/7644), authenticated with a per-organization
   bearer token that admins create in the UI (stored hashed, shown once). `active: false` (how Entra
-  de-provisions) deactivates the membership and revokes sessions. SCIM groups map to Meenoe functional roles
+  de-provisions) deactivates the membership and revokes sessions. SCIM groups map to Extensyv functional roles
   (a group named "Legal" grants the `legal` sign-off role).
 - **Why.** Keycloak does not ship SCIM; enterprises expect joiner/leaver automation from Entra and Okta
   ([Microsoft SCIM tutorial](https://learn.microsoft.com/en-us/entra/identity/app-provisioning/use-scim-to-provision-users-and-groups),
@@ -52,14 +52,14 @@ certificate or infrastructure decision that only the operator can make.
 
 - **Choice.** `organizations` and `memberships` tables. A user is a global identity with one membership per
   organization (role `owner | admin | member | auditor`, functional roles such as `legal`, status
-  `invited | active | deactivated`). Every Meenoe and ledger event carries `org_id`; all other tenant data hangs
-  off a Meenoe. Every request runs in the session's active organization and every Meenoe lookup checks it.
+  `invited | active | deactivated`). Every Extensyv and ledger event carries `org_id`; all other tenant data hangs
+  off an Extensyv. Every request runs in the session's active organization and every Extensyv lookup checks it.
 - **Why.** Shared schema + tenant column is the standard default for B2B SaaS
   ([Makerkit](https://makerkit.dev/blog/tutorials/multi-tenant-saas-architecture)).
 - **[built] Second layer: PostgreSQL row-level security** on every tenant table
   ([Encore guide](https://encore.dev/articles/postgres-row-level-security-multi-tenant)). Each transaction sets a
   transaction-local `app.org_id` (`app/tenancy.py`); policies in migration `0002` show and accept only that
-  organization's rows. The API and workers connect as `meenoe_app`, which owns nothing and holds DML only, so the
+  organization's rows. The API and workers connect as `extensyv_app`, which owns nothing and holds DML only, so the
   policies apply; it also cannot update ledger rows or update/delete audit rows. Platform duties without a tenant
   (sign-in, scheduler, retention, deliveries) set `app.bypass_rls`. This catches a query that forgot its
   organization filter; it is not a defence against arbitrary SQL as the application role.
@@ -67,7 +67,7 @@ certificate or infrastructure decision that only the operator can make.
 ### 5. Data: PostgreSQL + Alembic in production; SQLite stays for local development and tests
 
 - **[built]** Alembic migrations, a database-backed global sequence (Postgres `SEQUENCE`, a counter row on
-  SQLite) instead of the in-process counter, per-Meenoe ledger chain locking with `pg_advisory_xact_lock`,
+  SQLite) instead of the in-process counter, per-Extensyv ledger chain locking with `pg_advisory_xact_lock`,
   foreign keys on the new tables. Production settings refuse to start on SQLite.
 - **[ops]** Managed Postgres with PITR backups; restore drill documented in `docs/OPERATIONS.md`.
 
@@ -105,13 +105,13 @@ certificate or infrastructure decision that only the operator can make.
   posts in the room) is sealed with their own data key (AES-256-GCM, wrapped by a key-encryption key). Erasure
   deletes the key: the hash chain still verifies, the text reads `[erased]`
   ([approach](https://dev.to/veritaschain/how-i-solved-the-unsolvable-gdpr-mifid-ii-paradox-with-crypto-shredding-2k61)).
-- **[built]** Per-organization retention (`retention_days`) purges closed Meenoes and records the final chain
+- **[built]** Per-organization retention (`retention_days`) purges closed Extensyvs and records the final chain
   hash in the audit log as proof. Ledger export (JSON with verification) and personal data export.
 
 ### 9. Notifications and LLM governance
 
 - **[built]** Transactional e-mail through an outbox table (SMTP or console backend): decision cards,
-  organization invitations, Meenoe invitations. Delivery is retried and survives restarts.
+  organization invitations, Extensyv invitations. Delivery is retried and survives restarts.
 - **[built]** Per-organization LLM usage metering (calls and tokens per month) and an optional monthly
   call budget; when exceeded, agents abstain visibly instead of silently spending.
 - **[built]** Organizations can bring their own model provider (endpoint, model, API key). Keys, webhook URLs

@@ -20,7 +20,7 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_PASSWORD: test
-          POSTGRES_DB: meenoe
+          POSTGRES_DB: extensyv
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
@@ -48,8 +48,8 @@ jobs:
         run: python -m pytest
       - name: Tests (PostgreSQL + Redis)
         env:
-          MEENOE_TEST_DB_URL: postgresql://postgres:test@localhost:5432/meenoe
-          MEENOE_TEST_REDIS_URL: redis://localhost:6379/0
+          EXTENSYV_TEST_DB_URL: postgresql://postgres:test@localhost:5432/extensyv
+          EXTENSYV_TEST_REDIS_URL: redis://localhost:6379/0
         run: python -m pytest
       - name: Dependency audit
         run: pip-audit --skip-editable --progress-spinner off
@@ -102,13 +102,13 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t meenoe-backend:ci backend
-      - run: docker build -t meenoe-web:ci frontend
+      - run: docker build -t extensyv-backend:ci backend
+      - run: docker build -t extensyv-web:ci frontend
       - name: Scan images for known vulnerabilities
         uses: aquasecurity/trivy-action@0.28.0
         with:
           scan-type: image
-          image-ref: meenoe-backend:ci
+          image-ref: extensyv-backend:ci
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"

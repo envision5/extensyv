@@ -13,7 +13,7 @@ from .base import MandateView
 
 @dataclass
 class FormatContext:
-    meenoe_id: str
+    extensyv_id: str
     org_id: str
     title: str
     objective: str
@@ -36,7 +36,7 @@ class FormatContext:
     @property
     def decision_id(self) -> str:
         """Key for harness sessions and agent tokens (formats have no decision row)."""
-        return f"format-{self.meenoe_id}"
+        return f"format-{self.extensyv_id}"
 
     def agent_llm(self, user_id: str):  # noqa: ANN201
         """The model client for this person's agent: calls go to the model they chose."""
@@ -55,7 +55,7 @@ class FormatContext:
     def brief(self, user_id: str | None = None, entry_limit: int = 60) -> dict[str, Any]:
         """Plain JSON for a model. Includes `user_id`'s private mandate and inputs, never anyone else's."""
         brief: dict[str, Any] = {
-            "meenoe": {"title": self.title, "objective": self.objective, "agenda": self.agenda},
+            "extensyv": {"title": self.title, "objective": self.objective, "agenda": self.agenda},
             "format": self.format,
             "inputs": self.config,
             "participants": [{"user_id": uid, "name": m.name, "authority": m.authority}

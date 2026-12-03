@@ -13,7 +13,7 @@ class Card(SQLModel, table=True):
 
     id: str = Field(default_factory=new_id, primary_key=True)
     decision_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     user_id: str = Field(index=True)
     card_type: str = "recommendation"  # recommendation | disagreement
     iteration: int = 1

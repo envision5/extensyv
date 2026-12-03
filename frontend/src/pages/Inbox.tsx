@@ -47,7 +47,7 @@ function ListRow({ item, selected, onSelect }: { item: Item; selected: boolean; 
             {c ? <FileSignature aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} /> : <MessageCircleQuestionMark aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />}
             <span className="truncate">
               {c ? (c.payload.vote ? i18n.t('inbox.vote') : c.card_type === 'disagreement' ? i18n.t('inbox.disagree') : i18n.t('inbox.recommendation')) : i18n.t('inbox.checkin')}
-              {c?.meenoe_title && ` · ${c.meenoe_title}`}
+              {c?.extensyv_title && ` · ${c.extensyv_title}`}
             </span>
           </span>
           {c && <span className="mt-0.5 line-clamp-1 text-sm text-muted">{c.payload.summary}</span>}
@@ -132,7 +132,7 @@ export default function Inbox() {
     onSuccess: (_, v) => toast(t(`inbox.done.${v.response}`), v.response === 'approve' ? 'success' : 'neutral'),
     onError: (error, v) => setErrorFor({ id: v.id, error }),
     onSettled: () => {
-      for (const k of ['cards', 'decision', 'decisions', 'meenoes', 'ledger', 'trust']) qc.invalidateQueries({ queryKey: [k] })
+      for (const k of ['cards', 'decision', 'decisions', 'extensyvs', 'ledger', 'trust']) qc.invalidateQueries({ queryKey: [k] })
     },
   })
 
@@ -287,7 +287,7 @@ export default function Inbox() {
               />
               {errorFor?.id === selected.card.id && <ErrorNote error={errorFor.error} />}
               <div className="flex justify-end">
-                <Link className="inline-flex h-8 items-center gap-1.5 text-sm text-muted hover:text-fg" to={`/meenoes/${selected.card.meenoe_id}/room?d=${selected.card.decision_id}`}>
+                <Link className="inline-flex h-8 items-center gap-1.5 text-sm text-muted hover:text-fg" to={`/extensyvs/${selected.card.extensyv_id}/room?d=${selected.card.decision_id}`}>
                   {t('inbox.readDeliberation')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} />
                 </Link>
               </div>

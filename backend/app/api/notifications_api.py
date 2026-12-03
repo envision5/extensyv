@@ -18,7 +18,7 @@ from ..services import app_settings
 from ..services.errors import Conflict, Forbidden, Invalid, NotFound
 from ..util import utcnow
 from .deps import Auth, auth_context, ip_of, runtime
-log = logging.getLogger("meenoe.pings")
+log = logging.getLogger("extensyv.pings")
 router = APIRouter(tags=["notifications"])
 def _available(s: Session, auth: Auth) -> list[dict[str, Any]]:
     on = ch.available_kinds(s, auth.org.id, auth.user.id)
@@ -43,7 +43,7 @@ class PrefsIn(BaseModel):
     per_kind: dict[str, Any] | None = None
     digest_at: str | None = Field(default=None, max_length=5)
     paused_until: str | None = None
-    muted_meenoes: dict[str, str] | None = None
+    muted_extensyvs: dict[str, str] | None = None
     reply_max_stakes: Literal["low", "medium", "high"] | None = None
 @router.put("/api/notifications/prefs")
 def save_prefs(body: PrefsIn, request: Request, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
@@ -82,10 +82,10 @@ class ChannelPatch(BaseModel):
     priority: int | None = Field(default=None, ge=0, le=20)
 async def _send_code(kind: str, address: str, code: str) -> None:
     st = get_settings()
-    text = f"Your Meenoe code is {code}. It expires in {prefs_svc.CODE_MINUTES} minutes. Never share it."
+    text = f"Your Extensyv code is {code}. It expires in {prefs_svc.CODE_MINUTES} minutes. Never share it."
     try:
         if kind == "voice":
-            await twilio.place_call(st, address, "Your Meenoe code is " + ", ".join(code) + ".")
+            await twilio.place_call(st, address, "Your Extensyv code is " + ", ".join(code) + ".")
         else:
             await twilio.send_message(st, kind, address, text)
     except twilio.TwilioError as e:
@@ -164,7 +164,7 @@ async def twilio_inbound(request: Request, rt: Runtime = Depends(runtime)):
         return Response(twilio.twiml_reply("Unknown sender."), media_type="application/xml")
     channel = _find_channel(kind, number)
     if channel is None:
-        return Response(twilio.twiml_reply("This number is not linked to a Meenoe account. Add it in Meenoe under Account."),
+        return Response(twilio.twiml_reply("This number is not linked to an Extensyv account. Add it in Extensyv under Account."),
                         media_type="application/xml")
     now = utcnow()
     with tenancy.as_tenant(channel.org_id), session_scope() as s:

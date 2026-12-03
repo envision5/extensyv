@@ -12,8 +12,8 @@ Deadline: Fri 4 Dec 2026, 22:00 UTC. Judging runs to 29 Jan 2027 — the URL mus
 | `redis` | redis:7-alpine | WebSocket fan-out + shared rate limits; not serverless |
 | `keycloak` | quay.io/keycloak/keycloak:26.4 | JVM service, not a function |
 | `migrate` | alembic one-shot | Needs to run against the same DB before api starts |
-| `api` | meenoe-backend | FastAPI, long-lived |
-| `worker` | meenoe-worker | **Long-running deliberation loop** — the single biggest blocker |
+| `api` | extensyv-backend | FastAPI, long-lived |
+| `worker` | extensyv-worker | **Long-running deliberation loop** — the single biggest blocker |
 | `searxng` | searxng/searxng | Self-hosted metasearch, no public port |
 | `web` | nginx serving the SPA | Proxies `/api`, `/auth`, `/scim`, `/ws` to the backend |
 
@@ -89,8 +89,8 @@ docker compose version
 ### 3. Code (5 min)
 
 ```sh
-git clone --recurse-submodules https://github.com/<you>/meenoe.git /srv/meenoe
-cd /srv/meenoe
+git clone --recurse-submodules https://github.com/<you>/extensyv.git /srv/extensyv
+cd /srv/extensyv
 ```
 
 `--recurse-submodules` is required: `swarmchat/` is a git submodule. Without it the directory is empty and
@@ -244,7 +244,7 @@ At trial expiry, if the account is not upgraded to paid billing: resources **sto
    supports `e2-medium` (`us-central1`, `us-east1`, `us-west1`).
 
 ```sh
-gcloud compute instances create meenoe-demo \
+gcloud compute instances create extensyv-demo \
   --zone=us-central1-a --machine-type=e2-medium \
   --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
   --boot-disk-size=80GB --boot-disk-type=pd-standard \

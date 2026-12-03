@@ -1,6 +1,6 @@
 {
   "title": "Iniciar sesión",
-  "heading": "Inicia sesión en Meenoe",
+  "heading": "Inicia sesión en Extensyv",
   "facts": {
     "mandate": "Cada participante escribe un mandato privado para su propio agente.",
     "rounds": "Los agentes deliberan por rondas; quien decide recibe una tarjeta con la objeción más fuerte.",
@@ -12,7 +12,7 @@
   "notConfigured": "El inicio de sesión no está configurado en este servidor. Pregunta a tu administrador.",
   "dev": "Acceso de desarrollo",
   "devOnly": "solo servidores locales",
-  "tagline": "Meenoe sustituye la reunión por su acta.",
+  "tagline": "Extensyv sustituye la reunión por su acta.",
   "preview": "Lo que recibe quien decide en lugar de una reunión",
   "previewAria": "Cómo es una tarjeta de decisión",
   "linkProblem": "Ese enlace de acceso no ha funcionado.",

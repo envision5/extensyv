@@ -21,7 +21,7 @@
   "loading": "Loading…",
   "didNotLoad": "This did not load",
   "didNotLoadHint": "Nothing was lost. Something in the plumbing gave up.",
-  "unreachable": "Meenoe could not reach the server. It may have wandered off. Check your connection and try again.",
+  "unreachable": "Extensyv could not reach the server. It may have wandered off. Check your connection and try again.",
   "errorHint": {
     "network": "The server is not answering. Check your connection, then try again.",
     "forbidden": "You are not on the guest list for this one. Ask an owner of the organization if you need in.",
@@ -30,9 +30,9 @@
   },
   "notFound": {
     "title": "Nothing here but a ghost",
-    "body": "There is no page at {{path}}. The link may be old, or the page may have moved. Your Meenoes are where you left them.",
+    "body": "There is no page at {{path}}. The link may be old, or the page may have moved. Your Extensyvs are where you left them.",
     "home": "Go to Home",
-    "meenoes": "Browse Meenoes"
+    "extensyvs": "Browse Extensyvs"
   },
   "crash": {
     "title": "Something went bump",

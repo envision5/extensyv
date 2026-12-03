@@ -15,10 +15,10 @@ import {
 } from '../ui'
 
 export interface OutcomeCtx {
-  meenoeId: string
+  extensyvId: string
   me: string
   isOwner: boolean
-  /** the Meenoe takes input (not closed, outcome not approved) */
+  /** the Extensyv takes input (not closed, outcome not approved) */
   open: boolean
   nameOf: (uid: string | null | undefined) => string
   people: { id: string; name: string }[]
@@ -34,7 +34,7 @@ function useOutcomeMutation<V>(fn: (v: V) => Promise<unknown>, done?: string) {
     mutationFn: fn,
     onSuccess: () => { if (done) toast(done, 'success') },
     onSettled: () => {
-      for (const k of ['outcome', 'format', 'meenoe', 'meenoes', 'action-items', 'decisions']) qc.invalidateQueries({ queryKey: [k] })
+      for (const k of ['outcome', 'format', 'extensyv', 'extensyvs', 'action-items', 'decisions']) qc.invalidateQueries({ queryKey: [k] })
     },
   })
 }
@@ -59,7 +59,7 @@ function Promotions({ items }: { items?: Promotion[] }) {
     <ul className="space-y-1" data-testid="promotions">
       {items.map((p) => (
         <li key={p.decision_id}>
-          <Link to={`/meenoes/${p.meenoe_id}/room?d=${p.decision_id}`} className="inline-flex items-center gap-1.5 text-sm text-fg hover:underline">
+          <Link to={`/extensyvs/${p.extensyv_id}/room?d=${p.decision_id}`} className="inline-flex items-center gap-1.5 text-sm text-fg hover:underline">
             <CircleCheck aria-hidden className="h-4 w-4 text-success" strokeWidth={1.5} />
             {t(p.target === 'same' ? 'formats.promote.doneSame' : 'formats.promote.doneNew')} <RelTime iso={p.at} className="text-muted" />
             <ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -79,7 +79,7 @@ export function ShortlistView({ o, ctx }: { o: Outcome; ctx: OutcomeCtx }) {
   const supporterName = (u: string) => p.supporter_names?.[u] ?? ctx.nameOf(u)
   const [picked, setPicked] = useState<string[]>(() => options.map((x) => x.id))
   const [target, setTarget] = useState<'new' | 'same'>('new')
-  const promote = useOutcomeMutation(() => api.promoteOutcome(ctx.meenoeId, { option_ids: picked, target }), t('formats.promote.started'))
+  const promote = useOutcomeMutation(() => api.promoteOutcome(ctx.extensyvId, { option_ids: picked, target }), t('formats.promote.started'))
   const canPromote = ctx.isOwner && picked.length >= 2
   return (
     <div className="space-y-5" data-testid="outcome-shortlist">
@@ -144,7 +144,7 @@ export function ShortlistView({ o, ctx }: { o: Outcome; ctx: OutcomeCtx }) {
 export function DigestView({ o, ctx }: { o: Outcome; ctx: OutcomeCtx }) {
   const { t } = useTranslation()
   const p = o.payload
-  const promote = useOutcomeMutation((item_id: string) => api.promoteOutcome(ctx.meenoeId, { item_id, target: 'new' }), t('formats.promote.started'))
+  const promote = useOutcomeMutation((item_id: string) => api.promoteOutcome(ctx.extensyvId, { item_id, target: 'new' }), t('formats.promote.started'))
   const promoted = new Set((p.promotions ?? []).map((x: Promotion) => x.item_id))
   return (
     <div className="space-y-6" data-testid="outcome-digest">
@@ -301,7 +301,7 @@ interface QA { question_id: string; type: 'question' | 'concern'; raised_by: str
 function AnswerForm({ q, ctx }: { q: QA; ctx: OutcomeCtx }) {
   const { t } = useTranslation()
   const [text, setText] = useState('')
-  const answer = useOutcomeMutation(() => api.answerQuestion(ctx.meenoeId, q.question_id, text.trim()), t('formats.alignment.answered'))
+  const answer = useOutcomeMutation(() => api.answerQuestion(ctx.extensyvId, q.question_id, text.trim()), t('formats.alignment.answered'))
   return (
     <form className="mt-2 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) answer.mutate(undefined) }}>
       <label className="sr-only" htmlFor={`ans-${q.question_id}`}>{t('formats.alignment.yourAnswer')}</label>
@@ -316,7 +316,7 @@ function AckForm({ ctx, current }: { ctx: OutcomeCtx; current?: { status: string
   const { t } = useTranslation()
   const [status, setStatus] = useState<'understood' | 'disagree'>((current?.status as 'understood' | 'disagree') ?? 'understood')
   const [note, setNote] = useState(current?.note ?? '')
-  const ack = useOutcomeMutation(() => api.acknowledge(ctx.meenoeId, status, note.trim()), t('formats.alignment.acked'))
+  const ack = useOutcomeMutation(() => api.acknowledge(ctx.extensyvId, status, note.trim()), t('formats.alignment.acked'))
   return (
     <form className="space-y-3 rounded-md border border-border bg-subtle/50 p-3" onSubmit={(e) => { e.preventDefault(); ack.mutate(undefined) }} data-testid="ack-form">
       <div role="radiogroup" aria-label={t('formats.alignment.yourAck')} className="flex flex-wrap gap-2">
@@ -439,7 +439,7 @@ function NotesForm({ ctx }: { ctx: OutcomeCtx }) {
   const { t } = useTranslation()
   const [notes, setNotes] = useState('')
   const [items, setItems] = useState<{ title: string; owner: string; due: string }[]>([])
-  const save = useOutcomeMutation(() => api.recordNotes(ctx.meenoeId, notes.trim(), items.filter((i) => i.title.trim()).map((i): ActionItemInput => ({
+  const save = useOutcomeMutation(() => api.recordNotes(ctx.extensyvId, notes.trim(), items.filter((i) => i.title.trim()).map((i): ActionItemInput => ({
     title: i.title.trim(), owner_id: i.owner || null, due_date: i.due ? new Date(`${i.due}T17:00:00`).toISOString() : null,
   }))), t('formats.agenda.saved'))
   return (
@@ -470,7 +470,7 @@ function NotesForm({ ctx }: { ctx: OutcomeCtx }) {
   )
 }
 
-/** The live conversation Meenoe asked for, and whether a calendar slot was booked (ledger: live_meeting_*). */
+/** The live conversation Extensyv asked for, and whether a calendar slot was booked (ledger: live_meeting_*). */
 export function LiveConversation({ ledger, nameOf, decisionId }: { ledger?: LedgerEvent[]; nameOf: (u: string) => string; decisionId?: string | null }) {
   const { t } = useTranslation()
   const events = (ledger ?? []).filter((e) => (decisionId === undefined || (e.decision_id ?? null) === (decisionId ?? null)))
@@ -568,7 +568,7 @@ export function LearningView({ o, ctx }: { o: Outcome; ctx: OutcomeCtx }) {
         <Block title={t('formats.learning.course')}>
           <p className="text-base text-fg">{course.title} <Badge dot={false}>{t(`followups.course.status.${course.status}`)}</Badge></p>
           <p className="mt-1 text-sm text-muted">{t('formats.learning.shape', { modules: course.modules, questions: course.questions, percent: course.pass_percent, learners: course.learners })}</p>
-          <Link className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-fg underline underline-offset-2" to={`/meenoes/${ctx.meenoeId}/followups`} data-testid="open-course">{t('formats.learning.open')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></Link>
+          <Link className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-fg underline underline-offset-2" to={`/extensyvs/${ctx.extensyvId}/followups`} data-testid="open-course">{t('formats.learning.open')}<ArrowRight aria-hidden className="h-3.5 w-3.5" strokeWidth={1.5} /></Link>
         </Block>
       )}
       {progress && (

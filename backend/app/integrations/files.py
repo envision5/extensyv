@@ -18,7 +18,7 @@ from ..config import get_settings
 from . import connections
 from .http import NotConnected, ProviderError, call
 
-log = logging.getLogger("meenoe.integrations")
+log = logging.getLogger("extensyv.integrations")
 GOOGLE_EXPORT = {"application/vnd.google-apps.document": "text/plain",
                  "application/vnd.google-apps.presentation": "text/plain",
                  "application/vnd.google-apps.spreadsheet": "text/csv"}
@@ -150,7 +150,7 @@ async def download(conn_id: str, provider: str, file_id: str, export_as: str = "
     return Download(file_id, name[:250], mime, content, web, source)
 
 
-async def import_files(s: Session, *, org_id: str, user_id: str, provider: str, file_ids: list[str], meenoe_id: str,
+async def import_files(s: Session, *, org_id: str, user_id: str, provider: str, file_ids: list[str], extensyv_id: str,
                        visibility: str, export_as: str = "text/plain") -> list[dict[str, Any]]:
     """Download each file with the person's token and hand it to the knowledge service."""
     conn = connections.active(s, org_id, provider, user_id)
@@ -169,7 +169,7 @@ async def import_files(s: Session, *, org_id: str, user_id: str, provider: str, 
             continue
         try:
             d = await download(conn.id, provider, fid, export_as)
-            doc = ingest(s, org_id=org_id, meenoe_id=meenoe_id, owner_id=user_id, filename=d.name, content=d.content,
+            doc = ingest(s, org_id=org_id, extensyv_id=extensyv_id, owner_id=user_id, filename=d.name, content=d.content,
                          mime=d.mime, source=d.source,
                          source_ref=d.web_url or fid, visibility=visibility)
             results.append({"file_id": fid, "status": "imported", "name": d.name, "mime": d.mime,

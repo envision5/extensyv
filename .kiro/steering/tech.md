@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-# Meenoe: stack and commands
+# Extensyv: stack and commands
 
 Windows and PowerShell 5.1 are the primary development environment: no `&&` in scripts, quote paths, and write
 PowerShell that also works in `.\scripts\*.ps1`. A Makefile covers macOS, Linux and WSL.
@@ -13,7 +13,7 @@ PowerShell that also works in `.\scripts\*.ps1`. A Makefile covers macOS, Linux 
   row-level security in production, Redis for WebSocket fan-out. Entry point `backend/app/main.py`.
 - Frontend: Vite, React, TypeScript, Tailwind, TanStack Query, i18next (`en` and `es`), Vitest, Playwright.
 - Agents: `AGENT_ENGINE=stations` (one structured model call per step) or `harness` (full agents on a fork of
-  DeepSeek Harness, patches in `harness/patches`, Meenoe tools over MCP, SearXNG search). See `docs/AGENTS.md`.
+  DeepSeek Harness, patches in `harness/patches`, Extensyv tools over MCP, SearXNG search). See `docs/AGENTS.md`.
 - Bus: SwarmChat, a git submodule at `swarmchat/`. Optional; the orchestrator owns decision state.
 - Identity: OIDC (Keycloak in the reference stack), SCIM 2.0, development sign-in only when `DEV_LOGIN_ENABLED=true`.
 

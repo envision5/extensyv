@@ -1,6 +1,6 @@
 {
-  "fallbackTitle": "Meenoe",
-  "loadFailed": "Este Meenoe no se ha cargado",
+  "fallbackTitle": "Extensyv",
+  "loadFailed": "Este Extensyv no se ha cargado",
   "ghost": {
     "setup": "Nadie tiene que sentarse en una sala para esto. Los agentes esperan los mandatos.",
     "setupEmpty": "Todavía no hay nada en el orden del día. Añade una decisión: una reunión sin nada que decidir no se puede bloquear ni iniciar.",
@@ -8,7 +8,7 @@
     "running": "Los agentes lo discuten. Solo te necesitan cuando hay algo que decidir.",
     "closed": "Resuelto. El registro queda en el libro de decisiones y puedes revisarlo cuando quieras."
   },
-  "tabsLabel": "Meenoe",
+  "tabsLabel": "Extensyv",
   "tab": {
     "overview": "Resumen",
     "outcome": "Resultado",
@@ -92,7 +92,7 @@
   "objective": "Objetivo",
   "decisionsClosed": "Decisiones · {{closed}} de {{total}} cerradas",
   "noDecisions": "Aún no hay decisiones",
-  "noDecisionsBody": "Un Meenoe de decisión necesita al menos una decisión para empezar.",
+  "noDecisionsBody": "Un Extensyv de decisión necesita al menos una decisión para empezar.",
   "participants_one": "Participantes · {{count}} persona",
   "participants_other": "Participantes · {{count}} personas",
   "lockedOf": "{{locked}}/{{total}} bloqueados",

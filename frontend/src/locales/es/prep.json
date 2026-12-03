@@ -11,7 +11,7 @@
   "sources": {
     "title": "Qué ha leído el asistente",
     "hint": "Solo cosas que ya puedes ver. Desmarca lo que no quieras que use.",
-    "kind": { "meenoe": "Este Meenoe", "role": "Tu rol", "document": "Documento", "past_decision": "Una decisión anterior", "own_mandate": "Tu mandato anterior", "note": "Tus notas", "mail": "Correo", "calendar": "Calendario" },
+    "kind": { "extensyv": "Este Extensyv", "role": "Tu rol", "document": "Documento", "past_decision": "Una decisión anterior", "own_mandate": "Tu mandato anterior", "note": "Tus notas", "mail": "Correo", "calendar": "Calendario" },
     "always": "siempre"
   },
   "question": { "of": "Pregunta {{n}} de {{total}}", "optional": "Puedes saltarte esta.", "skip": "Saltar", "nothingElse": "Nada más", "next": "Siguiente", "back": "Cambiar una respuesta anterior", "answered": "Respondida" },
@@ -48,7 +48,7 @@
     "notConfigured": "La voz no está configurada en este servidor. Usa el formulario o el chat.",
     "noMic": "Este navegador no puede grabar. Usa el formulario o el chat.",
     "noticeTitle": "Cómo funciona la voz.",
-    "notice": "Meenoe usa tu micrófono mientras mantienes pulsado el botón, envía esa grabación a un servicio de voz para convertirla en texto y no guarda la grabación. Solo se guarda el texto, cifrado para que únicamente tú puedas leerlo. Las preguntas se leen en voz alta de la misma forma.",
+    "notice": "Extensyv usa tu micrófono mientras mantienes pulsado el botón, envía esa grabación a un servicio de voz para convertirla en texto y no guarda la grabación. Solo se guarda el texto, cifrado para que únicamente tú puedas leerlo. Las preguntas se leen en voz alta de la misma forma.",
     "understand": "Entendido, continuar",
     "hear": "Escuchar la pregunta",
     "hold": "Mantén para hablar",
@@ -60,10 +60,10 @@
   },
   "mail": {
     "title": "Correo",
-    "toggle": "Dejar que el asistente lea correos sobre este Meenoe",
+    "toggle": "Dejar que el asistente lea correos sobre este Extensyv",
     "hint": "Solo lectura. Mira el remitente, el asunto y una vista previa corta de unos pocos mensajes sobre este tema. No abre los mensajes y nada se guarda fuera de tu sesión privada.",
     "connect": "Conectar el correo de {{provider}}",
-    "connectHint": "El correo necesita un permiso más, de solo lectura. Tú eliges en cada Meenoe si lo usas.",
+    "connectHint": "El correo necesita un permiso más, de solo lectura. Tú eliges en cada Extensyv si lo usas.",
     "found": "{{count}} mensajes encontrados"
   },
   "error": { "unavailable": "El asistente no está disponible ahora. Puedes rellenar el formulario tú mismo." }

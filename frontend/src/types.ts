@@ -1,4 +1,4 @@
-export type MeenoeStatus = 'setup' | 'locked' | 'running' | 'closed'
+export type ExtensyvStatus = 'setup' | 'locked' | 'running' | 'closed'
 export type DecisionStatus = 'open' | 'converging' | 'escalated' | 'decided' | 'failed'
 export type DecisionPhase = 'idle' | 'running' | 'awaiting_human' | 'takeover'
 export type Authority = 'decider' | 'consulted' | 'informed'
@@ -31,7 +31,7 @@ export interface Participant {
   locked: boolean
   locked_at: string | null
   agent_state: 'active' | 'frozen'
-  /** an external guest of this Meenoe (backend: every participant entry, GET /api/meenoes and /api/meenoes/{id}) */
+  /** an external guest of this Extensyv (backend: every participant entry, GET /api/extensyvs and /api/extensyvs/{id}) */
   is_guest: boolean
   // only present for the viewer's own mandate
   preferences?: MandatePreferences
@@ -55,11 +55,11 @@ export interface MandateInput {
   agent_model_id?: string | null
 }
 
-/** A person's last configured mandate, offered on a new Meenoe as a starting point. Read-only until they save. */
+/** A person's last configured mandate, offered on a new Extensyv as a starting point. Read-only until they save. */
 export interface PreviousMandate {
   available: boolean
-  meenoe_id?: string
-  meenoe_title?: string
+  extensyv_id?: string
+  extensyv_title?: string
   authority_level?: Authority
   /** false when it was written for another role (e.g. as decider, and this time they are consulted) */
   same_authority_level?: boolean
@@ -80,7 +80,7 @@ export interface DecisionSummary {
   tally?: Tally | null
 }
 
-export interface Meenoe {
+export interface Extensyv {
   id: string
   title: string
   objective: string
@@ -89,7 +89,7 @@ export interface Meenoe {
   owner_id: string
   start_time: string
   duration_minutes: number
-  status: MeenoeStatus
+  status: ExtensyvStatus
   /** decision | governance | incident | …; older servers leave it out ("decision") */
   format?: string
   updated_at?: string
@@ -119,7 +119,7 @@ export interface Option {
 
 export interface Decision {
   id: string
-  meenoe_id: string
+  extensyv_id: string
   title: string
   description: string
   decision_type: string
@@ -154,7 +154,7 @@ export type MessageKind =
 export interface Message {
   id: string
   seq: number
-  meenoe_id: string
+  extensyv_id: string
   decision_id: string
   actor_id: string
   actor_kind: 'agent' | 'human' | 'system'
@@ -250,8 +250,8 @@ export interface CardPayload {
 export interface CardView {
   id: string
   decision_id: string
-  meenoe_id: string
-  meenoe_title: string
+  extensyv_id: string
+  extensyv_title: string
   decision_title: string
   user_id: string
   card_type: 'recommendation' | 'disagreement'
@@ -301,7 +301,7 @@ export interface CardAsk {
 export interface LedgerEvent {
   id: string
   seq: number
-  meenoe_id: string
+  extensyv_id: string
   decision_id: string | null
   event_type: string
   actor_id: string
@@ -327,7 +327,7 @@ export interface Violation {
   reason: string
 }
 
-export interface MeenoeCreateInput {
+export interface ExtensyvCreateInput {
   title: string
   objective: string
   agenda: string[]
@@ -367,7 +367,7 @@ export type OrgRole = 'owner' | 'admin' | 'member' | 'auditor' | 'guest'
 // ---- work that waits for a person: agent check-ins, action items, representation ratings
 export interface CheckIn {
   id: string
-  meenoe_id: string
+  extensyv_id: string
   decision_id: string
   decision_title?: string | null
   question: string
@@ -382,8 +382,8 @@ export interface CheckIn {
 }
 export interface ActionItem {
   id: string
-  meenoe_id: string
-  meenoe_title?: string | null
+  extensyv_id: string
+  extensyv_title?: string | null
   decision_id?: string | null
   title: string
   detail?: string | null
@@ -401,8 +401,8 @@ export interface ActionItem {
 export interface PendingRating {
   decision_id: string
   decision_title: string
-  meenoe_id?: string
-  meenoe_title: string
+  extensyv_id?: string
+  extensyv_title: string
   question: string
   requested_at?: string
   score?: number | null
@@ -448,7 +448,7 @@ export interface TrustOrg {
 }
 export interface LibraryDocument {
   id: string
-  meenoe_id: string | null
+  extensyv_id: string | null
   owner_id: string
   owner_name: string | null
   filename: string
@@ -560,10 +560,10 @@ export interface ChainCheck {
   events: number
   broken_at: string | null
   /** why the check failed: an edit or mid-chain delete, or the newest entries were removed */
-  reason?: 'edited' | 'truncated' | 'unanchored' | 'missing' | 'head_mismatch' | 'anchor_invalid' | 'meenoe_removed' | 'unregistered' | null
-  /** audit log only: Meenoes it registered that no longer exist, and Meenoes it never registered */
-  missing_meenoes?: string[]
-  unregistered_meenoes?: string[]
+  reason?: 'edited' | 'truncated' | 'unanchored' | 'missing' | 'head_mismatch' | 'anchor_invalid' | 'extensyv_removed' | 'unregistered' | null
+  /** audit log only: Extensyvs it registered that no longer exist, and Extensyvs it never registered */
+  missing_extensyvs?: string[]
+  unregistered_extensyvs?: string[]
   /** length and head hash, so they can be pinned outside the database */
   length?: number
   head?: string | null
@@ -649,7 +649,7 @@ export interface FormatSpec {
 export type FormatState = 'waiting' | 'running' | 'outcome_ready' | 'approved' | 'failed' | 'n/a'
 export interface FormatEntry {
   id: string
-  meenoe_id: string
+  extensyv_id: string
   user_id: string
   name: string
   actor_kind: 'agent' | 'human' | 'system'
@@ -663,7 +663,7 @@ export interface FormatEntry {
 export type OutcomeKind = 'shortlist' | 'digest' | 'ranking' | 'alignment' | 'retro' | 'agenda' | 'learning'
 export interface Outcome {
   id: string
-  meenoe_id: string
+  extensyv_id: string
   kind: OutcomeKind
   payload: Record<string, any>
   status: 'draft' | 'approved'
@@ -679,7 +679,7 @@ export interface OutcomeView extends Outcome {
   action_items: ActionItem[]
 }
 export interface FormatView {
-  meenoe_id: string
+  extensyv_id: string
   format: FormatName
   effort: Effort | null
   effort_auto: boolean
@@ -690,7 +690,7 @@ export interface FormatView {
   outcome: Outcome | null
 }
 export interface ShortlistOption { id: string; label: string; detail: string; idea_ids: string[]; supporters: string[]; risks: string[] }
-export interface Promotion { decision_id: string; meenoe_id: string; target: 'same' | 'new'; source: string; option_ids?: string[]; item_id?: string; at: string }
+export interface Promotion { decision_id: string; extensyv_id: string; target: 'same' | 'new'; source: string; option_ids?: string[]; item_id?: string; at: string }
 export interface PromoteInput {
   target?: 'same' | 'new'; option_ids?: string[]; item_id?: string; title?: string; description?: string; decider_id?: string
   decision_type?: string
@@ -745,7 +745,7 @@ export interface AgentRecommendation {
 // ---- knowledge (backend/app/api/knowledge_api.py)
 export interface DocumentPreview extends LibraryDocument { preview: string; source_ref?: string | null }
 export interface SearchHit { document_id: string; filename: string; chunk: number; score: number; excerpt: string }
-export interface MeenoeCheckins { mine: CheckIn[]; counts: Record<string, number> | null }
+export interface ExtensyvCheckins { mine: CheckIn[]; counts: Record<string, number> | null }
 export interface MandateAmend { notes_append?: string; red_lines_add?: string[]; priorities?: string[] }
 
 // ---- guests (backend/app/services/guests.py grant_out)
@@ -753,7 +753,7 @@ export interface Guest {
   user_id: string
   name: string
   email: string | null
-  meenoe_id: string
+  extensyv_id: string
   authority_level: 'consulted' | 'informed'
   invited_by: string
   created_at: string
@@ -767,7 +767,7 @@ export interface GuestInvite { email: string; name?: string; authority_level: 'c
 // ---- trust (backend/app/services/trust.py)
 export interface TrustHistoryRow {
   decision_id: string
-  meenoe_id: string
+  extensyv_id: string
   user_id: string
   score: number | null
   rated_at: string | null
@@ -776,7 +776,7 @@ export interface TrustHistoryRow {
   follow_up_at: string | null
   note?: string | null
   decision_title: string
-  meenoe_title: string
+  extensyv_title: string
   outcome: string | null
   chosen_option_id: string | null
   agent_top_choice: string | null
@@ -854,7 +854,7 @@ export interface CalendarEvent {
   has_agenda: boolean
   web_link: string | null
   score: number
-  could_be_meenoe: boolean
+  could_be_extensyv: boolean
   reasons: string[]
   reason: string
   minutes: number
@@ -913,10 +913,10 @@ export interface ReservedEntry {
   removed_at: string | null
 }
 
-/** Flows: the follow-through after a Meenoe (backend app/flows). */
+/** Flows: the follow-through after an Extensyv (backend app/flows). */
 export type FlowStatus = 'proposing' | 'proposed' | 'active' | 'blocked' | 'done' | 'cancelled' | 'rejected'
 export type FlowStepStatus = 'pending' | 'ready' | 'running' | 'waiting' | 'awaiting_human' | 'held' | 'done' | 'failed' | 'skipped' | 'cancelled'
-export type FlowStepKind = 'action_item' | 'tracker_ticket' | 'approval' | 'check' | 'draft_document' | 'notify' | 'calendar_event' | 'publish_minutes' | 'wait' | 'webhook' | 'spawn_meenoe' | 'poll' | 'course' | 'signature'
+export type FlowStepKind = 'action_item' | 'tracker_ticket' | 'approval' | 'check' | 'draft_document' | 'notify' | 'calendar_event' | 'publish_minutes' | 'wait' | 'webhook' | 'spawn_extensyv' | 'poll' | 'course' | 'signature'
 export interface FlowHold { classes: string[]; modes: ('human_does' | 'human_authorizes')[]; approvers: string[]; approved: boolean; human: boolean }
 /** The poll, course or signature request a built-in step opened. pending is how many people still have something to do. */
 export interface FlowStepRef { type: 'poll' | 'course' | 'signature'; id: string; status: string; pending: number }
@@ -928,12 +928,12 @@ export interface FlowStep {
   started_at: string | null; finished_at: string | null
 }
 export interface Flow {
-  id: string; meenoe_id: string; meenoe_title: string; decision_id: string | null; template: string; title: string; status: FlowStatus
+  id: string; extensyv_id: string; extensyv_title: string; decision_id: string | null; template: string; title: string; status: FlowStatus
   anchor: { event: string; hash: string }; proposer: { status: 'ok' | 'abstained'; note?: string; reason?: string } | null
   accepted_by: string | null; accepted_by_name: string | null; created_at: string; completed_at: string | null; can_steer: boolean
   steps: FlowStep[]
 }
-export interface WaitingStep extends FlowStep { flow_title: string; meenoe_id: string; meenoe_title: string }
+export interface WaitingStep extends FlowStep { flow_title: string; extensyv_id: string; extensyv_title: string }
 export interface FlowsWaiting { waiting_on_me: WaitingStep[]; i_am_waiting_on: WaitingStep[] }
 export interface FlowInsights {
   flows: { total: number; by_status: Record<string, number> }
@@ -947,7 +947,7 @@ export interface LadderRung { channels: NotificationChannelKind[]; wait: number 
 export type LadderMap = Record<string, Partial<Record<'low' | 'normal' | 'high', LadderRung[]>>>
 export interface NotificationPrefs {
   timezone: string; quiet_hours: { start: string; end: string } | null; per_kind: LadderMap; digest_at: string
-  paused_until: string | null; muted_meenoes: Record<string, string>; reply_max_stakes: 'low' | 'medium' | 'high'; customized: boolean
+  paused_until: string | null; muted_extensyvs: Record<string, string>; reply_max_stakes: 'low' | 'medium' | 'high'; customized: boolean
 }
 export interface NotificationChannel {
   id: string; kind: NotificationChannelKind; label: string; hint: string; status: 'pending' | 'active' | 'revoked'; verified: boolean
@@ -979,7 +979,7 @@ export interface PrepDraftField {
 export interface PrepScenario { id: string; kind: 'option' | 'edge'; prompt: string; agent_would: string; question_id: string; ok?: boolean | null }
 export interface PrepReadback { summary: string; scenarios: PrepScenario[]; all_ok: boolean }
 export interface PrepSession {
-  id?: string; meenoe_id: string; status: PrepStatus; mode: PrepMode; modes_used: PrepMode[]; plan_source: 'standard' | 'assistant'
+  id?: string; extensyv_id: string; status: PrepStatus; mode: PrepMode; modes_used: PrepMode[]; plan_source: 'standard' | 'assistant'
   plan_note: string; questions: PrepQuestion[]; answers: Record<string, unknown>; current: PrepQuestion | null
   sources: PrepSource[]; transcript: { role: 'person' | 'assistant'; text: string; at: string }[]
   draft: { fields: PrepDraftField[] } | null; readback: PrepReadback | null
@@ -1056,7 +1056,7 @@ export interface SeriesRow {
   next_start: string
   lead_hours: number
   active: boolean
-  last_meenoe_id: string | null
+  last_extensyv_id: string | null
   last_error: string | null
   format: FormatName
   invitees: number
@@ -1084,7 +1084,7 @@ export interface ShadowView {
   comparisons: ShadowComparison[]
 }
 export interface TypeShadow {
-  meenoes: number
+  extensyvs: number
   compared: number
   needed: number
   measured: boolean
@@ -1094,8 +1094,8 @@ export interface TypeShadow {
 }
 export interface TypeInsight {
   format: FormatName
-  meenoes: number
-  /** closed decisions (or closed Meenoes for formats that do not decide) */
+  extensyvs: number
+  /** closed decisions (or closed Extensyvs for formats that do not decide) */
   closed: number
   needed: number
   measured: boolean
@@ -1103,7 +1103,7 @@ export interface TypeInsight {
   agreement_rate?: number | null
   recommendation_share?: number | null
   mandates?: { decisions: number; recorded: number; all_written: number; share: number | null }
-  live?: { meenoes: number; by_agents: number; by_people: number }
+  live?: { extensyvs: number; by_agents: number; by_people: number }
   minutes_returned?: number
   flows?: { started: number; done: number; completion_rate: number | null }
   ping_response?: { channel: string; answered: number; median_minutes: number | null }[]
@@ -1219,7 +1219,7 @@ export interface CatalogModel {
   enabled: boolean
   user_selectable: boolean
   options: { language?: string; voice?: string }
-  /** how many agents in open Meenoes and organization settings use it */
+  /** how many agents in open Extensyvs and organization settings use it */
   in_use: number
 }
 export interface DiscoveredModel {
@@ -1254,7 +1254,7 @@ export interface PollResult {
   selected: string[]; leaders: string[]; outcome: PollOutcome
 }
 export interface Poll {
-  id: string; meenoe_id: string; flow_step_id: string | null; title: string; detail: string; kind: PollKind; options: PollOption[]
+  id: string; extensyv_id: string; flow_step_id: string | null; title: string; detail: string; kind: PollKind; options: PollOption[]
   max_choices: number; secret: boolean; allow_change: boolean; show_progress: boolean; auto_close: boolean; rule: PollRule
   threshold: number | null; quorum: number; status: PollStatus; closes_at: string | null; closed_at: string | null; closed_reason: string
   created_by: string; created_by_name: string | null; created_at: string; content_hash: string
@@ -1298,7 +1298,7 @@ export interface CourseStats {
   resolved: number; average_percent: number | null; pass_rate: number | null
 }
 export interface Course {
-  id: string; meenoe_id: string; flow_step_id: string | null; title: string; summary: string; status: CourseStatus
+  id: string; extensyv_id: string; flow_step_id: string | null; title: string; summary: string; status: CourseStatus
   pass_percent: number; max_attempts: number; require_modules: boolean; reveal: RevealMode; due_at: string | null
   published_at: string | null; closed_at: string | null; content_hash: string; created_by: string; created_by_name: string | null
   learners: string[]; graders: string[]; has_quiz: boolean; max_points: number; is_grader: boolean; is_owner: boolean
@@ -1318,7 +1318,7 @@ export interface CourseInput {
 }
 export interface Certificate {
   course_id: string; title: string; learner: string; issued_by: string | null; percent: number; issued_at: string
-  content_hash: string; hash: string; valid: boolean; meenoe_id: string
+  content_hash: string; hash: string; valid: boolean; extensyv_id: string
 }
 export type SignatureStatus = 'open' | 'completed' | 'declined' | 'expired' | 'cancelled'
 export interface Signer {
@@ -1326,7 +1326,7 @@ export interface Signer {
   typed_name: string | null; seal: string | null; reason: string | null
 }
 export interface SignatureRequest {
-  id: string; meenoe_id: string; flow_step_id: string | null; title: string; body: string; body_hash: string
+  id: string; extensyv_id: string; flow_step_id: string | null; title: string; body: string; body_hash: string
   source: 'text' | 'minutes'; ordered: boolean; status: SignatureStatus; due_at: string | null; created_by: string
   created_by_name: string | null; created_at: string; closed_at: string | null; closed_reason: string
   evidence_hash: string | null; signers: Signer[]; is_signer: boolean; can_sign: boolean; my_state: Signer['state'] | null; signed: number
@@ -1340,11 +1340,11 @@ export interface SignatureInput {
   title: string; body?: string; source: 'text' | 'minutes'; signers: (string | { user_id: string; role?: string })[]
   ordered?: boolean; due_at?: string | null
 }
-export interface MeenoeFollowups { meenoe_id: string; can_create: boolean; polls: Poll[]; courses: Course[]; signatures: SignatureRequest[] }
+export interface ExtensyvFollowups { extensyv_id: string; can_create: boolean; polls: Poll[]; courses: Course[]; signatures: SignatureRequest[] }
 export interface MyFollowups {
-  polls: { id: string; meenoe_id: string; meenoe_title: string; title: string; closes_at: string | null }[]
-  signatures: { id: string; meenoe_id: string; meenoe_title: string; title: string; due_at: string | null }[]
-  courses: { id: string; meenoe_id: string; meenoe_title: string; title: string; due_at: string | null; status: EnrollmentStatus }[]
-  grading: { id: string; meenoe_id: string; meenoe_title: string; title: string; count: number }[]
+  polls: { id: string; extensyv_id: string; extensyv_title: string; title: string; closes_at: string | null }[]
+  signatures: { id: string; extensyv_id: string; extensyv_title: string; title: string; due_at: string | null }[]
+  courses: { id: string; extensyv_id: string; extensyv_title: string; title: string; due_at: string | null; status: EnrollmentStatus }[]
+  grading: { id: string; extensyv_id: string; extensyv_title: string; title: string; count: number }[]
   count: number
 }

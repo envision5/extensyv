@@ -109,7 +109,7 @@ export function SkeletonList({ rows = 4, className }: { rows?: number; className
 
 /* ---------------------------------------------------------------- empty & error states */
 
-/** No data: an icon, one sentence, and the primary next step. `ghost` swaps the icon for Meenoe's ghost, which
+/** No data: an icon, one sentence, and the primary next step. `ghost` swaps the icon for Extensyv's ghost, which
  *  bobs gently (and holds still under prefers-reduced-motion). Use it where nothing is wrong and nothing is due. */
 export function EmptyState({ icon, ghost, title, children, action, className, compact }: {
   icon?: LucideIcon; ghost?: boolean; title: ReactNode; children?: ReactNode; action?: ReactNode; className?: string; compact?: boolean
@@ -127,7 +127,7 @@ export function EmptyState({ icon, ghost, title, children, action, className, co
   )
 }
 
-/** One quiet line in Meenoe's own voice: where you are, and what happens next. It says nothing the
+/** One quiet line in Extensyv's own voice: where you are, and what happens next. It says nothing the
  *  interface cannot back up; it only says it in a way a person reads once and remembers. */
 export function Ghost({ children, className }: { children?: ReactNode; className?: string }) {
   return (

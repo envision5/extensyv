@@ -9,14 +9,14 @@ from sqlmodel import select
 
 from ...agents.format_schemas import FormatTask
 from ...db import session_scope
-from ...models import FormatEntry, Mandate, Meenoe, User
+from ...models import FormatEntry, Mandate, Extensyv, User
 from ...util import iso
 from . import outcomes
 from .engine import Engine, add_entry, advocates
 
 
 async def run(eng: Engine) -> None:
-    mid = eng.meenoe_id
+    mid = eng.extensyv_id
     ctx = eng.ctx()
     st = eng.station("briefing")
     users = advocates(ctx)
@@ -35,16 +35,16 @@ async def run(eng: Engine) -> None:
     compile_outcome(mid, announce=True)
 
 
-def compile_outcome(meenoe_id: str, announce: bool = False, actor_id: str = "system") -> Any:  # noqa: ANN401
+def compile_outcome(extensyv_id: str, announce: bool = False, actor_id: str = "system") -> Any:  # noqa: ANN401
     with session_scope() as s:
-        meenoe = s.get(Meenoe, meenoe_id)
-        rows = s.exec(select(FormatEntry).where(FormatEntry.meenoe_id == meenoe_id,
+        extensyv = s.get(Extensyv, extensyv_id)
+        rows = s.exec(select(FormatEntry).where(FormatEntry.extensyv_id == extensyv_id,
                                                 FormatEntry.kind.in_(["review", "question", "answer", "ack"]))
                       .order_by(FormatEntry.created_at)).all()
-        participants = list(s.exec(select(Mandate.user_id).where(Mandate.meenoe_id == meenoe_id)
+        participants = list(s.exec(select(Mandate.user_id).where(Mandate.extensyv_id == extensyv_id)
                                    .order_by(Mandate.created_at)).all())
         names = {u.id: u.name for u in s.exec(select(User).where(User.id.in_(participants))).all()}
-        briefing = (meenoe.format_config or {}).get("briefing", "")
+        briefing = (extensyv.format_config or {}).get("briefing", "")
     answers: dict[str, FormatEntry] = {}
     acks: dict[str, FormatEntry] = {}
     for e in rows:
@@ -77,4 +77,4 @@ def compile_outcome(meenoe_id: str, announce: bool = False, actor_id: str = "sys
         "aligned": bool(participants) and all(u in acks and acks[u].payload.get("status") == "understood"
                                               for u in participants) and not open_concerns,
     }
-    return outcomes.save(meenoe_id, "alignment", payload, announce=announce, actor_id=actor_id)
+    return outcomes.save(extensyv_id, "alignment", payload, announce=announce, actor_id=actor_id)

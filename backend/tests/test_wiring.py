@@ -7,45 +7,45 @@ import pytest
 
 from app.db import session_scope
 from app.events import hub
-from app.models import Mandate, Meenoe
+from app.models import Mandate, Extensyv
 from app.security import SecurityMiddleware
-from app.services import hooks, meenoes, webhooks
+from app.services import hooks, extensyvs, webhooks
 from app.services.errors import Invalid
 from tests.conftest import h, lock_everyone_and_start, wait_card
-from tests.test_people import guest_login, invite, magic_token, second_meenoe, strip
+from tests.test_people import guest_login, invite, magic_token, second_extensyv, strip
 
 
 def test_decision_out_carries_governance_fields(client, demo):
     mid = demo["id"]
-    decisions = client.get(f"/api/meenoes/{mid}/decisions", headers=h("alice")).json()
+    decisions = client.get(f"/api/extensyvs/{mid}/decisions", headers=h("alice")).json()
     assert decisions and all("rule" in d and "tally" in d and "voters" in d for d in decisions)
-    summaries = client.get(f"/api/meenoes/{mid}", headers=h("alice")).json()["decision_summaries"]
+    summaries = client.get(f"/api/extensyvs/{mid}", headers=h("alice")).json()["decision_summaries"]
     assert all(d["rule"] == "single" and d["tally"] is None for d in summaries)
 
 
 def test_guests_are_confined_in_lists_invites_and_realtime(client, demo):
-    mid, other = demo["id"], second_meenoe(client)
+    mid, other = demo["id"], second_extensyv(client)
     uid = invite(client, mid)["user_id"]
-    with session_scope() as s:  # a stray mandate elsewhere must not show that Meenoe
-        s.add(Mandate(meenoe_id=other, user_id=uid, authority_level="informed"))
+    with session_scope() as s:  # a stray mandate elsewhere must not show that Extensyv
+        s.add(Mandate(extensyv_id=other, user_id=uid, authority_level="informed"))
         s.commit()
     gh = strip(guest_login(client, magic_token()))
-    assert [m["id"] for m in client.get("/api/meenoes", headers=gh).json()] == [mid]
+    assert [m["id"] for m in client.get("/api/extensyvs", headers=gh).json()] == [mid]
     with session_scope() as s, pytest.raises(Invalid):
-        meenoes.invite(s, s.get(Meenoe, other), "alice", uid)  # no grant for that Meenoe
+        extensyvs.invite(s, s.get(Extensyv, other), "alice", uid)  # no grant for that Extensyv
     assert hub._without_lapsed_guests(mid, {uid, "alice"}) == {uid, "alice"}
     assert hub._without_lapsed_guests(other, {uid, "alice"}) == {"alice"}
-    client.delete(f"/api/meenoes/{mid}/guests/{uid}", headers=h("alice"))
+    client.delete(f"/api/extensyvs/{mid}/guests/{uid}", headers=h("alice"))
     assert hub._without_lapsed_guests(mid, {uid, "alice"}) == {"alice"}
 
 
 def test_upload_paths_get_the_document_limit_only_for_multipart_posts():
     mw = SecurityMiddleware(lambda *a: None, max_body=1_000, hsts=False, upload_max=50_000)
     form = "multipart/form-data; boundary=x"
-    assert mw.body_limit("POST", "/api/meenoes/abc/documents", form) > 50_000
+    assert mw.body_limit("POST", "/api/extensyvs/abc/documents", form) > 50_000
     assert mw.body_limit("POST", "/api/library/documents", form) > 50_000
-    assert mw.body_limit("POST", "/api/meenoes/abc/documents", "application/json") == 1_000
-    assert mw.body_limit("POST", "/api/meenoes/abc", form) == 1_000
+    assert mw.body_limit("POST", "/api/extensyvs/abc/documents", "application/json") == 1_000
+    assert mw.body_limit("POST", "/api/extensyvs/abc", form) == 1_000
     assert mw.body_limit("PUT", "/api/library/documents", form) == 1_000
 
 
@@ -53,7 +53,7 @@ def test_webhook_events_include_workstream_events():
     assert {"checkin_created", "outcome_ready", "action_item_due"} <= set(webhooks.EVENTS)
 
 
-def test_card_created_and_meenoe_closed_hooks_fire(client, demo):
+def test_card_created_and_extensyv_closed_hooks_fire(client, demo):
     seen: list[tuple[str, dict]] = []
     on_card = hooks.subscribe("card_created", lambda **kw: seen.append(("card", kw)))
     try:

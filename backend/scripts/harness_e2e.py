@@ -3,7 +3,7 @@
     python scripts/harness_e2e.py [--port 8101] [--parallel 1] [--timeout 600]
 
 Starts its own backend (throw-away SQLite database, AGENT_ENGINE=harness, development sign-in) on --port, seeds
-Acme Corp, locks everyone's mandate, starts the Meenoe and waits for the first card on "Acme renewal". Uses the model
+Acme Corp, locks everyone's mandate, starts the Extensyv and waits for the first card on "Acme renewal". Uses the model
 in backend/.env and the SearXNG instance at SEARXNG_URL. Real model calls: this costs tokens.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ def main() -> int:
     ap.add_argument("--parallel", type=int, default=1)
     ap.add_argument("--timeout", type=float, default=900)
     a = ap.parse_args()
-    tmp = Path(tempfile.mkdtemp(prefix="meenoe-harness-e2e-"))
+    tmp = Path(tempfile.mkdtemp(prefix="extensyv-harness-e2e-"))
     env = {**os.environ, "DB_URL": f"sqlite:///{(tmp / 'e2e.db').as_posix()}", "AGENT_ENGINE": "harness",
            "DEV_LOGIN_ENABLED": "true", "BUS": "local", "STEP_DELAY_SECONDS": "0", "EMAIL_BACKEND": "none",
            "PUBLIC_URL": f"http://127.0.0.1:{a.port}", "MCP_INTERNAL_URL": f"http://127.0.0.1:{a.port}/mcp/",
@@ -54,11 +54,11 @@ def main() -> int:
             clients[who] = c
         alice = clients["alice"]
         print("engine:", alice.get("/api/system").json().get("agents"))
-        meenoe = alice.get("/api/meenoes").json()[0]
-        mid = meenoe["id"]
-        clients["bob"].post(f"/api/meenoes/{mid}/mandates/me/lock").raise_for_status()
-        alice.post(f"/api/meenoes/{mid}/start").raise_for_status()
-        did = next(d["id"] for d in alice.get(f"/api/meenoes/{mid}/decisions").json() if d["title"] == "Acme renewal")
+        extensyv = alice.get("/api/extensyvs").json()[0]
+        mid = extensyv["id"]
+        clients["bob"].post(f"/api/extensyvs/{mid}/mandates/me/lock").raise_for_status()
+        alice.post(f"/api/extensyvs/{mid}/start").raise_for_status()
+        did = next(d["id"] for d in alice.get(f"/api/extensyvs/{mid}/decisions").json() if d["title"] == "Acme renewal")
         seen = 0
         card = None
         while time.time() - t0 < a.timeout:

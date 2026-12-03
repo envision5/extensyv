@@ -164,7 +164,7 @@ export default function Integrations() {
   const q = useQuery({ queryKey: ['integrations'], queryFn: api.integrations, ...optional })
   const [busy, setBusy] = useState<ProviderId | null>(null)
   const [errors, setErrors] = useState<Partial<Record<ProviderId, unknown>>>({})
-  useEffect(() => { document.title = `${t('integrations.title')} · Meenoe` }, [t])
+  useEffect(() => { document.title = `${t('integrations.title')} · Extensyv` }, [t])
   const connect = useMutation({
     mutationFn: ({ p, body }: { p: ProviderId; body?: { tenant_id: string; app_id?: string; app_password?: string } }) =>
       api.connectIntegration(p, { return_to: RETURN_TO, ...(body ?? {}) }),

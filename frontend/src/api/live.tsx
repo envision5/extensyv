@@ -34,19 +34,19 @@ export function keysFor(e: LiveEvent): unknown[][] {
       if (d) keys.push(['messages', d], ['decision', d])
       break
     case 'decision_updated':
-      keys.push(['decision', d], ['decisions'], ['meenoe', e.meenoe_id], ['meenoes'], ['cards'], ['votes', d])
+      keys.push(['decision', d], ['decisions'], ['extensyv', e.extensyv_id], ['extensyvs'], ['cards'], ['votes', d])
       break
     // meeting formats: entries, the state chip and the outcome
     case 'format_updated':
-      keys.push(['format', e.meenoe_id], ['meenoe', e.meenoe_id])
+      keys.push(['format', e.extensyv_id], ['extensyv', e.extensyv_id])
       break
     case 'outcome_ready':
     case 'outcome_updated':
-      keys.push(['format', e.meenoe_id], ['outcome', e.meenoe_id], ['meenoe', e.meenoe_id], ['meenoes'], ['action-items'])
+      keys.push(['format', e.extensyv_id], ['outcome', e.extensyv_id], ['extensyv', e.extensyv_id], ['extensyvs'], ['action-items'])
       break
     case 'live_conversation_recommended':
     case 'live_meeting_booked':
-      keys.push(['ledger'], ['format', e.meenoe_id])
+      keys.push(['ledger'], ['format', e.extensyv_id])
       break
     case 'action_item_updated':
     case 'action_item_due':
@@ -54,14 +54,14 @@ export function keysFor(e: LiveEvent): unknown[][] {
       break
     // polls, courses and signature requests: their list, what waits on me, the flow step that owns them, a learning outcome
     case 'followup_updated':
-      keys.push(['followups', e.meenoe_id], ['my-followups'], ['flows'], ['outcome', e.meenoe_id], ['certificate'])
+      keys.push(['followups', e.extensyv_id], ['my-followups'], ['flows'], ['outcome', e.extensyv_id], ['certificate'])
       break
     case 'card_created':
     case 'card_updated':
       keys.push(['cards'], ['decision', d])
       break
-    case 'meenoe_updated':
-      keys.push(['meenoes'], ['meenoe', e.meenoe_id], ['decisions'])
+    case 'extensyv_updated':
+      keys.push(['extensyvs'], ['extensyv', e.extensyv_id], ['decisions'])
       break
     case 'agent_working':
       // The finished message arrives as its own message event; refreshing here is a harmless backstop.

@@ -10,12 +10,12 @@ const MAX_REASON = 500
 /** What was checked for this card. Every line is a guarantee the code enforces for every card; the button runs the check on
  *  the record and prints what the server answers, a failure included. It calls the API directly so any screen that shows a
  *  card can show this without a query provider. */
-export function Assurance({ meenoeId }: { meenoeId: string }) {
+export function Assurance({ extensyvId }: { extensyvId: string }) {
   const { t } = useTranslation()
   const [state, setState] = useState<{ busy: boolean; result?: ChainCheck; error?: Error }>({ busy: false })
   const run = () => {
     setState({ busy: true })
-    api.verifyLedger(meenoeId).then((result) => setState({ busy: false, result }), (error: Error) => setState({ busy: false, error }))
+    api.verifyLedger(extensyvId).then((result) => setState({ busy: false, result }), (error: Error) => setState({ busy: false, error }))
   }
   const { result, error } = state
   return (
@@ -47,9 +47,9 @@ export function Assurance({ meenoeId }: { meenoeId: string }) {
   )
 }
 
-/** "I would rather talk." A recorded request with a reason, so that wanting a conversation is something Meenoe knows about
+/** "I would rather talk." A recorded request with a reason, so that wanting a conversation is something Extensyv knows about
  *  and not a meeting arranged on the side. */
-export function LiveRequest({ meenoeId, decisionId, disabled }: { meenoeId: string; decisionId: string; disabled?: boolean }) {
+export function LiveRequest({ extensyvId, decisionId, disabled }: { extensyvId: string; decisionId: string; disabled?: boolean }) {
   const { t } = useTranslation()
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -57,7 +57,7 @@ export function LiveRequest({ meenoeId, decisionId, disabled }: { meenoeId: stri
   const [state, setState] = useState<{ busy: boolean; sent?: boolean; error?: Error }>({ busy: false })
   const send = () => {
     setState({ busy: true })
-    api.requestLive(meenoeId, decisionId, reason.trim()).then(
+    api.requestLive(extensyvId, decisionId, reason.trim()).then(
       () => { setState({ busy: false, sent: true }); setOpen(false); setReason('') },
       (error: Error) => setState({ busy: false, error }),
     )

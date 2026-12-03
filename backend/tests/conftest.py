@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app import db  # noqa: E402
 from app.config import Settings
-from app.demo_data import MANDATES, meenoe_payload
+from app.demo_data import MANDATES, extensyv_payload
 from app.devtools import seed_demo_people, session_headers
 from app.main import app
 from app.runtime import build_runtime, set_runtime
@@ -32,8 +32,8 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 _sessions: dict[str, dict[str, str]] = {}
 
 
-PG_URL = os.environ.get("MEENOE_TEST_DB_URL", "")  # e.g. postgresql://postgres:test@localhost:55432/meenoe
-APP_ROLE, APP_PASSWORD = "meenoe_app", "app-test-password"
+PG_URL = os.environ.get("EXTENSYV_TEST_DB_URL", "")  # e.g. postgresql://postgres:test@localhost:55432/extensyv
+APP_ROLE, APP_PASSWORD = "extensyv_app", "app-test-password"
 
 
 def app_url(url: str) -> str:
@@ -142,18 +142,18 @@ def people(client):
 def demo(client, people):
     """Q4 Vendor Consolidation, created by Alice, everyone's mandate configured but NOT locked."""
     start = datetime.now(timezone.utc) + timedelta(hours=1)
-    r = client.post("/api/meenoes", json=meenoe_payload(start), headers=h("alice"))
+    r = client.post("/api/extensyvs", json=extensyv_payload(start), headers=h("alice"))
     assert r.status_code == 201, r.text
     m = r.json()
     for uid, mandate in MANDATES.items():
-        assert client.put(f"/api/meenoes/{m['id']}/mandates/me", json=mandate, headers=h(uid)).status_code == 200
-    decisions = client.get(f"/api/meenoes/{m['id']}/decisions", headers=h("alice")).json()
-    return {"meenoe": m, "id": m["id"], "decisions": {d["title"]: d for d in decisions}}
+        assert client.put(f"/api/extensyvs/{m['id']}/mandates/me", json=mandate, headers=h(uid)).status_code == 200
+    decisions = client.get(f"/api/extensyvs/{m['id']}/decisions", headers=h("alice")).json()
+    return {"extensyv": m, "id": m["id"], "decisions": {d["title"]: d for d in decisions}}
 
 
-def lock_everyone_and_start(client: TestClient, meenoe_id: str) -> None:
+def lock_everyone_and_start(client: TestClient, extensyv_id: str) -> None:
     for uid in ("alice", "bob", "carol"):
-        assert client.post(f"/api/meenoes/{meenoe_id}/mandates/me/lock", headers=h(uid)).status_code == 200
-    assert client.get(f"/api/meenoes/{meenoe_id}", headers=h("alice")).json()["status"] == "locked"
-    r = client.post(f"/api/meenoes/{meenoe_id}/start", headers=h("alice"))
+        assert client.post(f"/api/extensyvs/{extensyv_id}/mandates/me/lock", headers=h(uid)).status_code == 200
+    assert client.get(f"/api/extensyvs/{extensyv_id}", headers=h("alice")).json()["status"] == "locked"
+    r = client.post(f"/api/extensyvs/{extensyv_id}/start", headers=h("alice"))
     assert r.status_code == 200, r.text

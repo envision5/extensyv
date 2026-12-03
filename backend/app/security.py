@@ -12,14 +12,14 @@ from typing import Any
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-log = logging.getLogger("meenoe.http")
+log = logging.getLogger("extensyv.http")
 
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 user_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("user_id", default="-")
 org_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("org_id", default="-")
 _RID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 # Multipart document uploads may exceed the general body limit, up to `upload_max` (plus multipart framing).
-UPLOAD_PATHS = re.compile(r"^/api/(meenoes/[^/]+|library)/documents/?$")
+UPLOAD_PATHS = re.compile(r"^/api/(extensyvs/[^/]+|library)/documents/?$")
 MULTIPART_OVERHEAD = 64 * 1024
 
 

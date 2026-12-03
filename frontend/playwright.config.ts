@@ -31,8 +31,8 @@ export default defineConfig({
   },
   webServer: [
     {
-      // Seed Acme Corp (Alice, Bob, Carol, Dana) and the demo Meenoe into the fresh database, then serve.
-      // (The spec still creates the Meenoe through the API if it is missing.)
+      // Seed Acme Corp (Alice, Bob, Carol, Dana) and the demo Extensyv into the fresh database, then serve.
+      // (The spec still creates the Extensyv through the API if it is missing.)
       command: `"${python}" -m app.cli seed-demo && "${python}" -m uvicorn app.main:app --port 8100`,
       cwd: backend,
       url: 'http://127.0.0.1:8100/health',

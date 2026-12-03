@@ -1,7 +1,7 @@
 """Issue trackers: Jira Cloud (REST v3), Linear (GraphQL) and Asana (REST). Create or update one task per action
 item, and map statuses in both directions.
 
-Meenoe statuses: open | in_progress | done | cancelled.
+Extensyv statuses: open | in_progress | done | cancelled.
   Jira:   status category new / indeterminate / done (a "cancel"/"won't do" status name means cancelled)
   Linear: workflow state type backlog, triage, unstarted / started / completed / canceled
   Asana:  completed false / true (Asana has no in-progress or cancelled state)
@@ -24,7 +24,7 @@ class TaskFields:
     title: str
     detail: str
     status: str
-    meenoe_url: str
+    extensyv_url: str
     assignee_email: str | None = None
     due_date: str | None = None  # YYYY-MM-DD
 
@@ -50,7 +50,7 @@ def from_linear(state_type: str | None) -> str | None:
 
 
 def from_asana(completed: bool, current: str) -> str | None:
-    """Asana only knows completed or not: keep Meenoe's finer status unless the two disagree."""
+    """Asana only knows completed or not: keep Extensyv's finer status unless the two disagree."""
     if completed and current not in ("done", "cancelled"):
         return "done"
     if not completed and current in ("done", "cancelled"):
@@ -66,7 +66,7 @@ def _jira_base(cloud_id: str) -> str:
 def _adf(text: str, link: str) -> dict[str, Any]:
     content: list[dict[str, Any]] = [{"type": "paragraph", "content": [{"type": "text", "text": line}]}
                                      for line in text.splitlines() if line.strip()]
-    content.append({"type": "paragraph", "content": [{"type": "text", "text": "Open in Meenoe",
+    content.append({"type": "paragraph", "content": [{"type": "text", "text": "Open in Extensyv",
                                                       "marks": [{"type": "link", "attrs": {"href": link}}]}]})
     return {"type": "doc", "version": 1, "content": content}
 
@@ -74,7 +74,7 @@ def _adf(text: str, link: str) -> dict[str, Any]:
 async def jira_sync(token: str, cloud_id: str, site_url: str | None, target: dict[str, Any], f: TaskFields,
                     external_id: str | None) -> Synced:
     base = _jira_base(cloud_id)
-    fields: dict[str, Any] = {"summary": f.title[:255], "description": _adf(f.detail, f.meenoe_url),
+    fields: dict[str, Any] = {"summary": f.title[:255], "description": _adf(f.detail, f.extensyv_url),
                               "duedate": f.due_date}
     if f.assignee_email:
         users = await call("jira", "GET", f"{base}/user/search", token=token, params={"query": f.assignee_email})
@@ -133,7 +133,7 @@ async def linear_sync(token: str, target: dict[str, Any], f: TaskFields, externa
     states = (await _gql(token, LINEAR_STATES, {"team": team})).get("team", {}).get("states", {}).get("nodes", [])
     state = next((x for x in states if x.get("type") == LINEAR_TYPE[f.status]), None)
     data: dict[str, Any] = {"title": f.title[:255],
-                            "description": f"{f.detail}\n\n[Open in Meenoe]({f.meenoe_url})".strip(),
+                            "description": f"{f.detail}\n\n[Open in Extensyv]({f.extensyv_url})".strip(),
                             "dueDate": f.due_date}
     if state:
         data["stateId"] = state["id"]
@@ -154,7 +154,7 @@ async def linear_sync(token: str, target: dict[str, Any], f: TaskFields, externa
 # ----------------------------------------------------------------------------------------------- Asana
 async def asana_sync(token: str, target: dict[str, Any], f: TaskFields, external_id: str | None) -> Synced:
     base = get_settings().asana_api_url
-    data: dict[str, Any] = {"name": f.title[:255], "notes": f"{f.detail}\n\nOpen in Meenoe: {f.meenoe_url}".strip(),
+    data: dict[str, Any] = {"name": f.title[:255], "notes": f"{f.detail}\n\nOpen in Extensyv: {f.extensyv_url}".strip(),
                             "due_on": f.due_date, "completed": f.status in ("done", "cancelled")}
     if f.assignee_email:
         data["assignee"] = f.assignee_email  # Asana accepts a user gid or e-mail address

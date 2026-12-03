@@ -9,12 +9,12 @@ import type { Outcome, OutcomeKind } from '../../types'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const outcome = (kind: OutcomeKind, payload: Record<string, unknown>): Outcome => ({
-  id: 'o1', meenoe_id: 'm1', kind, payload, status: 'draft', approver_id: 'alice', approved_by: null, approved_at: null,
+  id: 'o1', extensyv_id: 'm1', kind, payload, status: 'draft', approver_id: 'alice', approved_by: null, approved_at: null,
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
 })
 const NAMES: Record<string, string> = { alice: 'Alice Chen', bob: 'Bob Rivera', carol: 'Carol Okafor' }
 const ctx = (over: Partial<OutcomeCtx> = {}): OutcomeCtx => ({
-  meenoeId: 'm1', me: 'alice', isOwner: true, open: true, nameOf: (u) => (u ? NAMES[u] ?? u : '—'),
+  extensyvId: 'm1', me: 'alice', isOwner: true, open: true, nameOf: (u) => (u ? NAMES[u] ?? u : '—'),
   people: Object.entries(NAMES).map(([id, name]) => ({ id, name })), ...over,
 })
 function show(o: Outcome, c = ctx()) {
@@ -48,7 +48,7 @@ describe('outcome renderers', () => {
     await userEvent.click(within(rows[2]).getByRole('checkbox'))
     await userEvent.click(screen.getByTestId('promote'))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/meenoes/m1/outcome/promote')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/extensyvs/m1/outcome/promote')
     expect(body()).toEqual({ option_ids: ['o-1', 'o-2'], target: 'new' })
   })
 
@@ -107,7 +107,7 @@ describe('outcome renderers', () => {
     await userEvent.type(screen.getByTestId('answer-input'), 'Dana does')
     await userEvent.click(screen.getByTestId('answer-send'))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/meenoes/m1/answers')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/extensyvs/m1/answers')
     expect(body()).toEqual({ question_id: 'q-1', answer: 'Dana does' })
     await userEvent.click(screen.getByRole('radio', { name: 'Disagree' }))
     expect(screen.getByTestId('ack-send')).toBeDisabled()
@@ -139,8 +139,8 @@ describe('outcome renderers', () => {
       suggested_minutes: 20, ground_rules: ['One topic at a time'], attendee_ids: ['alice', 'bob'], notes: [],
     }), ctx({
       ledger: [
-        { id: 'l1', seq: 1, meenoe_id: 'm1', decision_id: null, event_type: 'live_meeting_requested', actor_id: 'system', actor_name: 'Meenoe', payload: { reason: 'Needs people', suggested_minutes: 20, attendee_ids: ['alice', 'bob'] }, created_at: '', hash: '', prev_hash: '' },
-        { id: 'l2', seq: 2, meenoe_id: 'm1', decision_id: null, event_type: 'live_meeting_booked', actor_id: 'system', actor_name: 'Meenoe', payload: { start: '2026-03-02T10:00:00Z', url: 'https://cal.example/e1' }, created_at: '', hash: '', prev_hash: '' },
+        { id: 'l1', seq: 1, extensyv_id: 'm1', decision_id: null, event_type: 'live_meeting_requested', actor_id: 'system', actor_name: 'Extensyv', payload: { reason: 'Needs people', suggested_minutes: 20, attendee_ids: ['alice', 'bob'] }, created_at: '', hash: '', prev_hash: '' },
+        { id: 'l2', seq: 2, extensyv_id: 'm1', decision_id: null, event_type: 'live_meeting_booked', actor_id: 'system', actor_name: 'Extensyv', payload: { start: '2026-03-02T10:00:00Z', url: 'https://cal.example/e1' }, created_at: '', hash: '', prev_hash: '' },
       ],
     }))
     expect(screen.getByTestId('outcome-agenda')).toHaveTextContent('Goals')
@@ -151,7 +151,7 @@ describe('outcome renderers', () => {
     await userEvent.type(screen.getByLabelText('Action item 1'), 'Send the plan')
     await userEvent.click(screen.getByTestId('notes-save'))
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/meenoes/m1/notes')
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/extensyvs/m1/notes')
     expect(body()).toEqual({ notes: 'Agreed on goals.', action_items: [{ title: 'Send the plan', owner_id: null, due_date: null }] })
   })
 })

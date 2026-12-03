@@ -22,22 +22,22 @@ def get(s: Session, org_id: str, user_id: str) -> NotificationPrefs | None:
     return s.exec(select(NotificationPrefs).where(NotificationPrefs.org_id == org_id,
                                                   NotificationPrefs.user_id == user_id)).first()
 def has_custom(org_id: str, user_id: str) -> bool:
-    """True when the person chose their own ladder or channels. Meenoe's older immediate Slack and e-mail messages then
+    """True when the person chose their own ladder or channels. Extensyv's older immediate Slack and e-mail messages then
     step aside and the ladder decides."""
     from ..db import session_scope
     with session_scope() as s:
         return get(s, org_id, user_id) is not None
 def get_or_default(s: Session, org_id: str, user_id: str) -> NotificationPrefs:
     return get(s, org_id, user_id) or NotificationPrefs(org_id=org_id, user_id=user_id)
-def paused(p: NotificationPrefs, meenoe_id: str | None, now: datetime) -> bool:
+def paused(p: NotificationPrefs, extensyv_id: str | None, now: datetime) -> bool:
     if p.paused_until and to_utc(p.paused_until) > now:
         return True
-    until = (p.muted_meenoes or {}).get(meenoe_id or "")
+    until = (p.muted_extensyvs or {}).get(extensyv_id or "")
     return bool(until) and to_utc(datetime.fromisoformat(until.replace("Z", "+00:00"))) > now
 def prefs_out(p: NotificationPrefs) -> dict[str, Any]:
     return {"timezone": p.timezone, "quiet_hours": {"start": p.quiet_start, "end": p.quiet_end}
             if p.quiet_start and p.quiet_end else None, "per_kind": p.per_kind, "digest_at": p.digest_at,
-            "paused_until": iso(p.paused_until), "muted_meenoes": p.muted_meenoes,
+            "paused_until": iso(p.paused_until), "muted_extensyvs": p.muted_extensyvs,
             "reply_max_stakes": p.reply_max_stakes, "customized": bool(p.id and p.updated_at)}
 def update_prefs(s: Session, org_id: str, user_id: str, changes: dict[str, Any], ip: str | None = None) -> NotificationPrefs:
     p = get(s, org_id, user_id) or NotificationPrefs(org_id=org_id, user_id=user_id)
@@ -71,12 +71,12 @@ def update_prefs(s: Session, org_id: str, user_id: str, changes: dict[str, Any],
         v = changes["paused_until"]
         p.paused_until = to_utc(v if isinstance(v, datetime) else datetime.fromisoformat(str(v).replace("Z", "+00:00"))) if v else None
         changed.append("paused_until")
-    if "muted_meenoes" in changes:
-        m = changes["muted_meenoes"] or {}
+    if "muted_extensyvs" in changes:
+        m = changes["muted_extensyvs"] or {}
         if not isinstance(m, dict) or len(m) > 100:
-            raise Invalid("muted_meenoes maps a Meenoe id to a time")
-        p.muted_meenoes = {str(k): str(v) for k, v in m.items() if v}
-        changed.append("muted_meenoes")
+            raise Invalid("muted_extensyvs maps an Extensyv id to a time")
+        p.muted_extensyvs = {str(k): str(v) for k, v in m.items() if v}
+        changed.append("muted_extensyvs")
     if "reply_max_stakes" in changes:
         if changes["reply_max_stakes"] not in STAKES:
             raise Invalid(f"reply_max_stakes must be one of {list(STAKES)}")

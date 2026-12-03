@@ -1,9 +1,9 @@
 """Calendars: Google Calendar v3 and Microsoft Graph (Outlook).
 
-- `upcoming()` lists a person's next 14 days with a "could be a Meenoe" score and the reasons for it.
-- `convert()` turns one invite into a draft Meenoe for the Setup screen (nothing is created server-side).
+- `upcoming()` lists a person's next 14 days with a "could be an Extensyv" score and the reasons for it.
+- `convert()` turns one invite into a draft Extensyv for the Setup screen (nothing is created server-side).
 - `find_slots()` / `book_live_meeting()` find a free slot across attendees (freeBusy / getSchedule) within three
-  working days and create the event with the agenda and a link back to the Meenoe.
+  working days and create the event with the agenda and a link back to the Extensyv.
 """
 from __future__ import annotations
 
@@ -166,18 +166,18 @@ class Calendar:
         if self.provider == "google":
             body = await call("google", "POST", f"{st.google_api_url}/calendar/v3/calendars/primary/events",
                               token=self.token, params={"sendUpdates": "all", "conferenceDataVersion": 1},
-                              json={"summary": title, "description": f"{text}\n\nOpen in Meenoe: {link}",
+                              json={"summary": title, "description": f"{text}\n\nOpen in Extensyv: {link}",
                                     "start": {"dateTime": iso(start), "timeZone": "UTC"},
                                     "end": {"dateTime": iso(end), "timeZone": "UTC"},
                                     "attendees": [{"email": a} for a in attendees],
-                                    "source": {"title": "Meenoe", "url": link},
+                                    "source": {"title": "Extensyv", "url": link},
                                     "conferenceData": {"createRequest": {
                                         "requestId": uuid.uuid4().hex,
                                         "conferenceSolutionKey": {"type": "hangoutsMeet"}}}})
             return {"event_id": body["id"], "url": body.get("htmlLink")}
         fmt = "%Y-%m-%dT%H:%M:%S"
         content = "".join(f"<p>{html.escape(line)}</p>" for line in text.splitlines() if line.strip())
-        content += f'<p><a href="{html.escape(link)}">Open in Meenoe</a></p>'
+        content += f'<p><a href="{html.escape(link)}">Open in Extensyv</a></p>'
         body = await call("microsoft", "POST", f"{st.microsoft_graph_url}/me/events", token=self.token,
                           json={"subject": title, "body": {"contentType": "HTML", "content": content},
                                 "start": {"dateTime": start.astimezone(timezone.utc).strftime(fmt), "timeZone": "UTC"},
@@ -218,7 +218,7 @@ def has_agenda(text: str) -> bool:
 
 
 def score(ev: dict[str, Any], org_domains: set[str]) -> dict[str, Any]:
-    """0-100: how well this meeting suits an asynchronous Meenoe, with the reasons that moved the score."""
+    """0-100: how well this meeting suits an asynchronous Extensyv, with the reasons that moved the score."""
     title = ev["title"].lower()
     minutes = int((ev["end"] - ev["start"]).total_seconds() // 60) if ev.get("end") else 0
     n = len(ev["attendees"])
@@ -254,7 +254,7 @@ def score(ev: dict[str, Any], org_domains: set[str]) -> dict[str, Any]:
         points -= 10
         reasons.append(f"{len(external)} external guest(s)")
     value = max(0, min(100, points))
-    return {"score": value, "could_be_meenoe": value >= THRESHOLD, "reasons": reasons,
+    return {"score": value, "could_be_extensyv": value >= THRESHOLD, "reasons": reasons,
             "reason": "; ".join(reasons) or "no signals", "minutes": minutes}
 
 
@@ -272,7 +272,7 @@ STATUS_WORDS = re.compile(r"stand[- ]?up|\bsync\b|status|weekly|daily|check[- ]?
 
 
 def suggest_format(ev: dict[str, Any]) -> tuple[str, str]:
-    """The Meenoe format an invite looks like, with the reason: retro, brainstorm, alignment (kickoffs), learning (a training session or workshop), decision
+    """The Extensyv format an invite looks like, with the reason: retro, brainstorm, alignment (kickoffs), learning (a training session or workshop), decision
     (decide / approve / choose in the title or description), status (recurring standups and syncs), else decision."""
     title, text = ev.get("title", ""), f"{ev.get('title', '')}\n{ev.get('description', '')}"
     for fmt, pattern, why in FORMAT_RULES:
@@ -315,7 +315,7 @@ async def upcoming(s: Session, org_id: str, user_id: str, provider: str | None =
 
 async def convert(s: Session, org_id: str, user_id: str, provider: str, event_id: str,
                   fmt: str | None = None) -> dict[str, Any]:
-    """A draft Meenoe for the Setup screen. Invitees are attendees who are members of the organization."""
+    """A draft Extensyv for the Setup screen. Invitees are attendees who are members of the organization."""
     conn = personal_connection(s, org_id, user_id, provider)
     cal = await calendar_for(conn.id, conn.provider)
     ev = await cal.get_event(event_id)

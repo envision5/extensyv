@@ -18,7 +18,7 @@ branch_labels = None
 depends_on = None
 BYPASS = "current_setting('app.bypass_rls', true) = 'on'"
 TENANT = "current_setting('app.org_id', true)"
-APP_ROLE = os.environ.get("MEENOE_APP_DB_ROLE", "meenoe_app")
+APP_ROLE = os.environ.get("EXTENSYV_APP_DB_ROLE", "extensyv_app")
 def upgrade() -> None:
     op.create_table('reserved_entries',
     sa.Column('id', sqlmodel.sql.sqltypes.AutoString(), nullable=False),

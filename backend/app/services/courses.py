@@ -1,4 +1,4 @@
-"""Courses: lessons and an optional quiz that people of a Meenoe work through, with grading.
+"""Courses: lessons and an optional quiz that people of an Extensyv work through, with grading.
 Who does what
   owner     writes the course, publishes it (this freezes the content and hashes it), closes it, and may grade.
   graders   people the owner names; they grade free-text answers. Nobody grades their own attempt.
@@ -18,7 +18,7 @@ from sqlalchemy import update
 from sqlmodel import Session, select
 from .. import crypto
 from ..db import session_scope
-from ..models import QUESTION_TYPES, REVEAL_MODES, Course, CourseAttempt, CourseEnrollment, Meenoe
+from ..models import QUESTION_TYPES, REVEAL_MODES, Course, CourseAttempt, CourseEnrollment, Extensyv
 from ..orchestrator.authority import AuthorityError
 from ..util import iso, to_utc, utcnow
 from . import followups, ledger
@@ -144,7 +144,7 @@ def has_quiz(c: Course) -> bool:
     return bool(c.questions)
 # ----------------------------------------------------------------------------------------------- authority
 def _owner_of(s: Session, c: Course) -> str:
-    return s.get(Meenoe, c.meenoe_id).owner_id
+    return s.get(Extensyv, c.extensyv_id).owner_id
 def _get(s: Session, course_id: str) -> Course:
     c = s.get(Course, course_id)
     if c is None:
@@ -154,14 +154,14 @@ def can_grade(s: Session, c: Course, user_id: str) -> bool:
     return user_id == _owner_of(s, c) or user_id in c.graders
 def _require_owner(s: Session, c: Course, actor_id: str, action: str) -> None:
     if actor_id != _owner_of(s, c):
-        raise AuthorityError(actor_id, action, "only the owner of this Meenoe can do that")
+        raise AuthorityError(actor_id, action, "only the owner of this Extensyv can do that")
 # ----------------------------------------------------------------------------------------------- authoring
-def create(s: Session, *, meenoe_id: str, actor_id: str, title: str, summary: str = "", modules: list | None = None,
+def create(s: Session, *, extensyv_id: str, actor_id: str, title: str, summary: str = "", modules: list | None = None,
            questions: list | None = None, pass_percent: int = 70, max_attempts: int = 3, require_modules: bool = True,
            reveal: str = "after_pass", learners: list[str] | None = None, graders: list[str] | None = None,
            due_at: datetime | None = None, flow_step_id: str | None = None) -> Course:
-    m = followups.for_owner(s, meenoe_id, actor_id, "create_course")
-    c = Course(org_id=m.org_id, meenoe_id=m.id, flow_step_id=flow_step_id, created_by=actor_id,
+    m = followups.for_owner(s, extensyv_id, actor_id, "create_course")
+    c = Course(org_id=m.org_id, extensyv_id=m.id, flow_step_id=flow_step_id, created_by=actor_id,
                title=followups.clean_text(title, "title", 200, required=True),
                summary=followups.clean_text(summary, "summary", 4000))
     _apply(s, m, c, modules=modules or [], questions=questions or [], pass_percent=pass_percent,
@@ -175,7 +175,7 @@ def create(s: Session, *, meenoe_id: str, actor_id: str, title: str, summary: st
         "flow_step_id": flow_step_id, "title": crypto.seal(actor_id, c.title)})
     followups.changed("course", c.id, m.id, flow_step_id, event="created")
     return c
-def _apply(s: Session, m: Meenoe, c: Course, **f: Any) -> None:
+def _apply(s: Session, m: Extensyv, c: Course, **f: Any) -> None:
     c.modules = norm_modules(f["modules"])
     c.questions = norm_questions(f["questions"])
     pp = f["pass_percent"]
@@ -199,7 +199,7 @@ def update_draft(s: Session, course_id: str, actor_id: str, **changes: Any) -> C
     _require_owner(s, c, actor_id, "edit_course")
     if c.status != "draft":
         raise Conflict("A published course cannot be edited: close it and make a new one")
-    m = s.get(Meenoe, c.meenoe_id)
+    m = s.get(Extensyv, c.extensyv_id)
     allowed = {"title", "summary", "modules", "questions", "pass_percent", "max_attempts", "require_modules", "reveal",
                "learners", "graders", "due_at"}
     unknown = set(changes) - allowed
@@ -215,7 +215,7 @@ def update_draft(s: Session, course_id: str, actor_id: str, **changes: Any) -> C
     _apply(s, m, c, **{**current, **{k: v for k, v in changes.items() if k in current}})
     s.add(c)
     s.commit()
-    followups.changed("course", c.id, c.meenoe_id, c.flow_step_id, event="edited")
+    followups.changed("course", c.id, c.extensyv_id, c.flow_step_id, event="edited")
     return c
 def accept_suggested(s: Session, course_id: str, actor_id: str, ids: list[str]) -> Course:
     """Move questions an agent drafted into the course. The owner reads each one before it counts."""
@@ -239,8 +239,8 @@ def accept_suggested(s: Session, course_id: str, actor_id: str, ids: list[str]) 
     c.updated_at = utcnow()
     s.add(c)
     s.commit()
-    ledger.record(c.meenoe_id, "course_questions_accepted", actor_id, {"course_id": c.id, "count": len(picked)})
-    followups.changed("course", c.id, c.meenoe_id, c.flow_step_id, event="edited")
+    ledger.record(c.extensyv_id, "course_questions_accepted", actor_id, {"course_id": c.id, "count": len(picked)})
+    followups.changed("course", c.id, c.extensyv_id, c.flow_step_id, event="edited")
     return c
 def discard_suggested(s: Session, course_id: str, actor_id: str, ids: list[str] | None = None) -> Course:
     c = _get(s, course_id)
@@ -252,7 +252,7 @@ def discard_suggested(s: Session, course_id: str, actor_id: str, ids: list[str] 
 def publish(s: Session, course_id: str, actor_id: str) -> Course:
     c = _get(s, course_id)
     _require_owner(s, c, actor_id, "publish_course")
-    m = followups.get_meenoe(s, c.meenoe_id)
+    m = followups.get_extensyv(s, c.extensyv_id)
     followups.require_actionable(m)
     if c.status != "draft":
         raise Conflict("This course is already published")
@@ -268,16 +268,16 @@ def publish(s: Session, course_id: str, actor_id: str) -> Course:
     c.status, c.published_at, c.updated_at, c.suggested_questions = "published", utcnow(), utcnow(), []
     s.add(c)
     for uid in c.learners:
-        s.add(CourseEnrollment(org_id=c.org_id, meenoe_id=c.meenoe_id, course_id=c.id, user_id=uid))
+        s.add(CourseEnrollment(org_id=c.org_id, extensyv_id=c.extensyv_id, course_id=c.id, user_id=uid))
     s.commit()
-    ledger.record(c.meenoe_id, "course_published", actor_id, {
+    ledger.record(c.extensyv_id, "course_published", actor_id, {
         "course_id": c.id, "content_hash": c.content_hash, "learners": c.learners, "graders": c.graders,
         "modules": len(c.modules), "questions": len(c.questions), "pass_percent": c.pass_percent,
         "max_attempts": c.max_attempts, "reveal": c.reveal, "due_at": iso(c.due_at), "flow_step_id": c.flow_step_id,
         "title": crypto.seal(actor_id, c.title)})
     followups.tell(s, m, [u for u in c.learners if u != actor_id], f"A course for you: {c.title}",
                    f"You are asked to complete \"{c.title}\" in \"{m.title}\"." + (f" Due {iso(c.due_at)}." if c.due_at else ""))
-    followups.changed("course", c.id, c.meenoe_id, c.flow_step_id, event="published")
+    followups.changed("course", c.id, c.extensyv_id, c.flow_step_id, event="published")
     return c
 def create_published(s: Session, **kw: Any) -> Course:
     """Create and publish in one go (a flow step the owner accepted, or the learning format)."""
@@ -370,7 +370,7 @@ def submit(s: Session, course_id: str, user_id: str, answers: Any) -> CourseAtte
     clean = _check_answers(c, answers)
     auto = grade_choices(c, clean)
     needs = any(q["type"] == "short" for q in c.questions)
-    a = CourseAttempt(org_id=c.org_id, meenoe_id=c.meenoe_id, course_id=c.id, user_id=user_id,
+    a = CourseAttempt(org_id=c.org_id, extensyv_id=c.extensyv_id, course_id=c.id, user_id=user_id,
                       number=e.attempts_used + 1, answers=clean, auto=auto, max_points=max_points(c),
                       content_hash=c.content_hash, status="needs_grading" if needs else "graded")
     a.points = round(sum(v["points"] for v in auto.values()), 2)
@@ -380,11 +380,11 @@ def submit(s: Session, course_id: str, user_id: str, answers: Any) -> CourseAtte
     e.attempts_used += 1
     e.started_at = e.started_at or utcnow()
     s.commit()
-    ledger.record(c.meenoe_id, "course_attempt_submitted", user_id, {
+    ledger.record(c.extensyv_id, "course_attempt_submitted", user_id, {
         "course_id": c.id, "attempt_id": a.id, "number": a.number, "content_hash": c.content_hash,
         "status": a.status, **({"percent": a.percent, "passed": a.passed} if not needs else {})})
     _refresh(s, c, e)
-    followups.changed("course", c.id, c.meenoe_id, c.flow_step_id, event="attempt")
+    followups.changed("course", c.id, c.extensyv_id, c.flow_step_id, event="attempt")
     return a
 def _finalize(a: CourseAttempt, c: Course, grader_id: str | None) -> None:
     a.max_points = max_points(c)
@@ -429,14 +429,14 @@ def grade(s: Session, attempt_id: str, grader_id: str, grades: list[dict]) -> Co
     _finalize(a, c, grader_id)
     s.add(a)
     s.commit()
-    ledger.record(c.meenoe_id, "course_attempt_graded", grader_id, {
+    ledger.record(c.extensyv_id, "course_attempt_graded", grader_id, {
         "course_id": c.id, "attempt_id": a.id, "learner": a.user_id, "percent": a.percent, "passed": a.passed,
         "content_hash": a.content_hash,
         "feedback": {qid: crypto.seal(grader_id, g["feedback"]) for qid, g in given.items() if g["feedback"]},
         "suggestion_used": {qid: a.suggestions.get(qid, {}).get("points") == g["points"] for qid, g in given.items()}
         if a.suggestions else None})
     _refresh(s, c, _enrollment(s, c, a.user_id))
-    followups.changed("course", c.id, c.meenoe_id, c.flow_step_id, event="graded")
+    followups.changed("course", c.id, c.extensyv_id, c.flow_step_id, event="graded")
     return a
 async def suggest_grades(rt: "Runtime", attempt_id: str, grader_id: str) -> CourseAttempt:
     """Ask the model for points on the free-text answers. The answer is stored beside the attempt as a suggestion and
@@ -458,7 +458,7 @@ async def suggest_grades(rt: "Runtime", attempt_id: str, grader_id: str) -> Cour
         items = [{"question_id": q["id"], "prompt": q["prompt"], "rubric": q["rubric"], "model_answer": q["model_answer"],
                   "max_points": q["points"], "answer": str(a.answers.get(q["id"], ""))}
                  for q in c.questions if q["type"] == "short"]
-        ctx = format_engine.load_context(s, c.meenoe_id, rt)
+        ctx = format_engine.load_context(s, c.extensyv_id, rt)
         org_id = c.org_id
     with metering.for_org(org_id):
         out = await rt.stations.formats["grade"].run(GradeInput(items=items), ctx)
@@ -470,7 +470,7 @@ async def suggest_grades(rt: "Runtime", attempt_id: str, grader_id: str) -> Cour
         s.add(a)
         s.commit()
         s.refresh(a)
-    ledger.record(a.meenoe_id, "course_grade_suggested", "system", {
+    ledger.record(a.extensyv_id, "course_grade_suggested", "system", {
         "course_id": a.course_id, "attempt_id": a.id, "requested_by": grader_id, "questions": sorted(a.suggestions)})
     return a
 async def suggest_questions(rt: "Runtime", course_id: str, actor_id: str, count: int = 5) -> Course:
@@ -489,7 +489,7 @@ async def suggest_questions(rt: "Runtime", course_id: str, actor_id: str, count:
             raise Invalid("Write at least one module first: the questions come from the lessons")
         inp = QuizInput(modules=[{"id": m["id"], "title": m["title"], "body": m["body"]} for m in c.modules],
                         count=count, existing=[q["prompt"] for q in c.questions])
-        ctx = format_engine.load_context(s, c.meenoe_id, rt)
+        ctx = format_engine.load_context(s, c.extensyv_id, rt)
         org_id = c.org_id
     with metering.for_org(org_id):
         out = await rt.stations.formats["quiz"].run(inp, ctx)
@@ -511,9 +511,9 @@ async def suggest_questions(rt: "Runtime", course_id: str, actor_id: str, count:
         s.add(c)
         s.commit()
         s.refresh(c)
-    ledger.record(c.meenoe_id, "course_questions_suggested", "system", {
+    ledger.record(c.extensyv_id, "course_questions_suggested", "system", {
         "course_id": c.id, "requested_by": actor_id, "count": len(drafted)})
-    followups.changed("course", c.id, c.meenoe_id, c.flow_step_id, event="edited")
+    followups.changed("course", c.id, c.extensyv_id, c.flow_step_id, event="edited")
     return c
 # ----------------------------------------------------------------------------------------------- progress
 def _certificate(c: Course, e: CourseEnrollment, percent: float, attempt_id: str | None) -> dict:
@@ -562,15 +562,15 @@ def _refresh(s: Session, c: Course, e: CourseEnrollment) -> None:
     s.add(e)
     s.commit()
     if e.status != before and e.status in ("passed", "failed"):
-        ledger.record(c.meenoe_id, "course_learner_passed" if e.status == "passed" else "course_learner_failed", "system", {
+        ledger.record(c.extensyv_id, "course_learner_passed" if e.status == "passed" else "course_learner_failed", "system", {
             "course_id": c.id, "user_id": e.user_id, "percent": e.best_percent, "attempts": e.attempts_used,
             "content_hash": c.content_hash, **({"certificate": e.certificate.get("hash")} if e.certificate else {})})
         if e.status == "passed":
             from . import webhooks
             webhooks.emit(c.org_id, "course_completed", "Course completed", "A learner completed a course.",
-                          f"/meenoes/{c.meenoe_id}/followups", {"meenoe_id": c.meenoe_id, "course_id": c.id})
+                          f"/extensyvs/{c.extensyv_id}/followups", {"extensyv_id": c.extensyv_id, "course_id": c.id})
     if e.status != before:
-        followups.changed("course", c.id, c.meenoe_id, c.flow_step_id, event="progress")
+        followups.changed("course", c.id, c.extensyv_id, c.flow_step_id, event="progress")
 # ----------------------------------------------------------------------------------------------- closing
 def summary(s: Session, c: Course) -> dict[str, Any]:
     rows = list(s.exec(select(CourseEnrollment).where(CourseEnrollment.course_id == c.id)).all())
@@ -607,8 +607,8 @@ def close(s: Session, course_id: str, actor_id: str, reason: str = "owner") -> C
     s.commit()
     s.expire_all()
     c = _get(s, course_id)
-    ledger.record(c.meenoe_id, "course_closed", actor_id, {"course_id": c.id, "reason": reason, **summary(s, c)})
-    followups.changed("course", c.id, c.meenoe_id, c.flow_step_id, event="closed")
+    ledger.record(c.extensyv_id, "course_closed", actor_id, {"course_id": c.id, "reason": reason, **summary(s, c)})
+    followups.changed("course", c.id, c.extensyv_id, c.flow_step_id, event="closed")
     return c
 def cancel(s: Session, course_id: str, actor_id: str) -> Course:
     c = _get(s, course_id)
@@ -619,8 +619,8 @@ def cancel(s: Session, course_id: str, actor_id: str) -> Course:
     c.status, c.closed_at, c.updated_at = "cancelled", utcnow(), utcnow()
     s.add(c)
     s.commit()
-    ledger.record(c.meenoe_id, "course_cancelled", actor_id, {"course_id": c.id})
-    followups.changed("course", c.id, c.meenoe_id, c.flow_step_id, event="cancelled")
+    ledger.record(c.extensyv_id, "course_cancelled", actor_id, {"course_id": c.id})
+    followups.changed("course", c.id, c.extensyv_id, c.flow_step_id, event="cancelled")
     return c
 def close_due(now: datetime | None = None) -> int:
     """Scheduler duty: a course past its deadline closes once nothing waits for a grader."""
@@ -693,7 +693,7 @@ def out(s: Session, c: Course, viewer_id: str) -> dict[str, Any]:
     ids = set(c.learners) | set(c.graders) | {c.created_by}
     nm = followups.names(s, ids)
     data: dict[str, Any] = {
-        "id": c.id, "meenoe_id": c.meenoe_id, "flow_step_id": c.flow_step_id, "title": c.title, "summary": c.summary,
+        "id": c.id, "extensyv_id": c.extensyv_id, "flow_step_id": c.flow_step_id, "title": c.title, "summary": c.summary,
         "status": c.status, "pass_percent": c.pass_percent, "max_attempts": c.max_attempts,
         "require_modules": c.require_modules, "reveal": c.reveal, "due_at": iso(c.due_at),
         "published_at": iso(c.published_at), "closed_at": iso(c.closed_at), "content_hash": c.content_hash,
@@ -728,8 +728,8 @@ def _can_attempt(c: Course, e: CourseEnrollment) -> bool:
     if c.max_attempts and e.attempts_used >= c.max_attempts:
         return False
     return not c.require_modules or {m["id"] for m in c.modules} <= set(e.modules_done)
-def list_for(s: Session, meenoe_id: str) -> list[Course]:
-    return list(s.exec(select(Course).where(Course.meenoe_id == meenoe_id).order_by(Course.created_at)).all())
+def list_for(s: Session, extensyv_id: str) -> list[Course]:
+    return list(s.exec(select(Course).where(Course.extensyv_id == extensyv_id).order_by(Course.created_at)).all())
 def waiting_for(s: Session, org_id: str, user_id: str) -> list[tuple[Course, CourseEnrollment]]:
     """Courses I must still finish, and (as a grader) none: grading shows up through `grading_waiting`."""
     rows = s.exec(select(Course, CourseEnrollment).where(
@@ -752,4 +752,4 @@ def certificate_out(s: Session, c: Course, user_id: str) -> dict[str, Any]:
     return {"course_id": c.id, "title": c.title, "learner": nm.get(user_id, user_id), "issued_by": nm.get(c.created_by),
             "percent": e.certificate.get("percent"), "issued_at": e.certificate.get("issued_at"),
             "content_hash": c.content_hash, "hash": e.certificate["hash"], "valid": certificate_valid(c, e),
-            "meenoe_id": c.meenoe_id}
+            "extensyv_id": c.extensyv_id}

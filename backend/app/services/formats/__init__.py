@@ -69,7 +69,7 @@ FORMATS: dict[str, FormatSpec] = {s.name: s for s in [
     FormatSpec("conversation_prep", "Conversation prep (1:1, feedback, conflict)", "format",
                ("R0 private talking points", "R1 shared agenda"), ("prep",), "agenda", "agenda", "prep",
                ("kind", "topic"), ("POST /notes",),
-               "Meenoe prepares, people talk: private talking points, a neutral agenda, a 15-30 minute conversation."),
+               "Extensyv prepares, people talk: private talking points, a neutral agenda, a 15-30 minute conversation."),
 ]}
 DECISION_FORMATS = {n for n, s in FORMATS.items() if s.protocol == "decision"}
 
@@ -146,11 +146,11 @@ def _int(config: dict, key: str, low: int, high: int, default: int) -> int:
     return v
 def _learning_config(config: dict, objective: str) -> None:
     """Lessons and course settings. Quiz questions are not accepted here: this config is read by every participant's agent,
-    and the answer key must not be. Questions are added to the course once the Meenoe has started."""
+    and the answer key must not be. Questions are added to the course once the Extensyv has started."""
     from ..courses import norm_modules
     from ...models import REVEAL_MODES
     if "questions" in config:
-        raise Invalid("format_config.questions is not accepted: add quiz questions to the course after the Meenoe starts, "
+        raise Invalid("format_config.questions is not accepted: add quiz questions to the course after the Extensyv starts, "
                       "so they stay out of the agents' view")
     material = _text(config, "material", 40_000)
     modules = config.get("modules")
@@ -159,7 +159,7 @@ def _learning_config(config: dict, objective: str) -> None:
     config.pop("material", None)
     config["modules"] = norm_modules(modules or [])
     if not config["modules"]:
-        raise Invalid("format_config.modules (or material) is required for a learning Meenoe")
+        raise Invalid("format_config.modules (or material) is required for a learning Extensyv")
     config["pass_percent"] = _int(config, "pass_percent", 1, 100, 70)
     config["max_attempts"] = _int(config, "max_attempts", 0, 20, 3)
     config["quiz_size"] = _int(config, "quiz_size", 1, 10, 5)

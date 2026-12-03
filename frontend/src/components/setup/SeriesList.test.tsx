@@ -10,7 +10,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const row = (over: Partial<SeriesRow> = {}): SeriesRow => ({
   id: 's1', title: 'Weekly vendor review', owner_id: 'alice', describe: 'Every week on Monday at 09:00', next_start: '2030-01-07T09:00:00+00:00',
-  lead_hours: 24, active: true, last_meenoe_id: 'm9', last_error: null, format: 'decision', invitees: 2, decisions: 1,
+  lead_hours: 24, active: true, last_extensyv_id: 'm9', last_error: null, format: 'decision', invitees: 2, decisions: 1,
   rule: { freq: 'weekly', interval: 1, weekdays: [0], time: '09:00', tz: 'UTC' }, ...over,
 })
 let rows: SeriesRow[]
@@ -39,7 +39,7 @@ describe('SeriesList', () => {
     const item = await screen.findByTestId('series-s1')
     expect(item).toHaveTextContent('Every week on Monday at 09:00')
     expect(item).toHaveTextContent('24 hours before')
-    expect(item.querySelector('a')).toHaveAttribute('href', '/meenoes/m9')
+    expect(item.querySelector('a')).toHaveAttribute('href', '/extensyvs/m9')
   })
 
   it('pauses, resumes and skips', async () => {
@@ -58,7 +58,7 @@ describe('SeriesList', () => {
     await userEvent.click(await screen.findByTestId('series-remove-s1'))
     expect(calls('DELETE', '/series/s1')).toHaveLength(0)
     const confirm = screen.getByTestId('series-confirm-s1')
-    expect(confirm).toHaveTextContent('Existing Meenoes stay')
+    expect(confirm).toHaveTextContent('Existing Extensyvs stay')
     await userEvent.click(confirm)
     await waitFor(() => expect(calls('DELETE', '/series/s1')).toHaveLength(1))
     await waitFor(() => expect(screen.queryByTestId('series-list')).toBeNull())

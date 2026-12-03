@@ -5,10 +5,10 @@ import { usePollWhenOffline } from './live'
 
 /** Shared queries, so the sidebar, the top bar, Home and the Inbox read one cache. */
 
-export function useMeenoes() {
+export function useExtensyvs() {
   const me = useMe().data
   const poll = usePollWhenOffline()
-  return useQuery({ queryKey: ['meenoes', me?.user.id, me?.org.id], queryFn: api.meenoes, refetchInterval: poll, enabled: !!me })
+  return useQuery({ queryKey: ['extensyvs', me?.user.id, me?.org.id], queryFn: api.extensyvs, refetchInterval: poll, enabled: !!me })
 }
 
 export function usePendingCards() {

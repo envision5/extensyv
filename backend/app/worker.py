@@ -17,7 +17,7 @@ from .events import hub
 from .runtime import build_runtime, set_runtime
 from .security import configure_logging
 
-log = logging.getLogger("meenoe.worker")
+log = logging.getLogger("extensyv.worker")
 
 
 async def main() -> None:

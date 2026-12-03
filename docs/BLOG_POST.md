@@ -17,7 +17,7 @@ A meeting repeats because it cannot finish: the same people go round in circles,
 nobody keeps, and next week there is another one. The human input in a meeting is rarely the bottleneck. The
 *bunching* of it is. So the fix cannot be "make meetings better" — it has to be "run the meeting without the meeting".
 
-That is what **Meenoe** does. You set it up like a meeting — objective, agenda, constraints, invitees — and each invitee
+That is what **Extensyv** does. You set it up like a meeting — objective, agenda, constraints, invitees — and each invitee
 writes a **private mandate** for their own advocate agent: what they care about, what they will never agree to, when to
 escalate. The mandate never leaves them. The agents deliberate under a fixed protocol, and a human is pinged with
 exactly **one card**, and only when a decision actually needs a person.

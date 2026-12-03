@@ -55,7 +55,7 @@ export function configFromDraft(d: SetupDraft, blank: FormatConfigDraft): Format
   }
 }
 
-/** The rule a Meenoe starting at `start` suggests: every week on its weekday at its time, in the browser's zone. */
+/** The rule an Extensyv starting at `start` suggests: every week on its weekday at its time, in the browser's zone. */
 export function defaultRule(start: Date, tz: string): RecurrenceRule {
   const p = (n: number) => String(n).padStart(2, '0')
   return { freq: 'weekly', interval: 1, weekdays: [(start.getDay() + 6) % 7], time: `${p(start.getHours())}:${p(start.getMinutes())}`, tz }

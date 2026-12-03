@@ -22,7 +22,7 @@ MEENOE_TABLES = ["mandate", "decision", "card", "deliberationmessage", "commitme
 BYPASS = "current_setting('app.bypass_rls', true) = 'on'"
 TENANT = "current_setting('app.org_id', true)"
 # The role the API and workers connect as: no ownership, no DDL, so RLS applies to it. Migrations run as the owner.
-APP_ROLE = os.environ.get("MEENOE_APP_DB_ROLE", "meenoe_app")
+APP_ROLE = os.environ.get("EXTENSYV_APP_DB_ROLE", "extensyv_app")
 
 
 def _rls_up() -> None:

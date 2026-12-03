@@ -8,14 +8,14 @@ import pytest
 from sqlmodel import select
 
 from app.db import session_scope
-from app.demo_data import meenoe_payload
+from app.demo_data import extensyv_payload
 from app.models import (
     AuditEvent,
     DeliberationMessage,
     EmailOutbox,
     LedgerEvent,
     Mandate,
-    Meenoe,
+    Extensyv,
     Organization,
     User,
 )
@@ -30,31 +30,31 @@ SOON = datetime.now(timezone.utc) + timedelta(hours=1)
 
 @pytest.fixture
 def globex(client, people):
-    """A second tenant with its own owner, Zed, and one Meenoe."""
+    """A second tenant with its own owner, Zed, and one Extensyv."""
     with session_scope() as s:
         org = orgs.create_org(s, "Globex", slug="globex", org_id="globex-org")
         zed = orgs.ensure_user(s, "zed@globex.example", "Zed", user_id="zed")
         orgs.add_member(s, org.id, zed, role="owner")
-    r = client.post("/api/meenoes", headers=h("zed"),
+    r = client.post("/api/extensyvs", headers=h("zed"),
                     json={"title": "Globex secret", "start_time": SOON.isoformat()})
     assert r.status_code == 201, r.text
-    return {"org_id": org.id, "meenoe_id": r.json()["id"]}
+    return {"org_id": org.id, "extensyv_id": r.json()["id"]}
 
 
 # ----------------------------------------------------------------------------------------------- tenancy
 def test_tenants_cannot_see_each_other(client, demo, globex):
-    gid, aid = globex["meenoe_id"], demo["id"]
-    for path in (f"/api/meenoes/{gid}", f"/api/meenoes/{gid}/ledger", f"/api/meenoes/{gid}/decisions",
-                 f"/api/meenoes/{gid}/mandates/me"):
+    gid, aid = globex["extensyv_id"], demo["id"]
+    for path in (f"/api/extensyvs/{gid}", f"/api/extensyvs/{gid}/ledger", f"/api/extensyvs/{gid}/decisions",
+                 f"/api/extensyvs/{gid}/mandates/me"):
         assert client.get(path, headers=h("alice")).status_code == 404, path
         assert client.get(path, headers=h("dana")).status_code == 404, path  # Acme's auditor too
-    assert all(m["id"] != gid for m in client.get("/api/meenoes", headers=h("alice")).json())
+    assert all(m["id"] != gid for m in client.get("/api/extensyvs", headers=h("alice")).json())
     assert {u["id"] for u in client.get("/api/users", headers=h("alice")).json()} == {"alice", "bob", "carol", "dana"}
-    assert {e["meenoe_id"] for e in client.get("/api/ledger", headers=h("zed")).json()} == {gid}
+    assert {e["extensyv_id"] for e in client.get("/api/ledger", headers=h("zed")).json()} == {gid}
     # cross-tenant invitations are refused
-    r = client.post(f"/api/meenoes/{aid}/invite", headers=h("alice"), json={"user_id": "zed"})
+    r = client.post(f"/api/extensyvs/{aid}/invite", headers=h("alice"), json={"user_id": "zed"})
     assert r.status_code == 422
-    r = client.post("/api/meenoes", headers=h("zed"), json={"title": "x", "start_time": SOON.isoformat(),
+    r = client.post("/api/extensyvs", headers=h("zed"), json={"title": "x", "start_time": SOON.isoformat(),
                                                             "invitees": [{"user_id": "alice"}]})
     assert r.status_code == 422
     assert client.get(f"/api/decisions/{demo['decisions']['Acme renewal']['id']}", headers=h("zed")).status_code == 404
@@ -62,11 +62,11 @@ def test_tenants_cannot_see_each_other(client, demo, globex):
 
 def test_auditors_read_the_org_ledger_but_cannot_act(client, demo):
     mid = demo["id"]
-    assert client.get(f"/api/meenoes/{mid}/ledger", headers=h("dana")).status_code == 200
-    assert client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("dana")).json()["ok"]
-    assert {e["meenoe_id"] for e in client.get("/api/ledger", headers=h("dana")).json()} == {mid}
-    assert client.get(f"/api/meenoes/{mid}", headers=h("dana")).status_code == 404  # not a participant
-    assert client.post("/api/meenoes", headers=h("dana"),
+    assert client.get(f"/api/extensyvs/{mid}/ledger", headers=h("dana")).status_code == 200
+    assert client.get(f"/api/extensyvs/{mid}/ledger/verify", headers=h("dana")).json()["ok"]
+    assert {e["extensyv_id"] for e in client.get("/api/ledger", headers=h("dana")).json()} == {mid}
+    assert client.get(f"/api/extensyvs/{mid}", headers=h("dana")).status_code == 404  # not a participant
+    assert client.post("/api/extensyvs", headers=h("dana"),
                        json={"title": "x", "start_time": SOON.isoformat()}).status_code == 403
     assert client.get("/api/org/audit", headers=h("dana")).status_code == 200
     assert client.get("/api/org/members", headers=h("dana")).status_code == 403
@@ -192,32 +192,32 @@ def test_erasure_anonymises_a_person_but_keeps_the_ledger_valid(client, demo):
         assert all(m.content != "my private opinion" for m in s.exec(select(DeliberationMessage)).all())
         mandate = s.exec(select(Mandate).where(Mandate.user_id == "bob")).first()
         assert mandate.preferences == {} and mandate.rules == []
-    assert client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("alice")).json()["ok"]
+    assert client.get(f"/api/extensyvs/{mid}/ledger/verify", headers=h("alice")).json()["ok"]
     assert client.get("/api/me", headers=h("bob")).status_code == 401
 
 
 def test_personal_and_ledger_exports(client, demo):
     data = client.get("/api/me/export", headers=h("bob")).json()
     assert data["user"]["email"] == "bob@acme.example" and data["mandates"][0]["rules"]
-    exported = client.get(f"/api/meenoes/{demo['id']}/ledger/export", headers=h("dana")).json()
-    assert exported["verification"]["ok"] and exported["events"][0]["event_type"] == "meenoe_created"
+    exported = client.get(f"/api/extensyvs/{demo['id']}/ledger/export", headers=h("dana")).json()
+    assert exported["verification"]["ok"] and exported["events"][0]["event_type"] == "extensyv_created"
 
 
-def test_retention_purges_closed_meenoes_and_records_proof(client, demo):
+def test_retention_purges_closed_extensyvs_and_records_proof(client, demo):
     mid = demo["id"]
     with session_scope() as s:
         org = s.get(Organization, "acme-org")
         org.settings = {**org.settings, "retention_days": 30}
-        m = s.get(Meenoe, mid)
+        m = s.get(Extensyv, mid)
         m.status, m.created_at = "closed", utcnow() - timedelta(days=31)
         s.add(org)
         s.add(m)
         s.commit()
     assert privacy.run_retention() == 1
     with session_scope() as s:
-        assert s.get(Meenoe, mid) is None
-        assert not s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == mid)).all()
-        proof = s.exec(select(AuditEvent).where(AuditEvent.event_type == "meenoe_purged")).one()
+        assert s.get(Extensyv, mid) is None
+        assert not s.exec(select(LedgerEvent).where(LedgerEvent.extensyv_id == mid)).all()
+        proof = s.exec(select(AuditEvent).where(AuditEvent.event_type == "extensyv_purged")).one()
         assert proof.payload["ledger_head"] and proof.payload["ledger_ok"]
 
 
@@ -245,7 +245,7 @@ def test_usage_is_metered_per_organization(client, demo):
 # ----------------------------------------------------------------------------------------------- workers
 def test_job_claims_and_leases_are_exclusive(client, people):
     with session_scope() as s:
-        s.add(Meenoe(id="m-x", org_id="acme-org", owner_id="alice", title="x", start_time=SOON))
+        s.add(Extensyv(id="m-x", org_id="acme-org", owner_id="alice", title="x", start_time=SOON))
         s.commit()
     assert jobs.enqueue_iteration("d-1") and not jobs.enqueue_iteration("d-1")  # deduplicated
     a = jobs.claim("worker-a", lease_seconds=30)
@@ -292,11 +292,11 @@ def test_rate_limiter_counts_per_window():
 
 def test_health_ready_and_metrics(client):
     assert client.get("/health/ready").json()["checks"]["database"] == "ok"
-    assert b"meenoe_http_requests_total" in client.get("/metrics").content
+    assert b"extensyv_http_requests_total" in client.get("/metrics").content
 
 
-def test_meenoe_invitees_get_an_email(client, people):
-    client.post("/api/meenoes", headers=h("alice"), json=meenoe_payload(SOON, with_decisions=False))
+def test_extensyv_invitees_get_an_email(client, people):
+    client.post("/api/extensyvs", headers=h("alice"), json=extensyv_payload(SOON, with_decisions=False))
     with session_scope() as s:
         subjects = {(e.to_email, e.subject) for e in s.exec(select(EmailOutbox)).all()}
     assert ("bob@acme.example", "Set your mandate: Q4 Vendor Consolidation") in subjects

@@ -1,6 +1,6 @@
-# Meenoe
+# Extensyv
 
-**Meenoe is the evolution of the meeting.** A next-generation interaction engine where AI agents meet, deliberate and advocate for you, so you never sit through an unnecessary meeting again.
+**Extensyv is the evolution of the meeting.** A next-generation interaction engine where AI agents meet, deliberate and advocate for you, so you never sit through an unnecessary meeting again.
 
 You start by creating your agent. You hand it what makes you, you: your preferences, your interests, how you think, the choices you'd make, the mandate you're working under. It goes and meets everyone else's agents, and together they do the work. They argue your points. They test your opinions. They research, they push back, they find where you'd actually land.
 
@@ -8,13 +8,13 @@ Your agents do the meeting. The decisions stay yours.
 
 When a call has to be made, you get one card: short, uncluttered, every option on the table. Pick one. Object and add what the agent didn't know. Take over and deliberate it yourself. Or ask for the reasoning before you commit. Whatever you decide is written down alongside the card that produced it, in a record anyone can check.
 
-That's most of what we use meetings for. Decisions, brainstorming, retros, voting, updates, passing information along, assessments and evaluations, and the long tail of things nobody wanted to schedule in the first place. Meenoe replaces all of it.
+That's most of what we use meetings for. Decisions, brainstorming, retros, voting, updates, passing information along, assessments and evaluations, and the long tail of things nobody wanted to schedule in the first place. Extensyv replaces all of it.
 
 Cancel them. Get more done in less time, with a clearer head, and stop burning hours in rooms.
 
-Not every meeting, though. A party is still a party and you should go. Meenoe works where real work, planning and action live.
+Not every meeting, though. A party is still a party and you should go. Extensyv works where real work, planning and action live.
 
-Go ahead, then: cancel that meeting, and buy back your productivity and your time with Meenoe.
+Go ahead, then: cancel that meeting, and buy back your productivity and your time with Extensyv.
 
 ![Card](docs/screenshots/6-card-recommendation.png)
 
@@ -57,7 +57,7 @@ Without `-Demo`, `dev.ps1` keeps your data. `-NoSwarmChat` runs on SQLite only. 
 
 Development databases (SQLite) are created directly from the models at start-up, not by Alembic, so `alembic upgrade head` is for PostgreSQL and will fail on a dev SQLite file. `dev.ps1` does not use `--reload`: restart it (`-Stop`, then run it again) after changing backend code.
 
-Local runs use **development sign-in**: the login page lists the seeded people of *Acme Corp* (Alice, owner; Bob; Carol, legal; Dana, auditor) and signs you in with one click. It is switched on by `DEV_LOGIN_ENABLED=true` and refused in production, where sign-in is single sign-on only (see [Enterprise deployment](#enterprise-deployment)). A database created by v0.1 has no accounts: start once with `-Demo` (or delete `backend/meenoe.db`).
+Local runs use **development sign-in**: the login page lists the seeded people of *Acme Corp* (Alice, owner; Bob; Carol, legal; Dana, auditor) and signs you in with one click. It is switched on by `DEV_LOGIN_ENABLED=true` and refused in production, where sign-in is single sign-on only (see [Enterprise deployment](#enterprise-deployment)). A database created by v0.1 has no accounts: start once with `-Demo` (or delete `backend/extensyv.db`).
 
 | What | Where |
 |---|---|
@@ -67,7 +67,7 @@ Local runs use **development sign-in**: the login page lists the seeded people o
 
 ## Full-agent advocates
 
-Set `AGENT_ENGINE=harness` and each participant's advocate becomes a full agent: Meenoe's own tools over MCP (decision context, the principal's mandate, constraint checks, exact cost arithmetic, precedents), web search through a private SearXNG instance, page reading, subagents and memory across rounds. It runs on a fork of DeepSeek Harness built by `.\scripts\harness.ps1`. The Room shows what each agent did under "Show work", live while it works. Details: [docs/AGENTS.md](docs/AGENTS.md).
+Set `AGENT_ENGINE=harness` and each participant's advocate becomes a full agent: Extensyv's own tools over MCP (decision context, the principal's mandate, constraint checks, exact cost arithmetic, precedents), web search through a private SearXNG instance, page reading, subagents and memory across rounds. It runs on a fork of DeepSeek Harness built by `.\scripts\harness.ps1`. The Room shows what each agent did under "Show work", live while it works. Details: [docs/AGENTS.md](docs/AGENTS.md).
 
 ## Using a real model
 
@@ -88,7 +88,7 @@ Each station asks the model for JSON matching a pydantic schema, validates it, a
 
 `.\scripts\dev.ps1 -Demo` creates **Q4 Vendor Consolidation**: Alice (owner, decider), Bob (procurement), Carol (legal). Owner constraints: no commitment above $50k without Alice, contracts need legal sign-off, no term over 24 months. Alice's and Carol's mandates are locked; Bob's is filled in but not locked. The scheduled start is 10 hours away, so the scheduler does not lock Bob's mandate or start the run while you set up or film: the run begins when Alice presses **Start now**. (`python -m app.cli seed-demo --start-in-minutes N` changes this.)
 
-1. **Home / Meenoe**: show the constraints. They are enforced by the runtime, not by prompt.
+1. **Home / Extensyv**: show the constraints. They are enforced by the runtime, not by prompt.
 2. **Bob** (sign out from the user menu and sign in as Bob): *Set my mandate*, see "never approve >12 month terms", **Lock mandate**.
 3. **Alice**: **Start now** (or wait for the start time), open the **Room**. Agents reveal sealed positions together, then evidence, objections, revisions. Bob's agent blocks the 18-month Acme option on his red line.
 4. **Alice → Inbox**: the agents split, so she gets a *disagreement card* with both factions and the strongest objection. **Take over**, write "Push for 12 months + exit clause, not 18.", then in the Room **Hand back to agents**.
@@ -96,27 +96,27 @@ Each station asks the model for JSON matching a pydantic schema, validates it, a
 6. **Carol → Room**: **Sign off as legal**.
 7. **Alice → Inbox → Object**: "12 months or walk." The agents deliberate again and a revised card comes back. **Approve.**
 8. **Ledger → Decision made**: the card exactly as Alice saw it, her note, the sign-off. **Verify chain** proves nothing was edited.
-9. **Activities**: the polls, the course and the document to sign. `python -m app.cli seed-activities` (in `backend/`, once the Meenoe has started) fills the tab with a closed poll — *Price won · 66.7%* — a poll still waiting for a vote, a course Bob has passed with a certificate, and a redline summary Bob has signed and Carol has not. A poll never closes the decision: it tells the room what people believe before the agents write the card.
+9. **Activities**: the polls, the course and the document to sign. `python -m app.cli seed-activities` (in `backend/`, once the Extensyv has started) fills the tab with a closed poll — *Price won · 66.7%* — a poll still waiting for a vote, a course Bob has passed with a certificate, and a redline summary Bob has signed and Carol has not. A poll never closes the decision: it tells the room what people believe before the agents write the card.
 
 Also try: *Freeze* an agent in the Room, post guidance in the composer mid-run, or open the SwarmChat viewer to see the same thread there. Set `STEP_DELAY_SECONDS=2` in `backend/.env` for a slower, more watchable run.
 
 The **three-minute video** for the submission is a different cut of the same thing: the state is prepared first and then filmed, so nothing waits on screen. Shot list, on-screen text and the preparation steps are in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md). The **blog post** for the submission is drafted in [docs/BLOG_POST.md](docs/BLOG_POST.md): title, body and tags, ready to paste. The **paste-ready submission text** and the pre-submit checklist are in [docs/SUBMISSION.md](docs/SUBMISSION.md).
 
 ## The ghost
-Meenoe has one ghost and it speaks in short, dry lines where nothing is wrong or something small went wrong. It never replaces the useful part: an error still shows the real message and a *Try again* button, and an empty state still names the next step.
+Extensyv has one ghost and it speaks in short, dry lines where nothing is wrong or something small went wrong. It never replaces the useful part: an error still shows the real message and a *Try again* button, and an empty state still names the next step.
 
 | Where | What you see |
 |---|---|
 | Home, Inbox, "Needs me" with nothing due | A ghost bobbing in the icon slot and a line such as *All quiet. Suspiciously quiet.* (the bob stops under `prefers-reduced-motion`) |
-| An address that does not exist | A 404 inside the app, with the sidebar: *Nothing here but a ghost*, the path you asked for, and links to Home and Meenoes |
-| The server cannot be reached | *Meenoe could not reach the server. It may have wandered off.* plus a hint chosen by the kind of failure: no network, not allowed (403), gone (404), server fault (5xx) |
+| An address that does not exist | A 404 inside the app, with the sidebar: *Nothing here but a ghost*, the path you asked for, and links to Home and Extensyvs |
+| The server cannot be reached | *Extensyv could not reach the server. It may have wandered off.* plus a hint chosen by the kind of failure: no network, not allowed (403), gone (404), server fault (5xx) |
 | A screen crashes | *Something went bump*: a full-page fallback that keeps the technical message in a collapsible block, with Reload and Go to Home. Recorded decisions and the ledger live on the server and are untouched |
 
 The strings are in `frontend/src/locales/{en,es}/common.json`; the classification of failures is `frontend/src/lib/errors.ts`, with tests in `lib/errors.test.ts` and `components/Ghosts.test.tsx`.
 
 ## Ask about this card
 
-A card is a decision, and a decision needs context. Every pending card in the Inbox carries **Ask about this card**: a conversation with Meenoe's clerk, an agent that reads the same record the card was written from and answers questions about it — the card exactly as it was shown, the deliberation turn by turn, the ledger, the documents the person may see, their own mandate, the owner's constraints, the exact cost arithmetic, and how the organization decided similar questions before. Answers cite what they rest on (`[discussion #47]`, `[ledger #34]`, `[doc: contract.pdf, chunk 3]`), and each answer lists what the clerk read to get there.
+A card is a decision, and a decision needs context. Every pending card in the Inbox carries **Ask about this card**: a conversation with Extensyv's clerk, an agent that reads the same record the card was written from and answers questions about it — the card exactly as it was shown, the deliberation turn by turn, the ledger, the documents the person may see, their own mandate, the owner's constraints, the exact cost arithmetic, and how the organization decided similar questions before. Answers cite what they rest on (`[discussion #47]`, `[ledger #34]`, `[doc: contract.pdf, chunk 3]`), and each answer lists what the clerk read to get there.
 
 The clerk cannot answer the card. Its tools are read-only by construction (`backend/app/inquiry/record.py`), so no question — and no text inside a document or a transcript — can approve, object or take over. The conversation is the person's own: sealed with their key like prep, invisible to the owner and to auditors, and deleted with them. With `AGENT_ENGINE=harness` the clerk runs on the same forked DeepSeek Harness and MCP tool server as the advocate agents (it also has `get_card` and `get_ledger`); otherwise an in-process tool loop answers, and with the offline mock it answers from the record deterministically, so the feature works with no model at all.
 
@@ -135,12 +135,12 @@ backend/app/
 frontend/         Vite + React + TS + Tailwind, TanStack Query, WebSocket
 ```
 
-- **The orchestrator is separate from the bus.** It owns decision state in SQLite. SwarmChat gets a private channel per Meenoe and a thread per decision, with one SwarmChat user per human and per agent. If SwarmChat is down, deliberation continues and the adapter retries later.
+- **The orchestrator is separate from the bus.** It owns decision state in SQLite. SwarmChat gets a private channel per Extensyv and a thread per decision, with one SwarmChat user per human and per agent. If SwarmChat is down, deliberation continues and the adapter retries later.
 - **Constraints are code.** `max_amount`, `max_term_months`, `approval_above`, `required_signoff`. They are checked at decision creation, on every agent amendment (before admission), and at commit. Rejections are ledgered and appear in the room.
 - **Authority is per decision.** Only the decider's own card response (or direct decision after a takeover) closes it. A consulted agent cannot amend options; an informed participant's agent stays silent.
 - **The card's objection cannot be dropped.** `CardInput` requires an `ObjectionOutput` from a separate `ObjectionStation` call, and `CardStation` overwrites `strongest_objection` with the objector's text whatever the synthesizer wrote.
 - **Swapping a station** means replacing a field on `agents.Stations`. Nothing in `orchestrator/` or `api/` changes. `tests/test_units.py::test_stations_are_swappable` shows it.
-- **Ledger** rows are hash-chained per Meenoe. The ORM refuses updates and deletes; a raw SQL edit or a deleted row is caught by `/ledger/verify`. Each chain's length and head hash are also recorded with a keyed MAC in the same transaction as every append, so deleting the *newest* events (which leaves a self-consistent chain) is caught too, and so is deleting the head record along with them. Both gaps were found by adversarial review of this project and closed under [`.kiro/specs/ledger-head-anchoring`](.kiro/specs/ledger-head-anchoring).
+- **Ledger** rows are hash-chained per Extensyv. The ORM refuses updates and deletes; a raw SQL edit or a deleted row is caught by `/ledger/verify`. Each chain's length and head hash are also recorded with a keyed MAC in the same transaction as every append, so deleting the *newest* events (which leaves a self-consistent chain) is caught too, and so is deleting the head record along with them. Both gaps were found by adversarial review of this project and closed under [`.kiro/specs/ledger-head-anchoring`](.kiro/specs/ledger-head-anchoring).
 - **A split card says so.** When the agents do not converge, the card reads "No consensus" and shows each faction. The runtime sets that, whatever the model wrote.
 
 ### Where this differs from the guide
@@ -152,10 +152,10 @@ frontend/         Vite + React + TS + Tailwind, TanStack Query, WebSocket
 - **Demo script**: the guide's step 5 and 6 contradict each other (an 18-month card after asking for 12). The flow above is the coherent version.
 - **Message field** is `meta` in the database (`metadata` is reserved by SQLAlchemy); the API still returns it as `metadata`.
 - **Mandates are private**: you see only your own mandate's content. Others see authority and lock status.
-- **Scheduler**: at `start_time` it locks any mandate still open (agents run on defaults) and starts the Meenoe. Decisions past their deadline become `failed`.
+- **Scheduler**: at `start_time` it locks any mandate still open (agents run on defaults) and starts the Extensyv. Decisions past their deadline become `failed`.
 
 ## Teaching, voting and signing
-A Meenoe can teach or inform, and its owner can ask the group to do things that people, not agents, do. They live in the **Activities** tab of a Meenoe and can also be steps of the follow-through flow (`poll`, `course`, `signature`).
+An Extensyv can teach or inform, and its owner can ask the group to do things that people, not agents, do. They live in the **Activities** tab of an Extensyv and can also be steps of the follow-through flow (`poll`, `course`, `signature`).
 - **Learning** is a meeting format. The owner supplies lessons; each learner's agent reads them against that person's mandate and raises questions; a neutral agent can draft quiz questions from the lessons. The owner reads and accepts the questions, publishes the course (which freezes it), and approves the results when it is over. Agents never see the quiz or its answers.
 - **Courses and grading.** Lessons, an optional quiz (one right answer, several, true or false, written), a pass mark, attempts, a deadline, and a rule for when the answer key opens. Choice questions are graded by code; written answers are graded by the owner or a grader the owner names, never by the person who wrote them. An agent can suggest points on request. A learner who passes gets a certificate with a seal anyone with access can check.
 - **Polls.** One choice, several, or yes and no; plurality, majority, unanimous or a share of the votes; quorum; open or secret ballots; a deadline. Ties are reported as ties. A poll informs and never decides a decision.
@@ -163,7 +163,7 @@ A Meenoe can teach or inform, and its owner can ask the group to do things that 
 See `docs/SECURITY.md` for what each one guarantees.
 ## Enterprise deployment
 
-Meenoe 1.0 is a multi-tenant SaaS: organizations with owners, admins, members and auditors; single sign-on through
+Extensyv 1.0 is a multi-tenant SaaS: organizations with owners, admins, members and auditors; single sign-on through
 any OpenID Connect provider (the reference stack uses Keycloak Organizations, which federates each customer's own
 SAML or OIDC IdP); SCIM 2.0 provisioning; a hash-chained security audit log next to the decision ledger; erasure,
 export and retention; per-organization LLM budgets; PostgreSQL with Alembic migrations; stateless API replicas and
@@ -191,7 +191,7 @@ make test-pg                                              # the backend suite ag
 ```
 
 On Windows, the PostgreSQL run is: start `postgres:17-alpine` and `redis:7-alpine` containers, then set
-`MEENOE_TEST_DB_URL=postgresql://...` and `MEENOE_TEST_REDIS_URL=redis://...` before `pytest`. Those runs add
+`EXTENSYV_TEST_DB_URL=postgresql://...` and `EXTENSYV_TEST_REDIS_URL=redis://...` before `pytest`. Those runs add
 concurrency tests (parallel ledger appends, competing job claims) and cross-replica WebSocket fan-out.
 CI (`.github/workflows/ci.yml`) runs all of it plus migration drift checks, dependency audits and an image scan.
 
@@ -213,8 +213,8 @@ The Playwright run needs `npx playwright install chromium` once, uses its own da
 - Knowledge: uploaded documents (txt, md, csv, json, html, pdf, docx, xlsx, up to `KNOWLEDGE_MAX_BYTES`) are
   searched by keyword, not embeddings. Agents can ask their person a question (check-ins); late answers arrive
   as a directive in the next round.
-- Guests are limited to the Meenoes they hold a live grant for and are never deciders, approvers or veto holders.
+- Guests are limited to the Extensyvs they hold a live grant for and are never deciders, approvers or veto holders.
 - Trust: people rate how well their agent represented them and agents read their own track record; there is no
   automatic calibration of agents from these ratings.
 - Integrations (calendar, chat, trackers, files) are implemented and tested against fake providers. They have not been exercised against live Google, Microsoft, Slack or tracker accounts.
-- The recorded chain head stops tampering by someone who can write to the database but does not hold the encryption keys. Someone with both, or someone who removes every trace at once (the organization, all Meenoes, ledgers, the audit chain and the heads), is outside what the database can detect about itself; pin the `head` and `length` that `verify` returns in a system the database administrator does not control. Removing one chain, or the whole audit chain, is detected, because each Meenoe is registered in the audit chain at creation.
+- The recorded chain head stops tampering by someone who can write to the database but does not hold the encryption keys. Someone with both, or someone who removes every trace at once (the organization, all Extensyvs, ledgers, the audit chain and the heads), is outside what the database can detect about itself; pin the `head` and `length` that `verify` returns in a system the database administrator does not control. Removing one chain, or the whole audit chain, is detected, because each Extensyv is registered in the audit chain at creation.

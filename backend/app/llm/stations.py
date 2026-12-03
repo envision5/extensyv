@@ -15,7 +15,7 @@ GROUPS: tuple[Group, ...] = (
     # steps of the other meeting formats (brainstorm, status, prioritization, alignment, retro, conversation prep, learning)
     Group("formats", ("ideas", "critique", "cluster", "status", "digest", "scores", "briefing", "retro", "themes", "prep", "agenda", "study", "quiz", "grade")),
     # helpers that talk to a person: setup, prep, follow-through, suggestions
-    Group("assistants", ("meenoe_setup", "prep_plan", "prep_chat", "prep_readback", "flow_proposer", "flow_draft", "trust")),
+    Group("assistants", ("extensyv_setup", "prep_plan", "prep_chat", "prep_readback", "flow_proposer", "flow_draft", "trust")),
     # models that check something and say yes or no: owner rules in words, reserved actions
     Group("judges", ("judge", "reserved_judge")),
 )

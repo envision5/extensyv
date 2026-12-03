@@ -24,7 +24,7 @@ depends_on = None
 TABLES = ["flow_templates", "flows", "flow_steps"]
 BYPASS = "current_setting('app.bypass_rls', true) = 'on'"
 TENANT = "current_setting('app.org_id', true)"
-APP_ROLE = os.environ.get("MEENOE_APP_DB_ROLE", "meenoe_app")
+APP_ROLE = os.environ.get("EXTENSYV_APP_DB_ROLE", "extensyv_app")
 
 
 def _rls_up() -> None:

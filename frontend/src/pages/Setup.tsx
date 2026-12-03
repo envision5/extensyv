@@ -134,7 +134,7 @@ function ConstraintEditor({ value, onChange, users, me }: {
   )
 }
 
-/** A stepwise form: format first, then the Meenoe one step at a time (lib/wizard.ts), with a live summary on the right and the
+/** A stepwise form: format first, then the Extensyv one step at a time (lib/wizard.ts), with a live summary on the right and the
  * create button on the last step. A step opens only when the ones before it have what they require.
  * Opened from a calendar event, it arrives prefilled (location.state.draft). */
 export default function Setup() {
@@ -146,7 +146,7 @@ export default function Setup() {
   const draft = (useLocation().state as { draft?: CalendarDraft } | null)?.draft
   const users = useQuery({ queryKey: ['users'], queryFn: api.users })
   const formats = useQuery({ queryKey: ['formats'], queryFn: api.formats, staleTime: 300_000, ...optional })
-  useBreadcrumbs([{ label: t('nav.meenoes'), to: '/meenoes' }, { label: t('setup.title') }])
+  useBreadcrumbs([{ label: t('nav.extensyvs'), to: '/extensyvs' }, { label: t('setup.title') }])
 
   const [step, setStep] = useState<StepKey>('format')
   const [seen, setSeen] = useState<ReadonlySet<StepKey>>(new Set<StepKey>(['format']))  // steps the person has opened: only those get a tick
@@ -179,7 +179,7 @@ export default function Setup() {
   const nameOf = (id: string) => users.data?.find((u) => u.id === id)?.name ?? id
   const people = participants.map((id) => ({ id, name: nameOf(id), informed: invitees[id] === 'informed' }))
 
-  /** What POST /api/meenoes takes. Templates and the first occurrence of a series are made from the same body. */
+  /** What POST /api/extensyvs takes. Templates and the first occurrence of a series are made from the same body. */
   const body = () => ({
     title: title.trim(), objective: objective.trim(), agenda: agenda.split('\n').map((s) => s.trim()).filter(Boolean),
     constraints: decisionFormat ? constraints : [], start_time: new Date(start).toISOString(), duration_minutes: duration,
@@ -189,27 +189,27 @@ export default function Setup() {
     shadow: decisionFormat && shadow,
     agent_model_id: agentModel,
   })
-  const repeating = repeat && !(decisionFormat && shadow) ? repeat : null  // a shadow Meenoe does not come back
+  const repeating = repeat && !(decisionFormat && shadow) ? repeat : null  // a shadow Extensyv does not come back
   const repeatError = repeating ? ruleError(repeating.rule, repeating.leadHours) : null
   const create = useMutation({
     mutationFn: async () => {
-      const m = await api.createMeenoe(body())
+      const m = await api.createExtensyv(body())
       const failed: string[] = []
       for (const email of guestEmails) {
         try { await api.inviteGuest(m.id, { email, authority_level: 'consulted' }) } catch { failed.push(email) }
       }
       let seriesFailed = false
-      if (repeating) {  // the series continues after this one: it starts from this Meenoe, so nothing is created twice
-        try { await api.createSeries({ meenoe_id: m.id, rule: repeating.rule, lead_hours: repeating.leadHours }) } catch { seriesFailed = true }
+      if (repeating) {  // the series continues after this one: it starts from this Extensyv, so nothing is created twice
+        try { await api.createSeries({ extensyv_id: m.id, rule: repeating.rule, lead_hours: repeating.leadHours }) } catch { seriesFailed = true }
       }
       return { m, failed, seriesFailed }
     },
     onSuccess: ({ m, failed, seriesFailed }) => {
-      qc.invalidateQueries({ queryKey: ['meenoes'] })
+      qc.invalidateQueries({ queryKey: ['extensyvs'] })
       qc.invalidateQueries({ queryKey: ['series'] })
       if (failed.length) toast(t('setup.guestsFailed', { emails: failed.join(', ') }), 'danger')
       if (seriesFailed) toast(t('setup.repeat.failed'), 'danger')
-      nav(`/meenoes/${m.id}`)
+      nav(`/extensyvs/${m.id}`)
     },
   })
   /** Fill the form from a draft. Suggested limits come in only when ticked; the owner still reads and edits everything. */
@@ -276,7 +276,7 @@ export default function Setup() {
       <PageHeader
         title={t('setup.title')}
         meta={<span>{t('setup.lead')}</span>}
-        actions={<ButtonLink to="/meenoes" variant="ghost">{t('common.cancel')}</ButtonLink>}
+        actions={<ButtonLink to="/extensyvs" variant="ghost">{t('common.cancel')}</ButtonLink>}
       />
       {draft && (
         <Notice tone="info" className="mb-4" icon>
@@ -369,7 +369,7 @@ export default function Setup() {
                   <li className="flex min-h-11 items-center gap-3 px-3 py-2 text-base">
                     <Avatar name={nameOf(me)} size="sm" />
                     <span className="flex-1 font-medium text-fg">{nameOf(me)}</span>
-                    <Badge dot={false}>{t('meenoe.owner')}</Badge>
+                    <Badge dot={false}>{t('extensyv.owner')}</Badge>
                   </li>
                   {directory.filter((u) => u.id !== me).map((u) => (
                     <li key={u.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-base">

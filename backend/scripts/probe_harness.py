@@ -1,4 +1,4 @@
-"""Probe the forked DeepSeek Harness runtime (profile `meenoe`) with the configured model, SearXNG and Meenoe MCP.
+"""Probe the forked DeepSeek Harness runtime (profile `extensyv`) with the configured model, SearXNG and Extensyv MCP.
 
     python scripts/probe_harness.py ["task"] [--mcp-url http://127.0.0.1:8000/mcp/ --mcp-token ...]
 
@@ -46,7 +46,7 @@ def main() -> int:
         if a.dump and m == "session.event":
             print("RAW", ev.get("type"), json.dumps(ev.get("data"), default=str)[:400])
 
-    runtime = engine.open(home=home, persona="You are a research assistant for a Meenoe probe.",
+    runtime = engine.open(home=home, persona="You are a research assistant for an Extensyv probe.",
                           mcp_url=a.mcp_url or None, mcp_token=a.mcp_token or None, on_raw=raw)
     try:
         result = runtime.ask(a.task, session_id="probe-1", on_step=on_step, timeout=300)

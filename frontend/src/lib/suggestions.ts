@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { TrustSuggestion } from '../types'
 
 // "Apply to my next mandate": the suggestion waits in this browser until the next mandate form picks it up.
-const KEY = 'meenoe-mandate-suggestions'
+const KEY = 'extensyv-mandate-suggestions'
 const subs = new Set<() => void>()
 let cache: TrustSuggestion[] | null = null
 

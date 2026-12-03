@@ -1,15 +1,15 @@
-# SearXNG for Meenoe's agents. Private: reachable only by the backend/worker network, never published.
+# SearXNG for Extensyv's agents. Private: reachable only by the backend/worker network, never published.
 # https://docs.searxng.org/admin/settings/index.html
 use_default_settings: true
 
 general:
-  instance_name: "meenoe-search"
+  instance_name: "extensyv-search"
   enable_metrics: false
 
 server:
   # Overridden by SEARXNG_SECRET in the environment.
   secret_key: "change-me"
-  limiter: false          # only our own agents call it; rate limits are enforced in Meenoe
+  limiter: false          # only our own agents call it; rate limits are enforced in Extensyv
   image_proxy: false
   public_instance: false
 

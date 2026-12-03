@@ -1,7 +1,7 @@
 {
-  "realm": "meenoe",
+  "realm": "extensyv",
   "enabled": true,
-  "displayName": "Meenoe",
+  "displayName": "Extensyv",
   "organizationsEnabled": true,
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
@@ -23,22 +23,22 @@
   "otpPolicyPeriod": 30,
   "clients": [
     {
-      "clientId": "meenoe-web",
-      "name": "Meenoe",
+      "clientId": "extensyv-web",
+      "name": "Extensyv",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
-      "secret": "${MEENOE_OIDC_CLIENT_SECRET}",
+      "secret": "${EXTENSYV_OIDC_CLIENT_SECRET}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["${MEENOE_PUBLIC_URL}/auth/callback"],
-      "webOrigins": ["${MEENOE_PUBLIC_URL}"],
+      "redirectUris": ["${EXTENSYV_PUBLIC_URL}/auth/callback"],
+      "webOrigins": ["${EXTENSYV_PUBLIC_URL}"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "${MEENOE_PUBLIC_URL}/login",
+        "post.logout.redirect.uris": "${EXTENSYV_PUBLIC_URL}/login",
         "frontchannel.logout": "false",
         "backchannel.logout.session.required": "true"
       },

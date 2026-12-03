@@ -21,7 +21,7 @@ import i18n, { LANGUAGES, setLanguage, useLang, type Lang } from '../../i18n'
 function isActive(item: NavItem, path: string): boolean {
   if (item.end) return path === item.to
   if (item.to === '/admin') return path.startsWith('/admin') && !path.startsWith('/admin/integrations')
-  if (item.to === '/meenoes') return path === '/meenoes' || (path.startsWith('/meenoes/'))
+  if (item.to === '/extensyvs') return path === '/extensyvs' || (path.startsWith('/extensyvs/'))
   return path === item.to || path.startsWith(`${item.to}/`)
 }
 
@@ -266,7 +266,7 @@ export default function Sidebar({ me, rail, mobileOpen, onClose, onShortcuts }: 
         )}
       >
         <div className={cn('flex h-12 shrink-0 items-center px-3', rail && 'lg:justify-center lg:px-2')}>
-          <Link to={me.membership.role === 'guest' ? '/meenoes' : '/'} aria-label={t('shell.home')} className="inline-flex h-8 items-center rounded-sm px-1">
+          <Link to={me.membership.role === 'guest' ? '/extensyvs' : '/'} aria-label={t('shell.home')} className="inline-flex h-8 items-center rounded-sm px-1">
             {rail ? <span className="hidden font-serif text-[20px] leading-none font-medium text-fg lg:inline">M</span> : null}
             <Wordmark size="sm" className={cn(rail && 'lg:hidden')} />
           </Link>

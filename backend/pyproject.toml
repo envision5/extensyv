@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "meenoe-backend"
+name = "extensyv-backend"
 version = "1.0.0"
-description = "Meenoe: async meeting replacement where agents deliberate and humans decide"
+description = "Extensyv: async meeting replacement where agents deliberate and humans decide"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 dependencies = [

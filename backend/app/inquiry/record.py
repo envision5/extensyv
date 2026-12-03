@@ -21,7 +21,7 @@ from sqlmodel import select
 from .. import crypto, tenancy
 from ..db import session_scope
 from ..models import (
-    ActionItem, Card, CheckIn, Commitment, Decision, DeliberationMessage, LedgerEvent, Mandate, Meenoe, Signoff, User,
+    ActionItem, Card, CheckIn, Commitment, Decision, DeliberationMessage, LedgerEvent, Mandate, Extensyv, Signoff, User,
 )
 from ..orchestrator import constraints
 from ..services import cards as cards_svc
@@ -39,7 +39,7 @@ class AskScope:
     """Who is asking, and about what. Fixed by the request; never by the model."""
 
     org_id: str
-    meenoe_id: str
+    extensyv_id: str
     decision_id: str
     card_id: str
     user_id: str
@@ -54,11 +54,11 @@ def _names(s, ids: set[str]) -> dict[str, str]:  # noqa: ANN001
     return {u.id: u.name for u in s.exec(select(User).where(User.id.in_(ids))).all()} if ids else {}
 
 
-def _load(s, scope: AskScope) -> tuple[Meenoe, Decision, Card]:  # noqa: ANN001
-    m, d, c = s.get(Meenoe, scope.meenoe_id), s.get(Decision, scope.decision_id), s.get(Card, scope.card_id)
+def _load(s, scope: AskScope) -> tuple[Extensyv, Decision, Card]:  # noqa: ANN001
+    m, d, c = s.get(Extensyv, scope.extensyv_id), s.get(Decision, scope.decision_id), s.get(Card, scope.card_id)
     if not m or not d or not c or m.org_id != scope.org_id:
         raise RecordError("this card is not on this record")
-    if d.meenoe_id != m.id or c.decision_id != d.id or c.meenoe_id != m.id:
+    if d.extensyv_id != m.id or c.decision_id != d.id or c.extensyv_id != m.id:
         raise RecordError("this card is not on this record")
     if c.user_id != scope.user_id:  # a card belongs to the person it was addressed to
         raise RecordError("this card is not yours")
@@ -118,7 +118,7 @@ def decision_view(scope: AskScope) -> dict[str, Any]:
         commitment = s.exec(select(Commitment).where(Commitment.decision_id == d.id)).first()
     return {
         "ref": "decision",
-        "meenoe": {"title": m.title, "objective": m.objective, "agenda": m.agenda, "status": m.status,
+        "extensyv": {"title": m.title, "objective": m.objective, "agenda": m.agenda, "status": m.status,
                    "effort": m.effort},
         "title": d.title,
         "description": d.description,
@@ -176,7 +176,7 @@ def ledger_view(scope: AskScope, event_type: str | None = None, limit: int = LED
     event_type = (event_type or "").strip() or None
     with tenancy.as_tenant(scope.org_id), session_scope() as s:
         _load(s, scope)
-        q = select(LedgerEvent).where(LedgerEvent.meenoe_id == scope.meenoe_id,
+        q = select(LedgerEvent).where(LedgerEvent.extensyv_id == scope.extensyv_id,
                                       LedgerEvent.decision_id == scope.decision_id)
         if event_type:
             q = q.where(LedgerEvent.event_type == event_type)
@@ -193,14 +193,14 @@ def ledger_view(scope: AskScope, event_type: str | None = None, limit: int = LED
 
 # ------------------------------------------------------------------------------------------------ documents
 def documents_view(scope: AskScope, query: str, limit: int = 5) -> dict[str, Any]:
-    """Search the company documents this person may see (this Meenoe's files, the library, their own)."""
+    """Search the company documents this person may see (this Extensyv's files, the library, their own)."""
     query = (query or "").strip()
     if not query:
         raise RecordError("a search needs a few words")
     with tenancy.as_tenant(scope.org_id), session_scope() as s:
         _load(s, scope)
         hits = knowledge.search(s, org_id=scope.org_id, user_id=scope.user_id, query=query,
-                                limit=max(1, min(int(limit or 5), 10)), meenoe_id=scope.meenoe_id, include_own=True)
+                                limit=max(1, min(int(limit or 5), 10)), extensyv_id=scope.extensyv_id, include_own=True)
     for h in hits:
         h["ref"] = f"doc: {h['filename']}, chunk {h['chunk']}"
     return {"ref": "documents", "query": query, "count": len(hits), "results": hits,
@@ -218,7 +218,7 @@ def read_document_view(scope: AskScope, document_id: str, start_chunk: int = 0,
             doc = knowledge.get_visible(s, scope.org_id, document_id, scope.user_id)
         except ServiceError as e:
             raise RecordError("that document is not on this record") from e
-        if not (doc.meenoe_id in (scope.meenoe_id, None) or doc.owner_id == scope.user_id):
+        if not (doc.extensyv_id in (scope.extensyv_id, None) or doc.owner_id == scope.user_id):
             raise RecordError("that document is not on this record")
         count = max(1, min(int(max_chunks or 3), 8))
         start = max(0, int(start_chunk or 0))
@@ -236,7 +236,7 @@ def mandate_view(scope: AskScope) -> dict[str, Any]:
     """The asker's own mandate, and who else is in the room (their authority, never their mandate text)."""
     with tenancy.as_tenant(scope.org_id), session_scope() as s:
         _, d, _ = _load(s, scope)
-        mandates = s.exec(select(Mandate).where(Mandate.meenoe_id == scope.meenoe_id)).all()
+        mandates = s.exec(select(Mandate).where(Mandate.extensyv_id == scope.extensyv_id)).all()
         names = _names(s, {x.user_id for x in mandates} | {d.decider_id})
         mine = next((x for x in mandates if x.user_id == scope.user_id), None)
     participants = []
@@ -261,9 +261,9 @@ def precedents_view(scope: AskScope, query: str, limit: int = 5) -> dict[str, An
     words = {w for w in re.findall(r"[a-z0-9]{3,}", (query or "").lower())}
     with tenancy.as_tenant(scope.org_id), session_scope() as s:
         _load(s, scope)
-        mine = set(s.exec(select(Mandate.meenoe_id).where(Mandate.user_id == scope.user_id)).all())
+        mine = set(s.exec(select(Mandate.extensyv_id).where(Mandate.user_id == scope.user_id)).all())
         rows = s.exec(select(Commitment, Decision).where(
-            Commitment.decision_id == Decision.id, Commitment.meenoe_id.in_(mine or {""}),
+            Commitment.decision_id == Decision.id, Commitment.extensyv_id.in_(mine or {""}),
             Decision.id != scope.decision_id)).all()
         found = []
         for c, d in rows:
@@ -377,7 +377,7 @@ TOOLS: dict[str, Tool] = {t.name: t for t in (
                    "payload. Filter by event_type.",
          _params(event_type=("string", "optional: e.g. decision_committed, card_delivered, objection_rejected"),
                  limit=("integer", "how many of the latest events, default 60")), ledger_view),
-    Tool("documents", "Search the company documents this person may see (this Meenoe's files, the organization "
+    Tool("documents", "Search the company documents this person may see (this Extensyv's files, the organization "
                       "library, their own files) for passages matching a few keywords.",
          _params(query=("string", "keywords: vendor, clause, term, price, ..."),
                  limit=("integer", "how many passages, default 5")), documents_view),

@@ -2,7 +2,7 @@ import type { AgentStation, AgentStep } from '../types'
 
 export interface LiveEvent {
   type: string
-  meenoe_id?: string
+  extensyv_id?: string
   decision_id?: string
   card_id?: string
   event_type?: string

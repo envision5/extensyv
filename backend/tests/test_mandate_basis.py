@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from sqlmodel import select
 from app.db import session_scope
-from app.demo_data import MANDATES, meenoe_payload
+from app.demo_data import MANDATES, extensyv_payload
 from app.measure import insights
 from app.models import LedgerEvent, Mandate
 from app.services import mandate_basis
@@ -16,7 +16,7 @@ from tests.conftest import h, wait_card
 
 
 def _m(**kw) -> Mandate:
-    return Mandate(meenoe_id="m", user_id="u", **kw)
+    return Mandate(extensyv_id="m", user_id="u", **kw)
 
 
 def test_the_three_states_are_checkable_facts_not_a_judgement_of_quality():
@@ -31,13 +31,13 @@ def test_the_three_states_are_checkable_facts_not_a_judgement_of_quality():
 def test_an_agent_that_sat_the_deliberation_out_is_not_reported_as_running_on_defaults(client, people):
     """Bob never wrote a mandate and froze his agent, so it did not run. The card must not say it ran without one."""
     start = datetime.now(timezone.utc) + timedelta(hours=1)
-    mid = client.post("/api/meenoes", json=meenoe_payload(start), headers=h("alice")).json()["id"]
+    mid = client.post("/api/extensyvs", json=extensyv_payload(start), headers=h("alice")).json()["id"]
     for uid in ("alice", "carol"):
-        assert client.put(f"/api/meenoes/{mid}/mandates/me", json=MANDATES[uid], headers=h(uid)).status_code == 200
-    assert client.post(f"/api/meenoes/{mid}/lock", headers=h("alice")).status_code == 200
-    assert client.post(f"/api/meenoes/{mid}/agents/bob/freeze", headers=h("bob")).status_code == 200
-    assert client.post(f"/api/meenoes/{mid}/start", headers=h("alice")).status_code == 200
-    decision = client.get(f"/api/meenoes/{mid}/decisions", headers=h("alice")).json()[0]
+        assert client.put(f"/api/extensyvs/{mid}/mandates/me", json=MANDATES[uid], headers=h(uid)).status_code == 200
+    assert client.post(f"/api/extensyvs/{mid}/lock", headers=h("alice")).status_code == 200
+    assert client.post(f"/api/extensyvs/{mid}/agents/bob/freeze", headers=h("bob")).status_code == 200
+    assert client.post(f"/api/extensyvs/{mid}/start", headers=h("alice")).status_code == 200
+    decision = client.get(f"/api/extensyvs/{mid}/decisions", headers=h("alice")).json()[0]
     payload = wait_card(client, "alice", decision["id"])["payload"]
     assert {p["user_id"] for p in payload["basis"]["people"]} == {"alice", "carol"}
     assert payload["basis"]["all_written"] is True
@@ -80,8 +80,8 @@ def test_only_agents_that_argued_are_counted(client, demo):
 
 def test_every_lock_event_has_the_same_shape_whoever_pressed_the_button(client, demo):
     mid = demo["id"]
-    assert client.post(f"/api/meenoes/{mid}/mandates/me/lock", headers=h("bob")).status_code == 200  # a person locks their own
-    assert client.post(f"/api/meenoes/{mid}/lock", headers=h("alice")).status_code == 200  # the owner locks the rest
+    assert client.post(f"/api/extensyvs/{mid}/mandates/me/lock", headers=h("bob")).status_code == 200  # a person locks their own
+    assert client.post(f"/api/extensyvs/{mid}/lock", headers=h("alice")).status_code == 200  # the owner locks the rest
     events = _events(mid, "mandate_locked")
     assert len(events) == 3
     for e in events:
@@ -91,17 +91,17 @@ def test_every_lock_event_has_the_same_shape_whoever_pressed_the_button(client, 
     assert by_user["alice"]["forced"] is False and by_user["carol"]["forced"] is True  # Alice pressed lock-all, Carol did not
 
 
-def _events(meenoe_id: str, kind: str) -> list[LedgerEvent]:
+def _events(extensyv_id: str, kind: str) -> list[LedgerEvent]:
     with session_scope() as s:
-        return list(s.exec(select(LedgerEvent).where(LedgerEvent.meenoe_id == meenoe_id, LedgerEvent.event_type == kind)
+        return list(s.exec(select(LedgerEvent).where(LedgerEvent.extensyv_id == extensyv_id, LedgerEvent.event_type == kind)
                            .order_by(LedgerEvent.seq)).all())
 
 
 def test_a_card_resting_on_written_mandates_says_all_were_written(client, demo):
     mid = demo["id"]
     for uid in ("alice", "bob", "carol"):
-        assert client.post(f"/api/meenoes/{mid}/mandates/me/lock", headers=h(uid)).status_code == 200
-    assert client.post(f"/api/meenoes/{mid}/start", headers=h("alice")).status_code == 200
+        assert client.post(f"/api/extensyvs/{mid}/mandates/me/lock", headers=h(uid)).status_code == 200
+    assert client.post(f"/api/extensyvs/{mid}/start", headers=h("alice")).status_code == 200
     card = wait_card(client, "alice", demo["decisions"]["Acme renewal"]["id"])
     basis = card["payload"]["basis"]
     assert basis["all_written"] is True and basis["written"] == basis["total"] == 3
@@ -118,11 +118,11 @@ def test_a_card_resting_on_written_mandates_says_all_were_written(client, demo):
 def test_a_default_position_is_on_the_card_and_in_the_record_even_when_the_owner_locks_everyone(client, people):
     """Lock all by the owner. Bob never wrote a mandate. Alice and Carol did, and Carol did not press the button."""
     start = datetime.now(timezone.utc) + timedelta(hours=1)
-    mid = client.post("/api/meenoes", json=meenoe_payload(start), headers=h("alice")).json()["id"]
+    mid = client.post("/api/extensyvs", json=extensyv_payload(start), headers=h("alice")).json()["id"]
     for uid in ("alice", "carol"):
-        assert client.put(f"/api/meenoes/{mid}/mandates/me", json=MANDATES[uid], headers=h(uid)).status_code == 200
-    assert client.post(f"/api/meenoes/{mid}/lock", headers=h("alice")).status_code == 200
-    assert client.post(f"/api/meenoes/{mid}/start", headers=h("alice")).status_code == 200
+        assert client.put(f"/api/extensyvs/{mid}/mandates/me", json=MANDATES[uid], headers=h(uid)).status_code == 200
+    assert client.post(f"/api/extensyvs/{mid}/lock", headers=h("alice")).status_code == 200
+    assert client.post(f"/api/extensyvs/{mid}/start", headers=h("alice")).status_code == 200
 
     # the record: every lock says what was locked, and "forced" means someone other than the person pressed it
     events = _events(mid, "mandate_locked")
@@ -133,7 +133,7 @@ def test_a_default_position_is_on_the_card_and_in_the_record_even_when_the_owner
     assert locks["alice"]["configured"] is True and locks["alice"]["has_content"] is True and locks["alice"]["forced"] is False
 
     # the card
-    decision = client.get(f"/api/meenoes/{mid}/decisions", headers=h("alice")).json()[0]
+    decision = client.get(f"/api/extensyvs/{mid}/decisions", headers=h("alice")).json()[0]
     card = wait_card(client, "alice", decision["id"])
     basis = card["payload"]["basis"]
     assert basis["all_written"] is False and basis["written"] == 2 and basis["total"] == 3

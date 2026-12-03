@@ -1,4 +1,4 @@
-/** The steps of the New Meenoe form, in order. Decision formats set constraints and decisions; the others fill in their own inputs. */
+/** The steps of the New Extensyv form, in order. Decision formats set constraints and decisions; the others fill in their own inputs. */
 export type StepKey = 'format' | 'basics' | 'constraints' | 'inputs' | 'people' | 'decisions' | 'options' | 'review'
 
 export const stepsFor = (decisionFormat: boolean): StepKey[] =>

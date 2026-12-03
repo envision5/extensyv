@@ -1,6 +1,6 @@
 {
   "title": "Cómo te localizamos",
-  "lead": "Meenoe solo te consulta cuando una decisión necesita a una persona. Elige dónde te localiza, en qué orden y cuánto espera.",
+  "lead": "Extensyv solo te consulta cuando una decisión necesita a una persona. Elige dónde te localiza, en qué orden y cuánto espera.",
   "channels": {
     "title": "Tus canales",
     "hint": "En la aplicación y por correo siempre funcionan. Añade otros para que te encuentren donde de verdad miras.",
@@ -44,7 +44,7 @@
   },
   "ladder": {
     "title": "Quién te localiza y en qué orden",
-    "hint": "Cuando algo te espera, Meenoe prueba el primer paso. Si no lo has mirado tras la espera, prueba el siguiente. Después del último, avisa a quien organiza.",
+    "hint": "Cuando algo te espera, Extensyv prueba el primer paso. Si no lo has mirado tras la espera, prueba el siguiente. Después del último, avisa a quien organiza.",
     "urgency": {
       "normal": "Vence en menos de un día",
       "high": "Vence en menos de dos horas",

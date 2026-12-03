@@ -37,15 +37,15 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
 
 - Append through `ledger.record` or `audit.record` only. They take the per-chain lock and update the chain head in
   the same transaction. Never insert `LedgerEvent` or `AuditEvent` rows directly outside tests.
-- Only `privacy.purge_meenoe` removes ledger rows, and it removes the chain head with them.
+- Only `privacy.purge_extensyv` removes ledger rows, and it removes the chain head with them.
 - `verify` must keep detecting six things: an edited row or a deleted middle row (`edited`), deleted newest rows
   (`truncated`), a removed head record (`unanchored`), rows added outside the app (`head_mismatch`), and a forged head
   (`anchor_invalid`). `tests/test_chain_heads.py` covers each, and a property test covers removal of any number of newest
   rows with and without the head. See `.kiro/specs/ledger-head-anchoring`.
-- Chains cannot vanish quietly. `create_meenoe` registers each Meenoe in the audit chain (`meenoe_created`) and
-  `purge_meenoe` records `meenoe_purged`. `ledger.verify` reports `missing` for a Meenoe with no ledger events; the audit
-  `verify` reports `meenoe_removed` (registered, gone, not purged) and `unregistered` (exists, never registered). New
-  code that creates or deletes Meenoes must go through those two functions.
+- Chains cannot vanish quietly. `create_extensyv` registers each Extensyv in the audit chain (`extensyv_created`) and
+  `purge_extensyv` records `extensyv_purged`. `ledger.verify` reports `missing` for an Extensyv with no ledger events; the audit
+  `verify` reports `extensyv_removed` (registered, gone, not purged) and `unregistered` (exists, never registered). New
+  code that creates or deletes Extensyvs must go through those two functions.
 - A chain with events and no head is an error, and an append to it is refused. Never make "no head" a soft state, and
   never anchor a chain as a side effect of an append. Anchoring is explicit: migration 0004, `init_db` on development
   databases, or `python -m app.cli anchor-chains`.
@@ -77,12 +77,12 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
   text the person saw (`tests/test_pings.py`). Voice is notify-only.
 - Prep (`app/prep`) writes a mandate only when the person confirms accepted fields, and never locks it (an AST test in
   `tests/test_prep.py`). The assistant's questions are neutral: a question that leans toward an option is refused in code.
-  Audio is never stored. Mail is read-only, previews only, opt-in per Meenoe, bodies never stored.
+  Audio is never stored. Mail is read-only, previews only, opt-in per Extensyv, bodies never stored.
 - Setup (`app/assistant`): a draft creates nothing. A suggested limit survives only if it quotes the owner's words and its numbers
   are in that quote. A conversation about a person is `conversation_prep` with no decisions whatever the model said. Only
   members who can deliberate can be invited. A series never copies, sets or locks a mandate, and creates each occurrence once
   (`tests/test_setup.py`, including a source test).
-- A shadow Meenoe (`meenoe.shadow`, set at creation and written to the ledger) is never acted on: no flow, no
+- A shadow Extensyv (`extensyv.shadow`, set at creation and written to the ledger) is never acted on: no flow, no
   `decision_made` webhook, no minutes returned, and it does not repeat. The real outcome is written once and never changed
   (no UPDATE grant), and says whether it was written before the card existed (`tests/test_measure.py`).
 - Insights by meeting type show counts only until a type has enough closed decisions (`insights_min_evidence`). Shadow runs
@@ -96,7 +96,7 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
   closes a decision. A tie is reported as a tie.
 - Demo content is content: the seeded poll, course and signature request are created through the same services as the
   product's, never by inserting rows (`app/demo_activities.py`, `python -m app.cli seed-activities`), so the demo ledger
-  holds the same events a real one does. A Meenoe that has not started refuses them like any other follow-up
+  holds the same events a real one does. An Extensyv that has not started refuses them like any other follow-up
   (`tests/test_demo_activities.py`).
 - The answer key never goes in `format_config`, an agent's context, the ledger or a flow screen (`step_out` drops `questions`). An
   agent may draft questions and suggest points; both are stored apart and count for nothing until a person accepts or grades.
@@ -108,7 +108,7 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
 - A `signature` flow step always carries `sign_document`, so it is never auto-accepted. It is a simple electronic signature; never
   describe it as a qualified one.
 - Only `complete_waiting` finishes a flow step that waits on a poll, course or signature request (one winner when two workers race).
-  Follow-ups are refused in a shadow Meenoe and before the Meenoe has started.## Order and time
+  Follow-ups are refused in a shadow Extensyv and before the Extensyv has started.## Order and time
 - `created_at` carries the order of things: the steps of a flow, the events of a ledger, every "what happened first" list.
   The clock (`app/util.py::utcnow`) never repeats a reading, because the system clock resolves in whole milliseconds and
   two rows written together would otherwise share a timestamp, leaving the order to the database. SQLite keeps rows in
@@ -129,7 +129,7 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
 - Migration 0002 sets `ALTER DEFAULT PRIVILEGES ... GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES`, so every table
   created afterwards inherits UPDATE from the application role. A GRANT only adds privileges: a table that must never
   change (the ledger, the audit log, a shadow comparison, a signature) needs an explicit
-  `REVOKE UPDATE ... FROM meenoe_app`, checked by
+  `REVOKE UPDATE ... FROM extensyv_app`, checked by
   `tests/test_rls.py::test_the_app_role_cannot_update_a_row_that_must_not_change`.
 - The clerk answers about a card and can never answer it. Every tool in `app/inquiry/record.py` is read-only and scoped to one
   person, one card, one decision: `tests/test_inquiry.py::test_the_record_tools_can_read_but_never_write` fails if the surface

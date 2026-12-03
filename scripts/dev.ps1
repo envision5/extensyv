@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Start Meenoe locally on Windows: SwarmChat (message bus), the backend API and the frontend.
+  Start Extensyv locally on Windows: SwarmChat (message bus), the backend API and the frontend.
 
 .EXAMPLE
   .\scripts\dev.ps1            # start everything, leave it running
@@ -19,7 +19,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 # One copy at a time. Two runs together stop each other's servers and start a second dev server on the same port.
-$once = New-Object System.Threading.Mutex($false, 'Global\MeenoeDevScript')
+$once = New-Object System.Threading.Mutex($false, 'Global\ExtensyvDevScript')
 try { $mine = $once.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mine = $true }   # a run that was killed
 if (-not $mine) { throw 'Another dev.ps1 is already running (starting or stopping). Wait for it to finish, then run this again.' }
 $root = Split-Path -Parent $PSScriptRoot
@@ -52,18 +52,18 @@ function Stop-All {
   } else { Write-Host 'Nothing to stop.' }
 }
 # A port still held after Stop-All belongs to an earlier run that lost track of it (a second copy of the dev server makes
-# the first one serve 504s and a blank page). Meenoe's own are stopped; anything else is reported, never killed.
+# the first one serve 504s and a blank page). Extensyv's own are stopped; anything else is reported, never killed.
 function Free-Port($port, $what) {
   $held = Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique
   foreach ($id in $held) {
     $p = Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue
     $cmd = if ($p) { $p.CommandLine } else { '' }
     if ($cmd -and ($cmd -like "*$root*" -or $cmd -like '*app.main:app*' -or $cmd -like '*swarmchat serve*')) {
-      Write-Host ("  freeing port {0}: an earlier Meenoe {1} (pid {2}) was still running" -f $port, $what, $id)
+      Write-Host ("  freeing port {0}: an earlier Extensyv {1} (pid {2}) was still running" -f $port, $what, $id)
       Stop-Tree $id
     } else {
       $name = if ($p) { $p.Name } else { 'unknown' }
-      throw "Port $port ($what) is in use by $name (pid $id), which is not Meenoe. Stop it, then run this again."
+      throw "Port $port ($what) is in use by $name (pid $id), which is not Extensyv. Stop it, then run this again."
     }
   }
   if ($held) { Start-Sleep -Milliseconds 800 }
@@ -100,9 +100,9 @@ Stop-All
 Free-Port 8000 'backend'
 Free-Port 5173 'frontend'
 if (-not $NoSwarmChat) { Free-Port 8484 'SwarmChat' }
-if ($Demo) { Get-ChildItem $backend -Filter 'meenoe.db*' | Remove-Item -Force -ErrorAction SilentlyContinue }
+if ($Demo) { Get-ChildItem $backend -Filter 'extensyv.db*' | Remove-Item -Force -ErrorAction SilentlyContinue }
 
-Write-Host 'Starting Meenoe...'
+Write-Host 'Starting Extensyv...'
 if (-not $NoSwarmChat) {
   $sw = Join-Path $data 'swarmchat'
   if ($Demo -and (Test-Path $sw)) { Remove-Item $sw -Recurse -Force }
@@ -120,12 +120,12 @@ if (Get-Command docker -ErrorAction SilentlyContinue) {
   docker info *> $null
   $dockerUp = ($LASTEXITCODE -eq 0)
   if ($dockerUp) {
-    $sx = docker ps -a --filter name=^meenoe-searxng$ --format '{{.Status}}' 2>$null
+    $sx = docker ps -a --filter name=^extensyv-searxng$ --format '{{.Status}}' 2>$null
     if (-not $sx) {
-      docker run -d --name meenoe-searxng -p 127.0.0.1:8888:8080 -e SEARXNG_SECRET=meenoe-dev-secret `
+      docker run -d --name extensyv-searxng -p 127.0.0.1:8888:8080 -e SEARXNG_SECRET=extensyv-dev-secret `
         -v "$root\deploy\searxng\settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng:latest | Out-Null
       Write-Host '  started searxng (docker, http://127.0.0.1:8888)'
-    } elseif ($sx -notmatch '^Up') { docker start meenoe-searxng | Out-Null; Write-Host '  started searxng' }
+    } elseif ($sx -notmatch '^Up') { docker start extensyv-searxng | Out-Null; Write-Host '  started searxng' }
   }
   $ErrorActionPreference = $prev
 }
@@ -148,7 +148,7 @@ if (Select-String -Path (Join-Path $logs 'frontend.err.log') -Pattern 'already i
 if ($Demo) { Start-Process 'http://localhost:5173/login' }
 
 Write-Host ''
-Write-Host 'Meenoe:     http://localhost:5173'
+Write-Host 'Extensyv:     http://localhost:5173'
 Write-Host 'API docs:   http://127.0.0.1:8000/docs'
 if (-not $NoSwarmChat) { Write-Host 'SwarmChat:  http://127.0.0.1:8484/view   (needs the view token in .data\swarmchat\view.token)' }
 Write-Host 'Stop with:  .\scripts\dev.ps1 -Stop'

@@ -4,7 +4,7 @@
   "title_other": "Guests · {{count}}",
   "invite": "Invite a guest",
   "inviteTitle": "Invite a guest",
-  "inviteBody": "Someone outside the organization. They sign in with a one-time link by email and only see this Meenoe.",
+  "inviteBody": "Someone outside the organization. They sign in with a one-time link by email and only see this Extensyv.",
   "email": "Email",
   "name": "Name",
   "authority": "Authority",
@@ -14,7 +14,7 @@
   "send": "Send invitation",
   "invited": "Invitation sent to {{email}}.",
   "emptyTitle": "No guests",
-  "emptyBody": "Invite people from outside the organization while the Meenoe is in setup.",
+  "emptyBody": "Invite people from outside the organization while the Extensyv is in setup.",
   "emptyNoRights": "The owner or an admin can invite guests during setup.",
   "closed": "Invitations close when mandates are locked.",
   "status": {

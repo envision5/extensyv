@@ -22,7 +22,7 @@ from ..services import ledger
 from . import channels as ch
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime
-log = logging.getLogger("meenoe.pings")
+log = logging.getLogger("extensyv.pings")
 STAKES_RANK = {"low": 0, "medium": 1, "high": 2}
 OPEN_FOR = timedelta(hours=72)
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -55,13 +55,13 @@ def build_offer(s: Session, ping: Ping, spec: ch.ChannelSpec, privileges: dict[s
         view = cards_svc.view(s, card)
         p = card.payload
         if not spec.full_card:
-            offer.notes.append("This message cannot show the whole card, so open it in Meenoe to decide.")
+            offer.notes.append("This message cannot show the whole card, so open it in Extensyv to decide.")
             return offer
         if p.get("card_type") == "disagreement" or card.card_type == "disagreement":
-            offer.notes.append("The agents are split. Open the card in Meenoe: it needs the full picture.")
+            offer.notes.append("The agents are split. Open the card in Extensyv: it needs the full picture.")
             return offer
         if not _allowed_stakes(prefs, p.get("stakes", "high")):
-            offer.notes.append(f"The stakes are {p.get('stakes', 'high')}, above what you allowed here. Open it in Meenoe.")
+            offer.notes.append(f"The stakes are {p.get('stakes', 'high')}, above what you allowed here. Open it in Extensyv.")
             return offer
         rec = p.get("recommended_option_id")
         label = next((a["label"] for a in p.get("options", []) if a.get("option_id") == rec), None)
@@ -87,7 +87,7 @@ def build_offer(s: Session, ping: Ping, spec: ch.ChannelSpec, privileges: dict[s
         if st is None or st.status != "awaiting_human":
             return None
         if st.kind == "approval" and (st.hold or {}).get("classes"):
-            offer.notes.append("This approval is reserved for a person in Meenoe, Slack or Teams.")
+            offer.notes.append("This approval is reserved for a person in Extensyv, Slack or Teams.")
             return offer
         answers = {"approval": [("approve", "Approve"), ("reject", "Reject")], "check": [("yes", "Yes"), ("no", "No")]}.get(
             st.kind, [("done", "Mark done")])
@@ -117,7 +117,7 @@ def open_deliveries(s: Session, user_id: str, channel_kind: str, now) -> list[Pi
 def pick(deliveries: list[PingDelivery], text: str) -> tuple[PingDelivery | None, str, str | None]:
     """(delivery, the rest of the text, a problem to tell the person)."""
     if not deliveries:
-        return None, text, "There is nothing waiting for an answer here. Open Meenoe to see what needs you."
+        return None, text, "There is nothing waiting for an answer here. Open Extensyv to see what needs you."
     m = _TOKEN.match(text)
     if m:
         code = m.group(1).upper()
@@ -144,7 +144,7 @@ async def apply(rt: "Runtime", delivery: PingDelivery, text: str, channel: Notif
         choice, note = {**free, "answer": text}, None
     if choice is None:
         keys = ", ".join(options) or "your answer"
-        return False, f"I did not understand that. Reply with {keys}, or open Meenoe."
+        return False, f"I did not understand that. Reply with {keys}, or open Extensyv."
     action = choice["action"]
     with session_scope() as s:
         ping = s.get(Ping, delivery.ping_id)
@@ -153,7 +153,7 @@ async def apply(rt: "Runtime", delivery: PingDelivery, text: str, channel: Notif
         priv = {**ch.DEFAULT_PRIVILEGES, **(channel.privileges or {})}
         org_id, user_id = ping.org_id, ping.user_id
     if not priv.get("reply") or channel.status != "active":  # revoked or switched off since the message went out
-        return False, "Answering here is switched off. Open Meenoe to answer."
+        return False, "Answering here is switched off. Open Extensyv to answer."
     try:
         if action == "approve_card":
             with session_scope() as s:  # re-check at answer time: the card may have changed since the message
@@ -161,10 +161,10 @@ async def apply(rt: "Runtime", delivery: PingDelivery, text: str, channel: Notif
                 fresh = build_offer(s, s.get(Ping, delivery.ping_id), ch.SPECS[channel.kind], priv, prefs)
             if card is None or fresh is None or "1" not in fresh.options or \
                     fresh.options["1"]["option_id"] != choice["option_id"]:
-                return False, "That card has changed. Open it in Meenoe."
+                return False, "That card has changed. Open it in Extensyv."
             ok, msg, _ = await chat.respond_card(rt, org_id, user_id, choice["card_id"], "approve", choice["option_id"], note)
             if ok:
-                ledger.record(card.meenoe_id, "card_answered_via_channel", user_id, {
+                ledger.record(card.extensyv_id, "card_answered_via_channel", user_id, {
                     "card_id": card.id, "channel": channel.kind, "assurance": ch.SPECS[channel.kind].assurance,
                     "delivery_id": delivery.id, "rendered_hash": delivery.rendered_hash, "option_id": choice["option_id"]},
                     card.decision_id)
@@ -183,5 +183,5 @@ async def apply(rt: "Runtime", delivery: PingDelivery, text: str, channel: Notif
         return False, e.message
     except Exception:  # noqa: BLE001 - never leave a person without an answer
         log.exception("reply failed")
-        return False, "Something went wrong. Open Meenoe to answer."
+        return False, "Something went wrong. Open Extensyv to answer."
     return ok, msg

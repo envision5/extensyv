@@ -10,7 +10,7 @@ from ..agents.schemas import CardInput, ConvergenceOutput, ObjectionInput
 from .. import crypto
 from ..db import session_scope
 from ..events import hub
-from ..models import Card, Decision, Meenoe, User
+from ..models import Card, Decision, Extensyv, User
 from ..orchestrator import authority
 from ..orchestrator.authority import AuthorityError
 from ..orchestrator.context import load_context
@@ -46,7 +46,7 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
     """Red-team first (separate station call), then the synthesizer. The objection cannot be omitted."""
     with session_scope() as s:
         ctx = load_context(s, decision_id, rt.llm, rt.settings)
-        basis = mandate_basis.for_decision(s, ctx.meenoe_id, ctx.mandates)
+        basis = mandate_basis.for_decision(s, ctx.extensyv_id, ctx.mandates)
     leader_id = conv.leading_option_id or ctx.options[0].id
     leader = ctx.option(leader_id)
     kind = card_kind(conv)
@@ -111,7 +111,7 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
         for old in s.exec(select(Card).where(Card.decision_id == decision_id, Card.status == "pending")).all():
             old.status = "superseded"
             s.add(old)
-        card = Card(decision_id=decision_id, meenoe_id=d.meenoe_id, user_id=d.decider_id, card_type=kind,
+        card = Card(decision_id=decision_id, extensyv_id=d.extensyv_id, user_id=d.decider_id, card_type=kind,
                     iteration=d.iteration, recommendation=out.recommendation, confidence=out.confidence,
                     strongest_objection=out.strongest_objection, options_shown=options_shown, payload=payload)
         s.add(card)
@@ -119,9 +119,9 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
         d.status = "converging" if kind == "recommendation" else "escalated"
         s.add(d)
         s.commit()
-        meenoe_id, decider, title = d.meenoe_id, d.decider_id, d.title
-        org_id = s.get(Meenoe, meenoe_id).org_id
-    ledger.record(meenoe_id, "card_shown", decider, {"card_id": card.id, "card": payload}, decision_id)
+        extensyv_id, decider, title = d.extensyv_id, d.decider_id, d.title
+        org_id = s.get(Extensyv, extensyv_id).org_id
+    ledger.record(extensyv_id, "card_shown", decider, {"card_id": card.id, "card": payload}, decision_id)
     why = {"split": "agents are split", "red_line": "a red line blocks the option everyone prefers",
            "ranking": "agents agree on the option but not on the order behind it"}.get(payload.get("no_consensus"), "")
     await messages.post_system(
@@ -129,8 +129,8 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
         "A card is waiting for " + ctx.name(decider) + (" (agents converged)." if kind == "recommendation"
                                                           else f" ({why})."),
         {"card_id": card.id, "card_type": kind})
-    hub.publish({"type": "card_created", "card_id": card.id, "decision_id": decision_id}, meenoe_id, {decider})
-    hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+    hub.publish({"type": "card_created", "card_id": card.id, "decision_id": decision_id}, extensyv_id, {decider})
+    hub.publish({"type": "decision_updated", "decision_id": decision_id}, extensyv_id)
     notify.card_waiting(org_id, decider, title)
     from . import webhooks
     webhooks.emit(org_id, "card_created", f"Decision needed: {title}",
@@ -168,7 +168,7 @@ async def _create_vote_cards(rt: "Runtime", ctx, decision_id: str, conv: Converg
         made: list[Card] = []
         for uid in roll:
             p = {**base, "agent_recommendation": governance.agent_recommendation(ctx, uid, leader_id, rule)}
-            card = Card(decision_id=decision_id, meenoe_id=d.meenoe_id, user_id=uid, card_type=kind,
+            card = Card(decision_id=decision_id, extensyv_id=d.extensyv_id, user_id=uid, card_type=kind,
                         iteration=d.iteration, recommendation=payload["recommendation"],
                         confidence=payload["confidence"], strongest_objection=payload["strongest_objection"],
                         options_shown=payload["options_shown"], payload=p)
@@ -176,16 +176,16 @@ async def _create_vote_cards(rt: "Runtime", ctx, decision_id: str, conv: Converg
             made.append(card)
         governance.mark_voting_opened(s, d, leader_id)
         s.commit()
-        meenoe_id, title = d.meenoe_id, d.title
-        org_id = s.get(Meenoe, meenoe_id).org_id
+        extensyv_id, title = d.extensyv_id, d.title
+        org_id = s.get(Extensyv, extensyv_id).org_id
     for card in made:
-        ledger.record(meenoe_id, "card_shown", card.user_id, {"card_id": card.id, "card": card.payload}, decision_id)
-        hub.publish({"type": "card_created", "card_id": card.id, "decision_id": decision_id}, meenoe_id,
+        ledger.record(extensyv_id, "card_shown", card.user_id, {"card_id": card.id, "card": card.payload}, decision_id)
+        hub.publish({"type": "card_created", "card_id": card.id, "decision_id": decision_id}, extensyv_id,
                     {card.user_id})
     await messages.post_system(
         rt, decision_id, f"Put to a {rule} vote: {len(made)} voter(s) have the card. Agents may recommend; "
                          "only people vote.", {"card_ids": [c.id for c in made], "card_type": kind, "vote": True})
-    hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+    hub.publish({"type": "decision_updated", "decision_id": decision_id}, extensyv_id)
     governance.notify_if_open(decision_id)
     from . import webhooks
     webhooks.emit(org_id, "card_created", f"Vote needed: {title}",
@@ -207,7 +207,7 @@ def get_card(s: Session, card_id: str) -> Card:
 def view(s: Session, card: Card) -> dict[str, Any]:
     """The card as the API shows it: the immutable payload plus live state and what currently blocks approval."""
     d = s.get(Decision, card.decision_id)
-    m = s.get(Meenoe, card.meenoe_id)
+    m = s.get(Extensyv, card.extensyv_id)
     blockers: dict[str, list[str]] = {}
     collective = authority.is_collective(d)
     if card.status == "pending":
@@ -227,7 +227,7 @@ def view(s: Session, card: Card) -> dict[str, Any]:
                      and v["iteration"] == card.iteration), None)
         extra = {"rule": d.rule, "tally": governance.tally(s, d), "my_vote": mine}
     return {**extra,
-        "id": card.id, "decision_id": card.decision_id, "meenoe_id": card.meenoe_id, "meenoe_title": m.title,
+        "id": card.id, "decision_id": card.decision_id, "extensyv_id": card.extensyv_id, "extensyv_title": m.title,
         "org_id": m.org_id,
         "decision_title": d.title, "user_id": card.user_id, "card_type": card.card_type, "status": card.status,
         "iteration": card.iteration, "shown_at": iso(card.shown_at), "viewed_at": iso(card.viewed_at),
@@ -246,8 +246,8 @@ def mark_viewed(card_id: str, user_id: str) -> None:
         card.viewed_at = utcnow()
         s.add(card)
         s.commit()
-        meenoe_id, decision_id = card.meenoe_id, card.decision_id
-    ledger.record(meenoe_id, "card_viewed", user_id, {"card_id": card_id}, decision_id)
+        extensyv_id, decision_id = card.extensyv_id, card.decision_id
+    ledger.record(extensyv_id, "card_viewed", user_id, {"card_id": card_id}, decision_id)
 
 
 # ----------------------------------------------------------------------------------------------- responding
@@ -256,7 +256,7 @@ async def respond(rt: "Runtime", card_id: str, user_id: str, response: str, opti
     with session_scope() as s:
         card = get_card(s, card_id)
         d = decisions.get_decision(s, card.decision_id)
-        meenoe_id, decision_id, payload = card.meenoe_id, card.decision_id, card.payload
+        extensyv_id, decision_id, payload = card.extensyv_id, card.decision_id, card.payload
         card_user, status = card.user_id, card.status
         if authority.is_collective(d):
             raise Conflict(f"This decision is put to a {d.rule} vote: vote with POST /api/decisions/{d.id}/votes")
@@ -265,7 +265,7 @@ async def respond(rt: "Runtime", card_id: str, user_id: str, response: str, opti
             if card_user != user_id:
                 raise AuthorityError(user_id, "respond", "this card was issued to someone else")
         except AuthorityError as e:
-            ledger.record(meenoe_id, "authority_denied", user_id,
+            ledger.record(extensyv_id, "authority_denied", user_id,
                           {"action": "card_response", "reason": e.reason, "card_id": card_id}, decision_id)
             raise
         if status != "pending":
@@ -278,7 +278,7 @@ async def respond(rt: "Runtime", card_id: str, user_id: str, response: str, opti
             raise Invalid("Choose one of the options on the card")
         await decisions.commit(rt, decision_id=decision_id, user_id=user_id, option_id=chosen, note=note,
                                card_id=card_id, via="card")
-        ledger.record(meenoe_id, "card_response", user_id,
+        ledger.record(extensyv_id, "card_response", user_id,
                       {"card_id": card_id, "response": "approve", "option_id": chosen, "note": crypto.seal(user_id, note)}, decision_id)
     elif response == "object":
         if not (note and note.strip()):
@@ -290,7 +290,7 @@ async def respond(rt: "Runtime", card_id: str, user_id: str, response: str, opti
             c.status, c.response, c.response_at, c.user_note = "answered", "takeover", utcnow(), note
             s.add(c)
             s.commit()
-        ledger.record(meenoe_id, "card_response", user_id,
+        ledger.record(extensyv_id, "card_response", user_id,
                       {"card_id": card_id, "response": "takeover", "note": crypto.seal(user_id, note)}, decision_id)
         await decisions.takeover(rt, decision_id, user_id, via="card")
         if note and note.strip():
@@ -298,7 +298,7 @@ async def respond(rt: "Runtime", card_id: str, user_id: str, response: str, opti
     else:
         raise Invalid("response must be approve, object or takeover")
 
-    hub.publish({"type": "card_updated", "card_id": card_id, "decision_id": decision_id}, meenoe_id)
+    hub.publish({"type": "card_updated", "card_id": card_id, "decision_id": decision_id}, extensyv_id)
     with session_scope() as s:
         return view(s, get_card(s, card_id))
 
@@ -310,8 +310,8 @@ async def _object(rt: "Runtime", card_id: str, user_id: str, note: str) -> None:
         card.status, card.response, card.response_at, card.user_note = "answered", "object", utcnow(), note
         s.add(card)
         s.commit()
-        meenoe_id, decision_id, iteration = card.meenoe_id, d.id, d.iteration
-    ledger.record(meenoe_id, "card_response", user_id, {"card_id": card_id, "response": "object", "note": crypto.seal(user_id, note)},
+        extensyv_id, decision_id, iteration = card.extensyv_id, d.id, d.iteration
+    ledger.record(extensyv_id, "card_response", user_id, {"card_id": card_id, "response": "object", "note": crypto.seal(user_id, note)},
                   decision_id)
     await messages.post_human(rt, user_id=user_id, decision_id=decision_id, content=note, kind="directive",
                               meta={"source": "card_objection", "card_id": card_id})

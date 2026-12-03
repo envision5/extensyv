@@ -17,12 +17,12 @@ GUEST_LEVELS = ("consulted", "informed")  # a guest is never a decider
 
 
 class GuestGrant(SQLModel, table=True):
-    """An external person's access to exactly one Meenoe. A guest membership without a live grant sees nothing."""
+    """An external person's access to exactly one Extensyv. A guest membership without a live grant sees nothing."""
     __tablename__ = "guest_grants"
-    __table_args__ = (UniqueConstraint("meenoe_id", "user_id", name="uq_guest_grant_meenoe_user"),)
+    __table_args__ = (UniqueConstraint("extensyv_id", "user_id", name="uq_guest_grant_extensyv_user"),)
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(foreign_key="organizations.id", index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     user_id: str = Field(foreign_key="users.id", index=True)
     invited_by: str
     authority_level: str = "consulted"  # consulted | informed
@@ -38,7 +38,7 @@ class MagicLinkToken(SQLModel, table=True):
     __tablename__ = "magic_link_tokens"
     id: str = Field(primary_key=True)  # sha256(token)
     org_id: str = Field(foreign_key="organizations.id", index=True)
-    meenoe_id: str
+    extensyv_id: str
     user_id: str = Field(foreign_key="users.id", index=True)
     created_at: datetime = created_field()
     expires_at: datetime = required_dt()
@@ -51,7 +51,7 @@ class RepresentationRating(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("decision_id", "user_id", name="uq_rating_decision_user"),)
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(foreign_key="organizations.id", index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str = Field(index=True)
     user_id: str = Field(index=True)
     score: int | None = None  # 1..5
@@ -67,7 +67,7 @@ class DecisionOutcome(SQLModel, table=True):
     __tablename__ = "decision_outcomes"
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(foreign_key="organizations.id", index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str = Field(index=True, unique=True)
     outcome: str = "decided"  # decided | failed
     recommended_option_id: str | None = None
@@ -78,7 +78,7 @@ class DecisionOutcome(SQLModel, table=True):
     minutes_to_decision: float = 0.0
     human_interventions: int = 0
     human_actions: int = 0
-    minutes_replaced: float = 0.0  # participants x meeting length (shared across the Meenoe's decisions)
+    minutes_replaced: float = 0.0  # participants x meeting length (shared across the Extensyv's decisions)
     minutes_spent: float = 0.0  # human_actions x trust_minutes_per_action
     minutes_returned: float = 0.0  # max(0, replaced - spent)
     created_at: datetime = created_field()

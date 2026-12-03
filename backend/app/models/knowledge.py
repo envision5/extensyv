@@ -6,15 +6,15 @@ from sqlmodel import Field, SQLModel
 from ..util import new_id
 from .base import created_field, json_field, optional_dt, required_dt
 DOCUMENT_SOURCES = ("upload", "google_drive", "sharepoint", "onedrive")
-DOCUMENT_VISIBILITY = ("private", "meenoe", "org")  # owner only | participants of the Meenoe | active members
+DOCUMENT_VISIBILITY = ("private", "extensyv", "org")  # owner only | participants of the Extensyv | active members
 CHECKIN_STATUSES = ("pending", "answered", "expired", "defaulted")
 class Document(SQLModel, table=True):
-    """A company document. `meenoe_id` None means the organization library. The original file lives encrypted
+    """A company document. `extensyv_id` None means the organization library. The original file lives encrypted
     under KNOWLEDGE_STORAGE_DIR (per-document AES-GCM key, wrapped by the keyring); its text lives in chunks."""
     __tablename__ = "documents"
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str | None = Field(default=None, index=True)
+    extensyv_id: str | None = Field(default=None, index=True)
     owner_id: str = Field(index=True)
     filename: str
     mime: str
@@ -23,7 +23,7 @@ class Document(SQLModel, table=True):
     sha256: str = Field(index=True)
     source: str = "upload"
     source_ref: str | None = None
-    visibility: str = "meenoe"
+    visibility: str = "extensyv"
     status: str = "ready"  # ready | no_text (nothing extractable, e.g. a scanned PDF)
     chunk_count: int = 0
     wrapped_key: str = ""  # the file's data key, encrypted with the active KEK (aad document-key:<id>)
@@ -41,7 +41,7 @@ class CheckIn(SQLModel, table=True):
     __tablename__ = "checkins"
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     decision_id: str = Field(index=True)
     user_id: str = Field(index=True)  # the principal
     question: str

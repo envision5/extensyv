@@ -8,7 +8,7 @@ import type { RecurrenceRule } from '../../types'
 
 export interface Repeat { rule: RecurrenceRule; leadHours: number }
 
-/** "Repeat": each occurrence is a new Meenoe with the same people and agenda. Mandates start empty every time. */
+/** "Repeat": each occurrence is a new Extensyv with the same people and agenda. Mandates start empty every time. */
 export function RepeatControl({ start, value, onChange, defaultLeadHours = 24 }: {
   start: Date; value: Repeat | null; onChange: (r: Repeat | null) => void; defaultLeadHours?: number
 }) {

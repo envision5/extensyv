@@ -7,7 +7,7 @@ import Webhooks from './Webhooks'
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
-const EVENTS = ['card_created', 'decision_made', 'decision_failed', 'meenoe_started']
+const EVENTS = ['card_created', 'decision_made', 'decision_failed', 'extensyv_started']
 const hook = (over: object) => ({
   id: 'wh1', kind: 'generic', name: 'Ops bus', url_hint: 'https://ops.acme.example/…', events: ['card_created'], active: true,
   created_by: 'alice', created_at: '2025-01-01T00:00:00Z', last_status: null, last_delivery_at: null, ...over,
@@ -57,7 +57,7 @@ describe('Webhooks', () => {
 
     expect(await screen.findByTestId('webhook-secret-value')).toHaveTextContent('whsec_abc123')
     expect(screen.getByText(/It will not be shown again/)).toBeInTheDocument()
-    expect(screen.getByTestId('webhook-secret-created')).toHaveTextContent('X-Meenoe-Signature')
+    expect(screen.getByTestId('webhook-secret-created')).toHaveTextContent('X-Extensyv-Signature')
     const call = fetchMock.mock.calls.find(([p, init]) => p === '/api/org/webhooks' && init?.method === 'POST')!
     expect(JSON.parse(call[1].body)).toEqual({
       kind: 'generic', name: 'Ops bus', url: 'https://ops.acme.example/hook', events: ['card_created', 'decision_failed'],

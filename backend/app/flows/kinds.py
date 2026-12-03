@@ -2,8 +2,8 @@
 the gate can hold it for a person. A kind is either
   human      a person does the work (a task, an approval, a check). The step waits for them. When it carries a
              `reserved_class` param it is the reserved action itself, done by a person: payments, signatures, filings.
-  software   Meenoe does it (draft, notify, book, file, call, open a Meenoe). Reserved classes hold it for approval.
-  built-in   a human kind that opens a follow-up inside Meenoe (a poll, a course with grading, a signature request) and waits
+  software   Extensyv does it (draft, notify, book, file, call, open an Extensyv). Reserved classes hold it for approval.
+  built-in   a human kind that opens a follow-up inside Extensyv (a poll, a course with grading, a signature request) and waits
              until the people involved have finished it. The step is done by those people through their own screens.
 No kind can move money, sign or decide. Those are human steps or they do not exist.
 """
@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 from sqlmodel import select
 from ..db import session_scope
-from ..models import Course, Mandate, Meenoe, Membership, Poll, SignatureRequest, User
+from ..models import Course, Mandate, Extensyv, Membership, Poll, SignatureRequest, User
 from ..reserved import capabilities, registry
 from ..services import actions, courses, knowledge, notify, polls, signatures
 from ..services.errors import Conflict, Forbidden, Invalid, NotFound
@@ -27,7 +27,7 @@ from ..util import iso
 from . import stations
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime
-log = logging.getLogger("meenoe.flows")
+log = logging.getLogger("extensyv.flows")
 http_factory: Callable[[], httpx.AsyncClient] | None = None  # tests replace this
 KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -43,15 +43,15 @@ class Handle:
     title: str
     params: dict[str, Any]
     owner_id: str | None
-    meenoe_id: str
-    meenoe_owner_id: str
+    extensyv_id: str
+    extensyv_owner_id: str
     decision_id: str | None
     scope: dict[str, Any]
     now: datetime
     hold: dict[str, Any] = field(default_factory=dict)
     @property
     def responsible(self) -> str:
-        return self.owner_id or self.meenoe_owner_id
+        return self.owner_id or self.extensyv_owner_id
 @dataclass
 class Outcome:
     status: str  # done | awaiting_human | waiting | failed
@@ -73,18 +73,18 @@ class Kind:
 def due(h: Handle, default_days: float) -> datetime:
     return h.now + timedelta(days=float(h.params.get("due_days", default_days)))
 # ----------------------------------------------------------------------------------------------- helpers
-def _participants(meenoe_id: str) -> list[str]:
+def _participants(extensyv_id: str) -> list[str]:
     with session_scope() as s:
-        return [m.user_id for m in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all()]
-def resolve_people(h_or_meenoe: tuple[str, str, str | None], refs: list[str]) -> tuple[list[str], list[str]]:
+        return [m.user_id for m in s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id)).all()]
+def resolve_people(h_or_extensyv: tuple[str, str, str | None], refs: list[str]) -> tuple[list[str], list[str]]:
     """(user ids, outside e-mail addresses) for refs such as participants, owner, decider, a user id or an address."""
-    meenoe_id, owner_id, decision_id = h_or_meenoe
+    extensyv_id, owner_id, decision_id = h_or_extensyv
     users: list[str] = []
     outside: list[str] = []
     for ref in refs:
         ref = str(ref)
         if ref == "participants":
-            users += _participants(meenoe_id)
+            users += _participants(extensyv_id)
         elif ref == "owner":
             users.append(owner_id)
         elif ref == "decider":
@@ -111,9 +111,9 @@ def split_outside(org_id: str, emails: list[str]) -> tuple[list[str], list[str]]
             else:
                 outside.append(e)
     return inside, outside
-def external_recipients(org_id: str, meenoe_id: str, owner_id: str, decision_id: str | None,
+def external_recipients(org_id: str, extensyv_id: str, owner_id: str, decision_id: str | None,
                         params: dict[str, Any]) -> tuple[list[str], list[str]]:
-    users, emails = resolve_people((meenoe_id, owner_id, decision_id), list(params.get("to") or []))
+    users, emails = resolve_people((extensyv_id, owner_id, decision_id), list(params.get("to") or []))
     inside, outside = split_outside(org_id, emails)
     return list(dict.fromkeys(users + inside)), outside
 def params_hash(kind: str, params: dict[str, Any]) -> str:
@@ -123,7 +123,7 @@ def params_hash(kind: str, params: dict[str, Any]) -> str:
 async def run_action_item(h: Handle) -> Outcome:
     """A task for a person, as an ActionItem (so reminders, tracker sync and the My work screen all apply)."""
     with session_scope() as s:
-        item = actions.create(s, meenoe_id=h.meenoe_id, title=h.title, created_by="system",
+        item = actions.create(s, extensyv_id=h.extensyv_id, title=h.title, created_by="system",
                               detail=str(h.params.get("detail") or ""), owner_id=h.responsible,
                               due_date=due(h, 7), decision_id=h.decision_id, source="flow",
                               meta={"flow_id": h.flow_id, "flow_step_id": h.step_id,
@@ -143,7 +143,7 @@ async def run_human_question(h: Handle) -> Outcome:
 # ----------------------------------------------------------------------------------------------- software kinds
 async def run_draft_document(h: Handle) -> Outcome:
     brief = {"purpose": str(h.params.get("purpose") or "A short summary."), "decision": h.scope.get("decision", {}),
-             "meenoe": h.scope.get("meenoe", {}), "earlier_steps": h.scope.get("steps", {})}
+             "extensyv": h.scope.get("extensyv", {}), "earlier_steps": h.scope.get("steps", {})}
     from ..llm import metering
     try:
         with metering.for_org(h.org_id):
@@ -152,11 +152,11 @@ async def run_draft_document(h: Handle) -> Outcome:
         return Outcome("failed", error=f"The draft could not be written: {type(e).__name__}: {str(e)[:200]}", retry=True)
     return Outcome("done", {"title": out.title, "body": out.body})
 async def run_notify(h: Handle) -> Outcome:
-    users, outside = external_recipients(h.org_id, h.meenoe_id, h.meenoe_owner_id, h.decision_id, h.params)
+    users, outside = external_recipients(h.org_id, h.extensyv_id, h.extensyv_owner_id, h.decision_id, h.params)
     subject, body = str(h.params.get("subject") or h.title)[:200], str(h.params.get("body") or "")
     if not users and not outside:
         return Outcome("failed", error="There is nobody to tell")
-    link = f"/meenoes/{h.meenoe_id}"
+    link = f"/extensyvs/{h.extensyv_id}"
     from ..config import get_settings
     text = f"{body}\n\n{get_settings().public_url.rstrip('/')}{link}\n"
     sent = 0
@@ -176,30 +176,30 @@ async def run_calendar_event(h: Handle) -> Outcome:
     from ..integrations.http import NotConnected
     with session_scope() as s:
         try:
-            connected = calendar.resolve_calendar(s, h.org_id, h.meenoe_owner_id) is not None
+            connected = calendar.resolve_calendar(s, h.org_id, h.extensyv_owner_id) is not None
         except NotConnected:
             connected = False
     if not connected:
         out = await run_action_item(h)
         out.output["fallback"] = "no calendar is connected: a person schedules it"
         return out
-    attendees, _ = resolve_people((h.meenoe_id, h.meenoe_owner_id, h.decision_id),
+    attendees, _ = resolve_people((h.extensyv_id, h.extensyv_owner_id, h.decision_id),
                                   list(h.params.get("attendees") or ["participants"]))
-    job_id = jobs.enqueue(h.org_id, "book_meeting", target_id=h.meenoe_id, payload={
-        "meenoe_id": h.meenoe_id, "decision_id": h.decision_id, "reason": h.title[:500],
+    job_id = jobs.enqueue(h.org_id, "book_meeting", target_id=h.extensyv_id, payload={
+        "extensyv_id": h.extensyv_id, "decision_id": h.decision_id, "reason": h.title[:500],
         "minutes": max(15, min(int(h.params.get("minutes") or 30), 180)), "attendee_ids": attendees,
         "agenda": [str(a)[:300] for a in h.params.get("agenda") or []]})
     return Outcome("waiting", {"job_id": job_id}, wake={"job_id": job_id})
 async def run_publish_minutes(h: Handle) -> Outcome:
     from ..services import minutes
-    visibility = h.params.get("visibility", "meenoe")
-    if visibility not in ("meenoe", "org"):
-        return Outcome("failed", error="Minutes can be filed for the Meenoe or the organization")
+    visibility = h.params.get("visibility", "extensyv")
+    if visibility not in ("extensyv", "org"):
+        return Outcome("failed", error="Minutes can be filed for the Extensyv or the organization")
     with session_scope() as s:
-        m = s.get(Meenoe, h.meenoe_id)
+        m = s.get(Extensyv, h.extensyv_id)
         body, _mime = minutes.render_minutes(s, m, "html")
-        slug = re.sub(r"[^a-z0-9]+", "-", m.title.lower()).strip("-")[:40] or "meenoe"
-        doc = knowledge.ingest(s, org_id=h.org_id, meenoe_id=h.meenoe_id, owner_id=m.owner_id,
+        slug = re.sub(r"[^a-z0-9]+", "-", m.title.lower()).strip("-")[:40] or "extensyv"
+        doc = knowledge.ingest(s, org_id=h.org_id, extensyv_id=h.extensyv_id, owner_id=m.owner_id,
                                filename=f"minutes-{slug}.html", content=body, mime="text/html", visibility=visibility)
         doc_id = doc.id
     return Outcome("done", {"document_id": doc_id})
@@ -217,9 +217,9 @@ async def run_webhook(h: Handle) -> Outcome:
         outbound.check_url(url)
     except Exception as e:  # noqa: BLE001
         return Outcome("failed", error=f"That address is not allowed: {getattr(e, 'message', e)}")
-    body = {"flow_id": h.flow_id, "step": h.key, "meenoe_id": h.meenoe_id, "data": h.params.get("payload", {})}
-    headers = {"Content-Type": "application/json", "X-Meenoe-Idempotency-Key": f"{h.flow_id}:{h.key}",
-               "User-Agent": "Meenoe-Flows/1.0"}
+    body = {"flow_id": h.flow_id, "step": h.key, "extensyv_id": h.extensyv_id, "data": h.params.get("payload", {})}
+    headers = {"Content-Type": "application/json", "X-Extensyv-Idempotency-Key": f"{h.flow_id}:{h.key}",
+               "User-Agent": "Extensyv-Flows/1.0"}
     try:
         async with (http_factory() if http_factory else httpx.AsyncClient(timeout=15, follow_redirects=False)) as http:
             r = await http.post(url, content=json.dumps(body, default=str), headers=headers)
@@ -228,41 +228,41 @@ async def run_webhook(h: Handle) -> Outcome:
     if 200 <= r.status_code < 300:
         return Outcome("done", {"status": r.status_code})
     return Outcome("failed", error=f"The receiver answered HTTP {r.status_code}", retry=r.status_code >= 500)
-async def run_spawn_meenoe(h: Handle) -> Outcome:
-    """Open a follow-up Meenoe for the same people. Mandates are not copied: each person confirms their own again."""
-    from ..services import guests, meenoes
+async def run_spawn_extensyv(h: Handle) -> Outcome:
+    """Open a follow-up Extensyv for the same people. Mandates are not copied: each person confirms their own again."""
+    from ..services import guests, extensyvs
     p = h.params
     start = h.now + timedelta(days=float(p.get("in_days", 0)), hours=1)
     with session_scope() as s:
-        m = s.get(Meenoe, h.meenoe_id)
-        people = s.exec(select(Mandate).where(Mandate.meenoe_id == h.meenoe_id)).all()
+        m = s.get(Extensyv, h.extensyv_id)
+        people = s.exec(select(Mandate).where(Mandate.extensyv_id == h.extensyv_id)).all()
         invitees = [{"user_id": x.user_id, "authority_level": "consulted"} for x in people
                     if x.user_id != m.owner_id and not guests.is_guest_user(s, h.org_id, x.user_id)]
         title = str(p.get("title") or f"Follow-up: {m.title}")[:200]
         spec = {"title": title, "description": str(p.get("objective") or ""), "decision_type": "approval",
                 "options": [{"id": "keep", "label": "Keep going as planned"}, {"id": "adjust", "label": "Adjust the plan"},
                             {"id": "stop", "label": "Stop"}], "decider_id": m.owner_id}
-        new = meenoes.create_meenoe(s, h.org_id, m.owner_id, title=title, objective=str(p.get("objective") or ""),
+        new = extensyvs.create_extensyv(s, h.org_id, m.owner_id, title=title, objective=str(p.get("objective") or ""),
                                     constraint_list=m.constraints, start_time=start, duration_minutes=30,
                                     invitees=invitees, decision_specs=[spec], fmt="decision")
         new_id = new.id
-    return Outcome("done", {"meenoe_id": new_id})
+    return Outcome("done", {"extensyv_id": new_id})
 # ----------------------------------------------------------------------------------------------- built-in follow-ups
 def _refs(h: Handle, key: str, default: list[str]) -> list[str]:
-    """People named in a param (participants, owner, decider, user ids) as user ids. Addresses outside the Meenoe are refused:
-    these follow-ups are for the people of the Meenoe."""
+    """People named in a param (participants, owner, decider, user ids) as user ids. Addresses outside the Extensyv are refused:
+    these follow-ups are for the people of the Extensyv."""
     refs = h.params.get(key) or default
     if not isinstance(refs, list):
         raise Invalid(f"{key} must be a list")
-    users, outside = resolve_people((h.meenoe_id, h.meenoe_owner_id, h.decision_id), [str(r) for r in refs])
+    users, outside = resolve_people((h.extensyv_id, h.extensyv_owner_id, h.decision_id), [str(r) for r in refs])
     if outside:
-        raise Invalid(f"{key} may name only people of this Meenoe")
+        raise Invalid(f"{key} may name only people of this Extensyv")
     return users
 def _days(h: Handle, key: str = "closes_in_days") -> datetime:
     v = h.params.get(key)
     return h.now + timedelta(days=float(v)) if v is not None else due(h, 7)
 async def run_poll(h: Handle) -> Outcome:
-    """Ask the people of the Meenoe a question. They vote on their own screens; the step is done when the poll closes."""
+    """Ask the people of the Extensyv a question. They vote on their own screens; the step is done when the poll closes."""
     with session_scope() as s:
         open_one = s.exec(select(Poll).where(Poll.flow_step_id == h.step_id, Poll.status == "open")).first()
         if open_one is not None:  # a retry never opens a second poll while one is running
@@ -270,7 +270,7 @@ async def run_poll(h: Handle) -> Outcome:
         p = h.params
         try:
             poll = polls.create(
-                s, meenoe_id=h.meenoe_id, actor_id=h.meenoe_owner_id, title=h.title, detail=str(p.get("detail") or ""),
+                s, extensyv_id=h.extensyv_id, actor_id=h.extensyv_owner_id, title=h.title, detail=str(p.get("detail") or ""),
                 kind=p.get("kind", "single"), options=p.get("options"), max_choices=int(p.get("max_choices", 1)),
                 secret=bool(p.get("secret", False)), allow_change=bool(p.get("allow_change", True)),
                 show_progress=bool(p.get("show_progress", False)), auto_close=bool(p.get("auto_close", True)),
@@ -280,7 +280,7 @@ async def run_poll(h: Handle) -> Outcome:
             return Outcome("failed", error=e.message)
         return Outcome("awaiting_human", {"poll_id": poll.id}, due_at=poll.closes_at)
 async def run_course(h: Handle) -> Outcome:
-    """Assign a course (lessons, a quiz, grading) to the people of the Meenoe and publish it. The step is done when every
+    """Assign a course (lessons, a quiz, grading) to the people of the Extensyv and publish it. The step is done when every
     learner has passed, failed or run out of time and nothing waits for a grader."""
     with session_scope() as s:
         existing = s.exec(select(Course).where(Course.flow_step_id == h.step_id,
@@ -290,12 +290,12 @@ async def run_course(h: Handle) -> Outcome:
         p = h.params
         try:
             course = courses.create_published(
-                s, meenoe_id=h.meenoe_id, actor_id=h.meenoe_owner_id, title=str(p.get("title") or h.title),
+                s, extensyv_id=h.extensyv_id, actor_id=h.extensyv_owner_id, title=str(p.get("title") or h.title),
                 summary=str(p.get("summary") or ""), modules=p.get("modules") or [], questions=p.get("questions") or [],
                 pass_percent=int(p.get("pass_percent", 70)), max_attempts=int(p.get("max_attempts", 3)),
                 require_modules=bool(p.get("require_modules", True)), reveal=p.get("reveal", "after_pass"),
                 learners=_refs(h, "learners", []) if p.get("learners")
-                else [u for u in _participants(h.meenoe_id) if u != h.meenoe_owner_id],
+                else [u for u in _participants(h.extensyv_id) if u != h.extensyv_owner_id],
                 graders=_refs(h, "graders", []) if p.get("graders") else [], due_at=_days(h, "due_in_days"),
                 flow_step_id=h.step_id)
         except (Invalid, Conflict, Forbidden, NotFound) as e:
@@ -311,7 +311,7 @@ async def run_signature(h: Handle) -> Outcome:
         p = h.params
         try:
             req = signatures.create(
-                s, meenoe_id=h.meenoe_id, actor_id=h.meenoe_owner_id, title=h.title, body=str(p.get("body") or "") or None,
+                s, extensyv_id=h.extensyv_id, actor_id=h.extensyv_owner_id, title=h.title, body=str(p.get("body") or "") or None,
                 source=p.get("source", "text"), signers=_refs(h, "signers", ["decider"]), ordered=bool(p.get("ordered", False)),
                 due_at=_days(h, "due_in_days"), flow_step_id=h.step_id)
         except (Invalid, Conflict, Forbidden, NotFound) as e:
@@ -334,7 +334,7 @@ KINDS: dict[str, Kind] = {k.name: k for k in [
     Kind("publish_minutes", run_publish_minutes, "flow.step.publish_minutes", summary="File the minutes"),
     Kind("wait", run_wait, "flow.step.wait", summary="Wait for a time"),
     Kind("webhook", run_webhook, "flow.step.webhook", summary="Call another system"),
-    Kind("spawn_meenoe", run_spawn_meenoe, "flow.step.spawn_meenoe", summary="Open a follow-up Meenoe"),
+    Kind("spawn_extensyv", run_spawn_extensyv, "flow.step.spawn_extensyv", summary="Open a follow-up Extensyv"),
 ]}
 BUILTIN_KINDS = frozenset(k.name for k in KINDS.values() if k.builtin)
 NOTIFY_EXTERNAL = "flow.step.notify_external"

@@ -49,7 +49,7 @@
   "locks": "se bloquea",
   "saveDraft": "Guardar borrador",
   "lock": "Bloquear el mandato",
-  "back": "Volver al Meenoe",
+  "back": "Volver al Extensyv",
   "frozen": "Tu agente está congelado. No habla hasta que lo descongelen.",
   "priorities": "Prioridades",
   "prioritiesHint": "Lo que tu agente optimiza, de lo más a lo menos importante.",
@@ -75,7 +75,7 @@
   "whoSees": "Quién ve esto",
   "onlyYou": "Solo tú y tu agente.",
   "nobodyElse": "Nadie más ve lo que escribes aquí.",
-  "limits": "Tu agente argumenta dentro de estos límites y no puede exceder tu autoridad ni las restricciones del Meenoe.",
+  "limits": "Tu agente argumenta dentro de estos límites y no puede exceder tu autoridad ni las restricciones del Extensyv.",
   "sealing": "Bloquearlo lo sella: no puede cambiar durante la deliberación. A la hora de inicio, los mandatos sin bloquear se bloquean tal como estén.",
   "ready": "Bloqueado. Tu agente está listo."
 }

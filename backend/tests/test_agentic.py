@@ -49,11 +49,11 @@ def call(tool: str, inp: str = "{}", actor: str = "agent") -> dict:
     return {"kind": "tool_call", "tool": tool, "input": inp, "actor": actor, "housekeeping": False}
 
 
-BASE_STEPS = [call("mcp__meenoe__compare_costs"),
+BASE_STEPS = [call("mcp__extensyv__compare_costs"),
               call("web_fetch", '{"url":"https://acme.example/terms"}', "subagent:terms"),
               {"kind": "subagent", "label": "terms", "actor": "agent"}]
 RESEARCH = [call("web_search", '{"queries":["saas renewal benchmark"]}'),
-            call("mcp__meenoe__search_precedents", '{"query":"renewal"}')]
+            call("mcp__extensyv__search_precedents", '{"query":"renewal"}')]
 
 
 class FakeRuntime:
@@ -105,7 +105,7 @@ def test_harness_answer_is_validated_normalised_and_traced(client, demo, setting
     assert out.ranking == ["beta-12", "acme-18"] and out.confidence == 1.0  # normalised like the classic station
     session, prompt = runtime.prompts[0]
     assert session == f"{ctx.decision_id}-bob"  # one persistent session per decision and principal
-    assert "mcp__meenoe__compare_costs" in prompt and '"ranking"' in prompt  # tool guide and JSON schema
+    assert "mcp__extensyv__compare_costs" in prompt and '"ranking"' in prompt  # tool guide and JSON schema
     record = ctx.traces[("proposal", "bob")]
     assert record["engine"] == "harness" and record["tool_calls"] == 4 and record["web_fetches"] == 1
     assert record["web_searches"] == 1 and record["research_missing"] == []
@@ -154,7 +154,7 @@ def test_engine_setting_selects_agentic_stations(settings):
     rt = build_runtime(settings=Settings(**{**settings.model_dump(), "agent_engine": "harness"}, _env_file=None))
     assert isinstance(rt.stations.proposal, AgenticStation) and isinstance(rt.stations.objection, AgenticStation)
     assert not isinstance(rt.stations.card, AgenticStation) and hasattr(rt.stations, "pool")
-    assert agentic.TOOL_GUIDE.count("mcp__meenoe__") == 5
+    assert agentic.TOOL_GUIDE.count("mcp__extensyv__") == 5
     for tool in ("search_documents", "ask_my_person", "my_track_record", "propose_action_item",
                  "get_format_context", "find_meeting_slot"):
         assert tool in agentic.FULL_TOOL_GUIDE

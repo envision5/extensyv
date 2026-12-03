@@ -35,11 +35,11 @@ function Choices({ q, value, onChange, disabled }: { q: CourseQuestion; value: s
     </div>
   )
 }
-function Modules({ course, meenoeId }: { course: Course; meenoeId: string }) {
+function Modules({ course, extensyvId }: { course: Course; extensyvId: string }) {
   const { t } = useTranslation()
   const refresh = useRefreshFollowups()
   const done = course.mine?.modules_done ?? []
-  const mark = useMutation({ mutationFn: (v: { id: string; done: boolean }) => api.moduleDone(meenoeId, course.id, v.id, v.done), onSettled: refresh })
+  const mark = useMutation({ mutationFn: (v: { id: string; done: boolean }) => api.moduleDone(extensyvId, course.id, v.id, v.done), onSettled: refresh })
   const open = course.status === 'published' && !!course.mine && !['passed', 'failed', 'expired'].includes(course.mine.status)
   const p = moduleProgress(course, done)
   return (
@@ -71,13 +71,13 @@ function Modules({ course, meenoeId }: { course: Course; meenoeId: string }) {
     </div>
   )
 }
-function QuizForm({ course, meenoeId }: { course: Course; meenoeId: string }) {
+function QuizForm({ course, extensyvId }: { course: Course; extensyvId: string }) {
   const { t } = useTranslation()
   const toast = useToast()
   const refresh = useRefreshFollowups()
   const [answers, setAnswers] = useState<Record<string, string[] | string>>({})
   const submit = useMutation({
-    mutationFn: () => api.submitAttempt(meenoeId, course.id, answers),
+    mutationFn: () => api.submitAttempt(extensyvId, course.id, answers),
     onSuccess: () => { setAnswers({}); toast(t('followups.course.submitted'), 'success') },
     onSettled: refresh,
   })
@@ -136,10 +136,10 @@ function AttemptRow({ a, course }: { a: CourseAttempt; course: Course }) {
     </li>
   )
 }
-function CertificateButton({ course, meenoeId }: { course: Course; meenoeId: string }) {
+function CertificateButton({ course, extensyvId }: { course: Course; extensyvId: string }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const cert = useQuery({ queryKey: ['certificate', course.id], queryFn: () => api.certificate(meenoeId, course.id), enabled: open })
+  const cert = useQuery({ queryKey: ['certificate', course.id], queryFn: () => api.certificate(extensyvId, course.id), enabled: open })
   return (
     <>
       <Button size="sm" variant="secondary" onClick={() => setOpen(true)} data-testid="certificate-open"><Award aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('followups.course.certificate')}</Button>
@@ -163,7 +163,7 @@ function CertificateButton({ course, meenoeId }: { course: Course; meenoeId: str
   )
 }
 /** A learner's view: read the modules, take the quiz, see what happened. */
-function LearnerPanel({ course, meenoeId }: { course: Course; meenoeId: string }) {
+function LearnerPanel({ course, extensyvId }: { course: Course; extensyvId: string }) {
   const { t } = useTranslation()
   const step = nextStep(course)
   const mine = course.mine!
@@ -172,12 +172,12 @@ function LearnerPanel({ course, meenoeId }: { course: Course; meenoeId: string }
       <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
         <Badge tone={enrollmentTone[mine.status]}>{t(`followups.course.enrollment.${mine.status}`)}</Badge>
         {mine.best_percent != null && <span className="tabular-nums">{t('followups.course.best', { percent: num(mine.best_percent, { maximumFractionDigits: 1 }) })}</span>}
-        {mine.status === 'passed' && <CertificateButton course={course} meenoeId={meenoeId} />}
+        {mine.status === 'passed' && <CertificateButton course={course} extensyvId={extensyvId} />}
       </p>
-      <Modules course={course} meenoeId={meenoeId} />
+      <Modules course={course} extensyvId={extensyvId} />
       {course.has_quiz && step === 'read' && course.require_modules && <p className="text-sm text-muted">{t('followups.course.readFirst')}</p>}
       {course.has_quiz && step === 'wait' && <Notice tone="warning" icon>{t('followups.course.waitingGradeBody')}</Notice>}
-      {step === 'quiz' && <QuizForm course={course} meenoeId={meenoeId} />}
+      {step === 'quiz' && <QuizForm course={course} extensyvId={extensyvId} />}
       {!course.has_quiz && mine.status === 'passed' && <Notice tone="success">{t('followups.course.readingDone')}</Notice>}
       {course.attempts.length > 0 && (
         <div><h4 className="mb-1.5 text-sm font-semibold text-fg">{t('followups.course.attempts')}</h4>
@@ -198,7 +198,7 @@ function AnswerBlock({ q, spec }: { q: AttemptQuestion; spec: CourseQuestion | u
   )
 }
 /** A grader's view of one attempt: the free-text answers, a suggestion if they ask for one, points and feedback. */
-function GradeAttempt({ a, course, meenoeId }: { a: CourseAttempt; course: Course; meenoeId: string }) {
+function GradeAttempt({ a, course, extensyvId }: { a: CourseAttempt; course: Course; extensyvId: string }) {
   const { t } = useTranslation()
   const toast = useToast()
   const refresh = useRefreshFollowups()
@@ -209,9 +209,9 @@ function GradeAttempt({ a, course, meenoeId }: { a: CourseAttempt; course: Cours
   const parsed = Object.fromEntries(shorts.map((q) => [q.question_id, parsePoints(points[q.question_id] ?? '', q.max)]))
   const ready = shorts.every((q) => parsed[q.question_id] !== null)
   const preview = ready ? previewPercent(a, parsed as Record<string, number>) : null
-  const suggest = useMutation({ mutationFn: () => api.suggestGrades(meenoeId, course.id, a.id), onSettled: refresh })
+  const suggest = useMutation({ mutationFn: () => api.suggestGrades(extensyvId, course.id, a.id), onSettled: refresh })
   const save = useMutation({
-    mutationFn: () => api.gradeAttempt(meenoeId, course.id, a.id, shorts.map((q) => ({ question_id: q.question_id, points: parsed[q.question_id]!, feedback: feedback[q.question_id]?.trim() || undefined }))),
+    mutationFn: () => api.gradeAttempt(extensyvId, course.id, a.id, shorts.map((q) => ({ question_id: q.question_id, points: parsed[q.question_id]!, feedback: feedback[q.question_id]?.trim() || undefined }))),
     onSuccess: () => toast(t('followups.course.graded'), 'success'),
     onSettled: refresh,
   })
@@ -269,12 +269,12 @@ function Roster({ course }: { course: Course }) {
   )
 }
 /** One course: for a learner, the lessons and quiz; for the owner, drafting, publishing, the roster and grading. */
-export function CourseCard({ course, meenoeId }: { course: Course; meenoeId: string }) {
+export function CourseCard({ course, extensyvId }: { course: Course; extensyvId: string }) {
   const { t } = useTranslation()
   const toast = useToast()
   const refresh = useRefreshFollowups()
-  const close = useMutation({ mutationFn: () => api.closeCourse(meenoeId, course.id), onSuccess: () => toast(t('followups.course.closedToast'), 'success'), onSettled: refresh })
-  const cancel = useMutation({ mutationFn: () => api.cancelCourse(meenoeId, course.id), onSettled: refresh })
+  const close = useMutation({ mutationFn: () => api.closeCourse(extensyvId, course.id), onSuccess: () => toast(t('followups.course.closedToast'), 'success'), onSettled: refresh })
+  const cancel = useMutation({ mutationFn: () => api.cancelCourse(extensyvId, course.id), onSettled: refresh })
   const waiting = course.pending_grading ?? []
   return (
     <article className="px-4 py-4" data-testid="course" data-status={course.status} aria-label={course.title}>
@@ -293,12 +293,12 @@ export function CourseCard({ course, meenoeId }: { course: Course; meenoeId: str
         <span>{t('followups.course.learnersN', { count: course.learners.length })}</span>
       </p>
       <div className="mt-4 space-y-5">
-        {course.mine && <LearnerPanel course={course} meenoeId={meenoeId} />}
-        {course.is_owner && course.status === 'draft' && <CourseDraftEditor course={course} meenoeId={meenoeId} />}
+        {course.mine && <LearnerPanel course={course} extensyvId={extensyvId} />}
+        {course.is_owner && course.status === 'draft' && <CourseDraftEditor course={course} extensyvId={extensyvId} />}
         {course.is_grader && course.status !== 'draft' && <Roster course={course} />}
         {waiting.length > 0 && (
           <div><h4 className="mb-1.5 text-sm font-semibold text-fg">{t('followups.course.toGrade', { count: waiting.length })}</h4>
-            <ul className="divide-y divide-border rounded-lg border border-border">{waiting.map((a) => <GradeAttempt key={a.id} a={a} course={course} meenoeId={meenoeId} />)}</ul></div>
+            <ul className="divide-y divide-border rounded-lg border border-border">{waiting.map((a) => <GradeAttempt key={a.id} a={a} course={course} extensyvId={extensyvId} />)}</ul></div>
         )}
         {!course.mine && !course.is_grader && <p className="text-sm text-muted">{t('followups.course.notAsked')}</p>}
       </div>

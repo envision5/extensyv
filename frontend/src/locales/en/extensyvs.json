@@ -1,10 +1,10 @@
 {
-  "title": "Meenoes",
-  "count_one": "{{count}} Meenoe",
-  "count_other": "{{count}} Meenoes",
+  "title": "Extensyvs",
+  "count_one": "{{count}} Extensyv",
+  "count_other": "{{count}} Extensyvs",
   "needYou_one": "{{count}} needs you",
   "needYou_other": "{{count}} need you",
-  "tabsLabel": "Filter Meenoes",
+  "tabsLabel": "Filter Extensyvs",
   "tab": {
     "needs": "Needs me",
     "active": "Active",
@@ -24,16 +24,16 @@
   "filter": "Filter by title",
   "filterPlaceholder": "Filter by title…",
   "clearFilter": "Clear filter",
-  "noMatch": "No Meenoe matches “{{q}}”",
+  "noMatch": "No Extensyv matches “{{q}}”",
   "noMatchBody": "Search looks at titles and objectives.",
   "clearSearch": "Clear the search",
   "needsEmpty": "Nothing waits on you. Enjoy the quiet.",
-  "needsEmptyBody": "Meenoes appear here when a card, a mandate or a start needs you.",
+  "needsEmptyBody": "Extensyvs appear here when a card, a mandate or a start needs you.",
   "empty": {
-    "all": "No Meenoes yet",
-    "active": "No active Meenoes",
-    "setup": "No Meenoes in setup",
-    "closed": "No closed Meenoes"
+    "all": "No Extensyvs yet",
+    "active": "No active Extensyvs",
+    "setup": "No Extensyvs in setup",
+    "closed": "No closed Extensyvs"
   },
-  "emptyBody": "Each Meenoe replaces a meeting: agents argue the mandates, you decide on one card."
+  "emptyBody": "Each Extensyv replaces a meeting: agents argue the mandates, you decide on one card."
 }

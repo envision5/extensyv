@@ -24,9 +24,9 @@ describe('ShadowPanel', () => {
     comparisons = [cmp()]
     fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
-      if (path === '/api/meenoes/m1/shadow' && method === 'GET') return json({ shadow: true, comparisons })
-      if (path === '/api/meenoes/m1/decisions') return json([decision])
-      if (path === '/api/meenoes/m1/shadow/d1' && method === 'POST') {
+      if (path === '/api/extensyvs/m1/shadow' && method === 'GET') return json({ shadow: true, comparisons })
+      if (path === '/api/extensyvs/m1/decisions') return json([decision])
+      if (path === '/api/extensyvs/m1/shadow/d1' && method === 'POST') {
         const b = JSON.parse(String(init?.body))
         comparisons = [cmp({ recorded: true, real_option_id: b.real_option_id, recorded_before_card: true })]
         return json(comparisons[0], 201)
@@ -38,7 +38,7 @@ describe('ShadowPanel', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('reminds that nothing is acted on and lets the owner write the real outcome down once', async () => {
-    wrap(<ShadowPanel meenoeId="m1" isOwner me="alice" />)
+    wrap(<ShadowPanel extensyvId="m1" isOwner me="alice" />)
     expect(await screen.findByText(/Nothing it produces is acted on/)).toBeInTheDocument()
     const row = await screen.findByTestId('shadow-row-d1')
     expect(within(row).getByTestId('shadow-state')).toHaveTextContent('Real outcome not recorded')
@@ -53,7 +53,7 @@ describe('ShadowPanel', () => {
   })
 
   it('records "none of these options" as an empty outcome', async () => {
-    wrap(<ShadowPanel meenoeId="m1" isOwner me="alice" />)
+    wrap(<ShadowPanel extensyvId="m1" isOwner me="alice" />)
     const row = await screen.findByTestId('shadow-row-d1')
     await userEvent.selectOptions(within(row).getByTestId('shadow-pick'), '__none__')
     await userEvent.click(within(row).getByTestId('shadow-record'))
@@ -63,7 +63,7 @@ describe('ShadowPanel', () => {
   })
 
   it('shows a participant who cannot record only that the owner will', async () => {
-    wrap(<ShadowPanel meenoeId="m1" isOwner={false} me="bob" />)
+    wrap(<ShadowPanel extensyvId="m1" isOwner={false} me="bob" />)
     const row = await screen.findByTestId('shadow-row-d1')
     expect(within(row).queryByTestId('shadow-record')).toBeNull()
     expect(within(row).getByText(/owner or the decider writes down/)).toBeInTheDocument()
@@ -71,7 +71,7 @@ describe('ShadowPanel', () => {
 
   it('says when the card matched, differed, or was split', async () => {
     comparisons = [cmp({ recorded: true, real_option_id: 'a', recorded_before_card: false, card_kind: 'recommendation', recommended_option_id: 'b', matched: false })]
-    wrap(<ShadowPanel meenoeId="m1" isOwner me="alice" />)
+    wrap(<ShadowPanel extensyvId="m1" isOwner me="alice" />)
     const row = await screen.findByTestId('shadow-row-d1')
     expect(within(row).getByTestId('shadow-state')).toHaveTextContent('The card differed')
     expect(within(row).getByText(/The card recommended: Switch to Globex/)).toBeInTheDocument()
@@ -83,11 +83,11 @@ describe('TypeInsightsPanel', () => {
   const data: TypeInsights = {
     min_evidence: 5,
     types: [
-      { format: 'decision', meenoes: 8, closed: 6, needed: 5, measured: true, decided: 6, agreement_rate: 0.75, recommendation_share: 0.8,
+      { format: 'decision', extensyvs: 8, closed: 6, needed: 5, measured: true, decided: 6, agreement_rate: 0.75, recommendation_share: 0.8,
         minutes_returned: 360, flows: { started: 4, done: 3, completion_rate: 0.75 },
         ping_response: [{ channel: 'whatsapp', answered: 4, median_minutes: 12 }, { channel: 'app', answered: 2, median_minutes: null }],
-        shadow: { meenoes: 2, compared: 1, needed: 5, measured: false } },
-      { format: 'governance', meenoes: 1, closed: 2, needed: 5, measured: false, shadow: { meenoes: 0, compared: 0, needed: 5, measured: false } },
+        shadow: { extensyvs: 2, compared: 1, needed: 5, measured: false } },
+      { format: 'governance', extensyvs: 1, closed: 2, needed: 5, measured: false, shadow: { extensyvs: 0, compared: 0, needed: 5, measured: false } },
     ],
   }
   beforeEach(() => {

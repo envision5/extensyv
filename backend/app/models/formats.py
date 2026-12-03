@@ -21,7 +21,7 @@ class FormatEntry(SQLModel, table=True):
     __tablename__ = "format_entries"
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     user_id: str  # the principal, or "system" for neutral steps
     actor_kind: str = "agent"  # agent | human | system
     round: int = 0
@@ -33,11 +33,11 @@ class FormatEntry(SQLModel, table=True):
 
 
 class FormatOutcome(SQLModel, table=True):
-    """The artifact a format produces (shortlist, digest, ranking, alignment, retro, agenda). One per Meenoe."""
+    """The artifact a format produces (shortlist, digest, ranking, alignment, retro, agenda). One per Extensyv."""
     __tablename__ = "format_outcomes"
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True, unique=True)
+    extensyv_id: str = Field(index=True, unique=True)
     kind: str
     payload: dict = json_field(dict)
     status: str = "draft"  # draft | approved
@@ -54,7 +54,7 @@ class ActionItemReminder(SQLModel, table=True):
     __table_args__ = (UniqueConstraint("action_item_id", "day", name="uq_action_reminder_day"),)
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     action_item_id: str = Field(index=True)
     day: str  # YYYY-MM-DD (UTC)
     kind: str = "due_soon"  # due_soon | overdue

@@ -8,7 +8,7 @@ from .engine import Engine, add_entry, advocates
 
 
 async def run(eng: Engine) -> None:
-    mid = eng.meenoe_id
+    mid = eng.extensyv_id
     # ---- R0: sealed ideas
     ctx = eng.ctx()
     users = advocates(ctx)

@@ -8,10 +8,10 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const q = (over: Partial<PrepQuestion>): PrepQuestion => ({ id: 'q', topic: '', text: 'A question?', type: 'text', options: [], field: 'notes', purpose: '', required: true, decision_id: '', ...over })
 const base = (over: Partial<PrepSession> = {}): PrepSession => ({
-  id: 's1', meenoe_id: 'm1', status: 'answering', mode: 'form', modes_used: ['form'], plan_source: 'standard', plan_note: '',
+  id: 's1', extensyv_id: 'm1', status: 'answering', mode: 'form', modes_used: ['form'], plan_source: 'standard', plan_note: '',
   questions: [q({ id: 'notes', type: 'notes', required: false, text: 'Anything else to read?' }), q({ id: 'priorities', type: 'rank', options: ['cost', 'speed', 'risk'], text: 'Rank what matters.' })],
   answers: {}, current: q({ id: 'notes', type: 'notes', required: false, text: 'Anything else to read?' }),
-  sources: [{ id: 'meenoe', kind: 'meenoe', title: 'Vendors', included: true, always: true }, { id: 'doc:1', kind: 'document', title: 'notes.txt', included: true }],
+  sources: [{ id: 'extensyv', kind: 'extensyv', title: 'Vendors', included: true, always: true }, { id: 'doc:1', kind: 'document', title: 'notes.txt', included: true }],
   transcript: [], draft: null, readback: null,
   mail: { enabled: false, connected: null, can_connect: [], count: 0 }, voice: { configured: false, notice_given: false }, ...over,
 })
@@ -23,9 +23,9 @@ beforeEach(() => {
   session = { status: 'none' }
   fetchMock = vi.fn(async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
-    if (path === '/api/meenoes/m1/prep' && method === 'GET') return json(session)
-    if (path === '/api/meenoes/m1/prep' && method === 'POST') { session = base(); return json(session, 201) }
-    if (path === '/api/meenoes/m1/prep' && method === 'PATCH') {
+    if (path === '/api/extensyvs/m1/prep' && method === 'GET') return json(session)
+    if (path === '/api/extensyvs/m1/prep' && method === 'POST') { session = base(); return json(session, 201) }
+    if (path === '/api/extensyvs/m1/prep' && method === 'PATCH') {
       const b = JSON.parse(String(init?.body))
       if (b.exclude) session = { ...(session as PrepSession), sources: (session as PrepSession).sources.map((s) => ({ ...s, included: s.always || !b.exclude.includes(s.id) })) }
       return json(session)
@@ -63,7 +63,7 @@ beforeEach(() => {
       return json({ ok: true, reopen_question_id: null, readback: session.readback })
     }
     if (path.endsWith('/prep/confirm')) { session = { ...(session as PrepSession), status: 'confirmed' }; return json({ ok: true }) }
-    if (path === '/api/meenoes/m1/prep' && method === 'DELETE') { session = { status: 'none' }; return json({ ok: true }) }
+    if (path === '/api/extensyvs/m1/prep' && method === 'DELETE') { session = { status: 'none' }; return json({ ok: true }) }
     return json({ detail: 'not found' }, 404)
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -71,7 +71,7 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 function renderIt(onConfirmed = vi.fn()) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={qc}><PrepWizard meenoeId="m1" onConfirmed={onConfirmed} /></QueryClientProvider>)
+  render(<QueryClientProvider client={qc}><PrepWizard extensyvId="m1" onConfirmed={onConfirmed} /></QueryClientProvider>)
   return onConfirmed
 }
 describe('prep wizard', () => {
@@ -89,7 +89,7 @@ describe('prep wizard', () => {
     expect(screen.queryByTestId('prep-draft-button')).not.toBeInTheDocument()
     await userEvent.click(screen.getByTestId('source-doc:1'))
     await waitFor(() => expect(calls('PATCH').some((c) => bodyOf(c).exclude?.includes('doc:1'))).toBe(true))
-    expect(screen.getByTestId('source-meenoe')).toBeDisabled()  // the Meenoe itself is always read
+    expect(screen.getByTestId('source-extensyv')).toBeDisabled()  // the Extensyv itself is always read
     await userEvent.click(screen.getByTestId('prep-skip'))  // "nothing else"
     const rank = await screen.findByTestId('rank')
     expect(within(rank).getAllByRole('listitem').map((li) => li.textContent?.replace(/[^a-z]/gi, ''))[0]).toContain('cost')

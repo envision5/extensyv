@@ -148,7 +148,7 @@ def card_adaptive(view: dict[str, Any], link: str, outcome: str | None = None) -
     p = view["payload"]
     body: list[dict[str, Any]] = [
         _tb(f"Decision needed: {view['decision_title']}", weight="Bolder", size="Medium"),
-        _tb(view.get("meenoe_title", ""), isSubtle=True, spacing="None"),
+        _tb(view.get("extensyv_title", ""), isSubtle=True, spacing="None"),
         _tb("Summary", weight="Bolder"), _tb(p.get("summary", "")),
         _tb("Recommendation", weight="Bolder"), _tb(p.get("recommendation", "")),
         _tb("Strongest objection", weight="Bolder"), _tb(p.get("strongest_objection", "")),
@@ -170,7 +170,7 @@ def card_adaptive(view: dict[str, Any], link: str, outcome: str | None = None) -
                      "placeholder": "Why do you object? (needed for Object)"})
         actions.append({"type": "Action.Execute", "title": "Object", "verb": "object",
                         "data": {"card_id": view["id"]}})
-    actions.append({"type": "Action.OpenUrl", "title": "Open in Meenoe", "url": link})
+    actions.append({"type": "Action.OpenUrl", "title": "Open in Extensyv", "url": link})
     return {"$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.5",
             "body": body, "actions": actions}
 
@@ -185,7 +185,7 @@ def checkin_adaptive(checkin_id: str, question: str, link: str, answered: str | 
                      "placeholder": "Your answer", "isRequired": True, "errorMessage": "Type an answer"})
         actions.append({"type": "Action.Execute", "title": "Send answer", "verb": "checkin_answer",
                         "data": {"checkin_id": checkin_id}})
-    actions.append({"type": "Action.OpenUrl", "title": "Open in Meenoe", "url": link})
+    actions.append({"type": "Action.OpenUrl", "title": "Open in Extensyv", "url": link})
     return {"$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.5",
             "body": body, "actions": actions}
 

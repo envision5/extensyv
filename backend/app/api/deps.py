@@ -10,10 +10,10 @@ from sqlmodel import Session
 from .. import tenancy
 from ..config import get_settings
 from ..db import get_session
-from ..models import ADMIN_ROLES, AuthSession, Mandate, Meenoe, Membership, Organization, User
+from ..models import ADMIN_ROLES, AuthSession, Mandate, Extensyv, Membership, Organization, User
 from ..runtime import Runtime, get_runtime
 from ..security import org_id_var, user_id_var
-from ..services import meenoes as meenoe_svc
+from ..services import extensyvs as extensyv_svc
 from ..services import sessions
 from ..services.errors import Forbidden, NotFound, TooMany, Unauthorized
 from ..util import same
@@ -27,7 +27,7 @@ class Auth:
     session: AuthSession
     org: Organization
     membership: Membership
-    guest_meenoes: frozenset[str] | None = None  # a guest's live GuestGrant Meenoes; None for members
+    guest_extensyvs: frozenset[str] | None = None  # a guest's live GuestGrant Extensyvs; None for members
 
     @property
     def is_guest(self) -> bool:
@@ -82,7 +82,7 @@ def load_auth(s: Session, token: str | None) -> Auth | None:
         return None
     if membership.role == "guest":  # guests live only as long as a grant: expiry and revocation lock them out
         from ..services import guests
-        live = frozenset(g.meenoe_id for g in guests.live_grants(s, org.id, user.id))
+        live = frozenset(g.extensyv_id for g in guests.live_grants(s, org.id, user.id))
         if not live:
             sessions.revoke(s, row)
             return None
@@ -105,12 +105,12 @@ def _auth_sync(request: Request, s: Session = Depends(get_session)) -> Auth:
 
 
 async def _guard_guest_targets(request: Request, auth: Auth) -> None:
-    """Member-invite and decision-creation bodies must not make a guest a participant of a Meenoe they hold no
+    """Member-invite and decision-creation bodies must not make a guest a participant of an Extensyv they hold no
     grant for, or a decider/approver/veto holder (see services/guests.enforce_body)."""
     if request.method != "POST" or "json" not in request.headers.get("content-type", ""):
         return
     path = request.url.path.rstrip("/")
-    if not (path == "/api/meenoes" or path.endswith("/invite") or path.endswith("/decisions")):
+    if not (path == "/api/extensyvs" or path.endswith("/invite") or path.endswith("/decisions")):
         return
     try:
         body = await request.json()
@@ -163,27 +163,27 @@ async def rate_limit(request: Request, bucket: str, limit: int) -> None:
 
 
 # ----------------------------------------------------------------------------------------------- tenant checks
-def meenoe_in_org(s: Session, meenoe_id: str, auth: Auth) -> Meenoe:
-    m = s.get(Meenoe, meenoe_id)
+def extensyv_in_org(s: Session, extensyv_id: str, auth: Auth) -> Extensyv:
+    m = s.get(Extensyv, extensyv_id)
     if not m or m.org_id != auth.org.id:
-        raise NotFound("Meenoe not found")
-    if auth.guest_meenoes is not None and meenoe_id not in auth.guest_meenoes:  # a guest: only granted Meenoes
-        raise NotFound("Meenoe not found")
+        raise NotFound("Extensyv not found")
+    if auth.guest_extensyvs is not None and extensyv_id not in auth.guest_extensyvs:  # a guest: only granted Extensyvs
+        raise NotFound("Extensyv not found")
     return m
 
 
-def require_participant(s: Session, meenoe_id: str, auth: Auth) -> tuple[Meenoe, Mandate]:
-    """The one choke point for Meenoe access: same organization AND a participant."""
-    m = meenoe_in_org(s, meenoe_id, auth)
-    mandate = meenoe_svc.get_mandate_or_none(s, meenoe_id, auth.user.id)
+def require_participant(s: Session, extensyv_id: str, auth: Auth) -> tuple[Extensyv, Mandate]:
+    """The one choke point for Extensyv access: same organization AND a participant."""
+    m = extensyv_in_org(s, extensyv_id, auth)
+    mandate = extensyv_svc.get_mandate_or_none(s, extensyv_id, auth.user.id)
     if mandate is None:
-        raise NotFound("Meenoe not found")
+        raise NotFound("Extensyv not found")
     return m, mandate
 
 
-def require_reader(s: Session, meenoe_id: str, auth: Auth) -> Meenoe:
+def require_reader(s: Session, extensyv_id: str, auth: Auth) -> Extensyv:
     """Participants, plus admins and auditors of the same organization (for audit), may read records."""
-    m = meenoe_in_org(s, meenoe_id, auth)
-    if auth.can_audit or meenoe_svc.get_mandate_or_none(s, meenoe_id, auth.user.id) is not None:
+    m = extensyv_in_org(s, extensyv_id, auth)
+    if auth.can_audit or extensyv_svc.get_mandate_or_none(s, extensyv_id, auth.user.id) is not None:
         return m
-    raise NotFound("Meenoe not found")
+    raise NotFound("Extensyv not found")

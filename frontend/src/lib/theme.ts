@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react'
 
 export type Theme = 'system' | 'light' | 'dark'
 export type Density = 'comfortable' | 'compact'
-const KEY = 'meenoe-theme'
-const DENSITY_KEY = 'meenoe-density'
+const KEY = 'extensyv-theme'
+const DENSITY_KEY = 'extensyv-density'
 const subs = new Set<() => void>()
 const emit = () => subs.forEach((f) => f())
 const subscribe = (cb: () => void) => { subs.add(cb); return () => { subs.delete(cb) } }
@@ -89,7 +89,7 @@ export function useDensity(): Density {
 
 /* ---------------------------------------------------------------- sidebar */
 
-const RAIL_KEY = 'meenoe-sidebar-rail'
+const RAIL_KEY = 'extensyv-sidebar-rail'
 export const getRail = () => read(RAIL_KEY) === '1'
 export function setRail(on: boolean) {
   write(RAIL_KEY, on ? '1' : null)
@@ -101,7 +101,7 @@ export function useRail(): boolean {
 
 /* ---------------------------------------------------------------- inbox heading */
 
-const INBOX_HEADING_KEY = 'meenoe-inbox-heading'
+const INBOX_HEADING_KEY = 'extensyv-inbox-heading'
 /** The inbox heading and its one-line description are shown unless the person hid them. */
 export const getInboxHeading = () => read(INBOX_HEADING_KEY) !== 'hidden'
 export function setInboxHeading(shown: boolean) {

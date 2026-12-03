@@ -15,8 +15,8 @@ from typing import Any
 from fastapi import WebSocket
 from sqlmodel import select
 
-log = logging.getLogger("meenoe.events")
-CHANNEL = "meenoe:events"
+log = logging.getLogger("extensyv.events")
+CHANNEL = "extensyv:events"
 
 
 @dataclass(eq=False)  # identity hashing: connections live in a set
@@ -41,7 +41,7 @@ class Hub:
             return
         import redis.asyncio as aioredis
         self._redis = aioredis.from_url(redis_url, decode_responses=True)
-        self._listener = asyncio.get_running_loop().create_task(self._listen(), name="meenoe-hub-redis")
+        self._listener = asyncio.get_running_loop().create_task(self._listen(), name="extensyv-hub-redis")
 
     async def stop(self) -> None:
         if self._listener:
@@ -82,38 +82,38 @@ class Hub:
         self.connections.discard(conn)
         metrics.ws_connections.set(len(self.connections))
 
-    def _audience(self, meenoe_id: str) -> set[str]:
+    def _audience(self, extensyv_id: str) -> set[str]:
         from .db import session_scope
         from .models import Mandate
         with session_scope() as s:
-            return set(s.exec(select(Mandate.user_id).where(Mandate.meenoe_id == meenoe_id)).all())
+            return set(s.exec(select(Mandate.user_id).where(Mandate.extensyv_id == extensyv_id)).all())
 
-    def _without_lapsed_guests(self, meenoe_id: str, users: set[str]) -> set[str]:
-        """Guests receive a Meenoe's events only while their grant for it is live (not revoked, not expired)."""
+    def _without_lapsed_guests(self, extensyv_id: str, users: set[str]) -> set[str]:
+        """Guests receive an Extensyv's events only while their grant for it is live (not revoked, not expired)."""
         from .db import session_scope
-        from .models import Meenoe, Membership
+        from .models import Extensyv, Membership
         from .services import guests
         with session_scope() as s:
-            m = s.get(Meenoe, meenoe_id)
+            m = s.get(Extensyv, extensyv_id)
             if m is None:
                 return users
             guest_ids = set(s.exec(select(Membership.user_id).where(
                 Membership.org_id == m.org_id, Membership.role == "guest", Membership.user_id.in_(users))).all())
-            lapsed = {u for u in guest_ids if guests.live_grant(s, meenoe_id, u) is None}
+            lapsed = {u for u in guest_ids if guests.live_grant(s, extensyv_id, u) is None}
         return users - lapsed
 
-    def publish(self, event: dict[str, Any], meenoe_id: str | None = None, to_users: set[str] | None = None) -> None:
-        """Deliver to participants of `meenoe_id` (or only to `to_users`). Never raises."""
+    def publish(self, event: dict[str, Any], extensyv_id: str | None = None, to_users: set[str] | None = None) -> None:
+        """Deliver to participants of `extensyv_id` (or only to `to_users`). Never raises."""
         if not self.loop or (self._redis is None and not self.connections):
             return
         try:
-            users = to_users if to_users is not None else (self._audience(meenoe_id) if meenoe_id else set())
-            if users and meenoe_id:
-                users = self._without_lapsed_guests(meenoe_id, set(users))
+            users = to_users if to_users is not None else (self._audience(extensyv_id) if extensyv_id else set())
+            if users and extensyv_id:
+                users = self._without_lapsed_guests(extensyv_id, set(users))
             if not users:
                 return
-            if meenoe_id:
-                event = {**event, "meenoe_id": meenoe_id}
+            if extensyv_id:
+                event = {**event, "extensyv_id": extensyv_id}
             coro = self._fanout(event, users)
             try:
                 running = asyncio.get_running_loop()

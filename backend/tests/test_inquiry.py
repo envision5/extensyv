@@ -87,9 +87,9 @@ def test_the_record_tools_can_read_but_never_write():
 def test_a_card_from_another_person_is_not_on_this_record(client, demo):
     """The record layer refuses a card that is not the asker's, even with a scope that names it."""
     card = _started_card(client, demo)
-    wrong = AskScope("acme-org", card["meenoe_id"], card["decision_id"], card["id"], "bob")
+    wrong = AskScope("acme-org", card["extensyv_id"], card["decision_id"], card["id"], "bob")
     assert "error" in record.run("card", wrong, {})
-    right = AskScope("acme-org", card["meenoe_id"], card["decision_id"], card["id"], "alice")
+    right = AskScope("acme-org", card["extensyv_id"], card["decision_id"], card["id"], "alice")
     assert record.run("card", right, {})["ref"] == "card"
 
 
@@ -97,7 +97,7 @@ def test_a_conversation_is_exported_with_its_person_and_erased_with_them(client,
     """The questions a person asked are theirs: in their export, and gone when they are."""
     from app.models import CardInquiry
     with tenancy.as_tenant("acme-org"), session_scope() as s:
-        s.add(CardInquiry(org_id="acme-org", meenoe_id=demo["id"], card_id="c-x", decision_id="d-x", user_id="bob",
+        s.add(CardInquiry(org_id="acme-org", extensyv_id=demo["id"], card_id="c-x", decision_id="d-x", user_id="bob",
                           turn_count=1,
                           transcript_sealed=crypto.seal("bob", json.dumps([{"role": "you", "text": "What is at stake?"}]))))
         s.commit()
@@ -116,12 +116,12 @@ def test_what_the_harness_read_is_named_for_a_person_not_for_the_protocol():
 
     steps = [
         {"kind": "thinking", "text": "look at the ledger"},
-        {"kind": "tool_result", "tool": "mcp__meenoe__get_ledger",
+        {"kind": "tool_result", "tool": "mcp__extensyv__get_ledger",
          "output": json.dumps({"count": 21, "events": [{"seq": 1}]})},
-        {"kind": "tool_result", "tool": "mcp__meenoe__get_card", "output": json.dumps({"ref": "card"})},
-        {"kind": "tool_result", "tool": "mcp__meenoe__get_ledger",
+        {"kind": "tool_result", "tool": "mcp__extensyv__get_card", "output": json.dumps({"ref": "card"})},
+        {"kind": "tool_result", "tool": "mcp__extensyv__get_ledger",
          "output": json.dumps({"count": 21, "events": [{"seq": 1}]})},  # read twice, said once
-        {"kind": "tool_result", "tool": "mcp__meenoe__search_documents", "output": json.dumps([{"chunk": 1}, {"chunk": 2}]),
+        {"kind": "tool_result", "tool": "mcp__extensyv__search_documents", "output": json.dumps([{"chunk": 1}, {"chunk": 2}]),
          "error": True},
     ]
     reads = _harness_reads(steps)

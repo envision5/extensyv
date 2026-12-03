@@ -30,13 +30,13 @@ async function sessions(): Promise<Record<'alice' | 'bob' | 'carol', { ctx: APIR
 /** The seeded "Q4 Vendor Consolidation", started, with a card waiting for Alice. */
 async function startedCard() {
   const s = await sessions()
-  const meenoes = await (await s.alice.ctx.get('/api/meenoes')).json()
-  const meenoe = meenoes.find((m: { title: string }) => m.title === 'Q4 Vendor Consolidation')
-  expect(meenoe, 'seed-demo must have created the demo Meenoe').toBeTruthy()
+  const extensyvs = await (await s.alice.ctx.get('/api/extensyvs')).json()
+  const extensyv = extensyvs.find((m: { title: string }) => m.title === 'Q4 Vendor Consolidation')
+  expect(extensyv, 'seed-demo must have created the demo Extensyv').toBeTruthy()
   // Bob's mandate is the only one seed-demo leaves unlocked; the scheduler locks what is left at start, but the
   // demo starts early, so lock it here the way the demo does.
-  await s.bob.ctx.post(`/api/meenoes/${meenoe.id}/mandates/me/lock`, { headers: s.bob.h, data: {} })
-  const start = await s.alice.ctx.post(`/api/meenoes/${meenoe.id}/start`, { headers: s.alice.h, data: {} })
+  await s.bob.ctx.post(`/api/extensyvs/${extensyv.id}/mandates/me/lock`, { headers: s.bob.h, data: {} })
+  const start = await s.alice.ctx.post(`/api/extensyvs/${extensyv.id}/start`, { headers: s.alice.h, data: {} })
   expect(start.ok(), await start.text()).toBeTruthy()
 
   let card: { id: string } | undefined

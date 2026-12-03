@@ -3,6 +3,6 @@ import { useQueryClient } from '@tanstack/react-query'
 export function useRefreshFollowups() {
   const qc = useQueryClient()
   return () => {
-    for (const k of ['followups', 'my-followups', 'flows', 'outcome', 'format', 'ledger', 'meenoe', 'meenoes']) qc.invalidateQueries({ queryKey: [k] })
+    for (const k of ['followups', 'my-followups', 'flows', 'outcome', 'format', 'ledger', 'extensyv', 'extensyvs']) qc.invalidateQueries({ queryKey: [k] })
   }
 }

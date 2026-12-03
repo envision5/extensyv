@@ -12,7 +12,7 @@ from ..services import decisions as svc
 from ..services import governance as gov_svc
 from ..services import minutes as minutes_svc
 from ..services import messages as msg_svc
-from ..services import meenoes as meenoe_svc
+from ..services import extensyvs as extensyv_svc
 from ..services.errors import NotFound
 from ..util import iso
 from .deps import Auth, auth_context, require_participant, require_reader, runtime
@@ -22,8 +22,8 @@ router = APIRouter(prefix="/api", tags=["decisions"])
 
 def message_out(m: DeliberationMessage, names: dict[str, str]) -> dict:
     who = m.actor_id.removeprefix("agent:")
-    return {"id": m.id, "seq": m.seq, "meenoe_id": m.meenoe_id, "decision_id": m.decision_id, "actor_id": m.actor_id,
-            "actor_kind": m.actor_kind, "actor_name": "Meenoe" if m.actor_kind == "system" else names.get(who, who),
+    return {"id": m.id, "seq": m.seq, "extensyv_id": m.extensyv_id, "decision_id": m.decision_id, "actor_id": m.actor_id,
+            "actor_kind": m.actor_kind, "actor_name": "Extensyv" if m.actor_kind == "system" else names.get(who, who),
             "iteration": m.iteration, "round": m.round, "kind": m.kind, "content": m.content, "metadata": m.meta,
             "created_at": iso(m.created_at)}
 
@@ -37,7 +37,7 @@ def _check_access(s: Session, decision_id: str, auth: Auth):
     if not d:
         raise NotFound("Decision not found")
     try:
-        require_participant(s, d.meenoe_id, auth)
+        require_participant(s, d.extensyv_id, auth)
     except NotFound as e:
         raise NotFound("Decision not found") from e
     return d
@@ -45,7 +45,7 @@ def _check_access(s: Session, decision_id: str, auth: Auth):
 
 def _out(s: Session, d) -> dict:
     """decision_out, which includes the governance fields (rule, voters, quorum, ..., live `tally`)."""
-    return meenoe_svc.decision_out(s, d)
+    return extensyv_svc.decision_out(s, d)
 
 
 def _reader_access(s: Session, decision_id: str, auth: Auth):
@@ -53,7 +53,7 @@ def _reader_access(s: Session, decision_id: str, auth: Auth):
     if not d:
         raise NotFound("Decision not found")
     try:
-        require_reader(s, d.meenoe_id, auth)
+        require_reader(s, d.extensyv_id, auth)
     except NotFound as e:
         raise NotFound("Decision not found") from e
     return d
@@ -80,15 +80,15 @@ def _export(content: bytes, media: str, name: str, fmt: str) -> Response:
                                                     f'filename="{name}.{ext}"', "Cache-Control": "no-store"})
 
 
-@router.get("/meenoes/{meenoe_id}/minutes")
-def minutes(meenoe_id: str, format: str = Query("pdf", pattern="^(pdf|html)$"), auth: Auth = Depends(auth_context),
+@router.get("/extensyvs/{extensyv_id}/minutes")
+def minutes(extensyv_id: str, format: str = Query("pdf", pattern="^(pdf|html)$"), auth: Auth = Depends(auth_context),
             s: Session = Depends(get_session)):
     """Formal minutes. Participants, admins and auditors. Audited as minutes_exported."""
     from ..services import audit
-    m = require_reader(s, meenoe_id, auth)
+    m = require_reader(s, extensyv_id, auth)
     content, media = minutes_svc.render_minutes(s, m, format)
-    audit.record(auth.org.id, "minutes_exported", auth.user.id, target_id=meenoe_id, payload={"format": format})
-    return _export(content, media, f"minutes-{meenoe_id}", format)
+    audit.record(auth.org.id, "minutes_exported", auth.user.id, target_id=extensyv_id, payload={"format": format})
+    return _export(content, media, f"minutes-{extensyv_id}", format)
 
 
 @router.get("/decisions/{decision_id}/resolution")
@@ -99,26 +99,26 @@ def resolution(decision_id: str, format: str = Query("pdf", pattern="^(pdf|html)
     d = _reader_access(s, decision_id, auth)
     content, media = minutes_svc.render_resolution(s, d, format)
     audit.record(auth.org.id, "resolution_exported", auth.user.id, target_id=decision_id,
-                 payload={"format": format, "meenoe_id": d.meenoe_id})
+                 payload={"format": format, "extensyv_id": d.extensyv_id})
     return _export(content, media, f"resolution-{decision_id}", format)
 
 
-@router.get("/meenoes/{meenoe_id}/decisions")
-def list_decisions(meenoe_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
-    require_participant(s, meenoe_id, auth)
+@router.get("/extensyvs/{extensyv_id}/decisions")
+def list_decisions(extensyv_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
+    require_participant(s, extensyv_id, auth)
     from ..models import Decision
 
-    rows = s.exec(select(Decision).where(Decision.meenoe_id == meenoe_id).order_by(Decision.created_at)).all()
+    rows = s.exec(select(Decision).where(Decision.extensyv_id == extensyv_id).order_by(Decision.created_at)).all()
     return [_out(s, d) for d in rows]
 
 
-@router.post("/meenoes/{meenoe_id}/decisions", status_code=201)
-async def create_decision(meenoe_id: str, body: DecisionCreate, auth: Auth = Depends(auth_context),
+@router.post("/extensyvs/{extensyv_id}/decisions", status_code=201)
+async def create_decision(extensyv_id: str, body: DecisionCreate, auth: Auth = Depends(auth_context),
                           rt: Runtime = Depends(runtime), s: Session = Depends(get_session)):
     user = auth.user
-    meenoe, _ = require_participant(s, meenoe_id, auth)
-    d = svc.create_decision(s, meenoe, user.id, **body.model_dump())
-    if meenoe.status == "running":
+    extensyv, _ = require_participant(s, extensyv_id, auth)
+    d = svc.create_decision(s, extensyv, user.id, **body.model_dump())
+    if extensyv.status == "running":
         await rt.orchestrator.start_decision(d.id)
     return _out(s, d)
 
@@ -146,13 +146,13 @@ def list_messages(decision_id: str, after_seq: int = Query(0, ge=0), auth: Auth 
     return [message_out(m, names) for m in rows]
 
 
-@router.get("/meenoes/{meenoe_id}/messages")
-def channel_messages(meenoe_id: str, after_seq: int = Query(0, ge=0), auth: Auth = Depends(auth_context),
+@router.get("/extensyvs/{extensyv_id}/messages")
+def channel_messages(extensyv_id: str, after_seq: int = Query(0, ge=0), auth: Auth = Depends(auth_context),
                      s: Session = Depends(get_session)):
     """The whole channel (all decision threads), oldest first. Useful for replay."""
-    require_participant(s, meenoe_id, auth)
+    require_participant(s, extensyv_id, auth)
     rows = s.exec(select(DeliberationMessage).where(
-        DeliberationMessage.meenoe_id == meenoe_id, DeliberationMessage.visible == True,  # noqa: E712
+        DeliberationMessage.extensyv_id == extensyv_id, DeliberationMessage.visible == True,  # noqa: E712
         DeliberationMessage.seq > after_seq).order_by(DeliberationMessage.seq)).all()
     names = _names(s, {m.actor_id.removeprefix("agent:") for m in rows})
     return [message_out(m, names) for m in rows]

@@ -18,7 +18,7 @@ from ..models import IntegrationJob
 from ..util import iso, utcnow
 from .http import NotConnected, ProviderError
 
-log = logging.getLogger("meenoe.integrations")
+log = logging.getLogger("extensyv.integrations")
 MAX_ATTEMPTS = 6
 BACKOFF_SECONDS = (30, 120, 600, 1800, 3600)
 STALE_RUNNING = timedelta(minutes=10)

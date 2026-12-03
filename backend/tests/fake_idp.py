@@ -9,8 +9,8 @@ import httpx
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-ISSUER = "https://idp.test/realms/meenoe"
-CLIENT_ID = "meenoe-web"
+ISSUER = "https://idp.test/realms/extensyv"
+CLIENT_ID = "extensyv-web"
 CLIENT_SECRET = "test-secret"
 
 

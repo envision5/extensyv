@@ -32,7 +32,7 @@ export function TypeInsightsPanel() {
           <section key={r.format} className="px-4 py-3" data-testid={`type-${r.format}`} aria-label={formatLabel(r.format)}>
             <h3 className="text-base font-medium text-fg">{formatLabel(r.format)}</h3>
             {!r.measured ? (
-              <p className="mt-1 text-sm"><NotYet row={r} what={t(`measure.evidence.${r.format === 'decision' || r.format === 'governance' || r.format === 'incident' ? 'decisions' : 'meenoes'}`)} /></p>
+              <p className="mt-1 text-sm"><NotYet row={r} what={t(`measure.evidence.${r.format === 'decision' || r.format === 'governance' || r.format === 'incident' ? 'decisions' : 'extensyvs'}`)} /></p>
             ) : (
               <dl className="mt-1 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
                 <div><dt className="text-xs text-muted">{t('measure.agreement')}</dt><dd className="text-fg"><Pct rate={r.agreement_rate} />
@@ -54,12 +54,12 @@ export function TypeInsightsPanel() {
                 {r.mandates.share != null && r.mandates.share < 0.5 && <> {t('measure.mandatesLow')}</>}
               </p>
             )}
-            {r.measured && r.live && r.live.meenoes > 0 && (
+            {r.measured && r.live && r.live.extensyvs > 0 && (
               <p className="mt-2 text-sm text-muted" data-testid={`live-${r.format}`}>
-                {t('measure.live', { agents: r.live.by_agents, people: r.live.by_people, total: r.live.meenoes })} {t('measure.liveCaveat')}
+                {t('measure.live', { agents: r.live.by_agents, people: r.live.by_people, total: r.live.extensyvs })} {t('measure.liveCaveat')}
               </p>
             )}
-            {r.shadow.meenoes > 0 && (
+            {r.shadow.extensyvs > 0 && (
               <p className="mt-2 text-sm text-muted" data-testid={`shadow-${r.format}`}>
                 {r.shadow.measured
                   ? <>{t('measure.shadow.agreement', { compared: r.shadow.compared })} <span className="text-fg"><Pct rate={r.shadow.agreement_rate} /></span>{r.shadow.before_card_share != null && <> · {t('measure.shadow.beforeCard', { percent: percent(r.shadow.before_card_share) })}</>}</>

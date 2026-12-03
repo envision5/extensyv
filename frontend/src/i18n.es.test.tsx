@@ -20,13 +20,13 @@ const CARD_PAYLOAD: CardView['payload'] = {
   convergence: { score: 0.9, reason: 'ok', converged: true }, iteration: 1,
 }
 const CARD: CardView = {
-  id: 'c1', decision_id: 'd1', meenoe_id: 'm1', meenoe_title: 'Q4', decision_title: 'Acme renewal', user_id: 'alice',
+  id: 'c1', decision_id: 'd1', extensyv_id: 'm1', extensyv_title: 'Q4', decision_title: 'Acme renewal', user_id: 'alice',
   card_type: 'recommendation', status: 'pending', iteration: 1, shown_at: '2026-01-01T10:00:00Z', viewed_at: null,
   response: null, response_option_id: null, response_at: null, user_note: null, decision_status: 'converging',
   blockers: { a: [] }, payload: CARD_PAYLOAD,
 }
 const event = (seq: number, event_type: string, payload: Record<string, unknown>): LedgerEvent => ({
-  id: `e${seq}`, seq, meenoe_id: 'm1', decision_id: 'd1', event_type, actor_id: 'system', actor_name: '', payload,
+  id: `e${seq}`, seq, extensyv_id: 'm1', decision_id: 'd1', event_type, actor_id: 'system', actor_name: '', payload,
   hash: `${seq}`.padStart(64, 'a'), prev_hash: `${seq - 1}`.padStart(64, 'a'), created_at: '2026-01-01T10:00:00Z',
 } as unknown as LedgerEvent)
 const EVENTS = [
@@ -44,9 +44,9 @@ describe('Spanish', () => {
           org: { id: 'acme', name: 'Acme Corp', slug: 'acme' }, membership: { role: 'owner', functional_roles: [] }, orgs: [],
           csrf_token: 'x', session: { method: 'dev', expires_at: '2030-01-01T00:00:00Z', idle_minutes: 60 } })
       }
-      if (path === '/api/meenoes/m1/ledger') return json(EVENTS)
-      if (path === '/api/meenoes/m1/ledger/verify') return json({ ok: true, events: 3, broken_at: null })
-      if (path === '/api/meenoes') return json([])
+      if (path === '/api/extensyvs/m1/ledger') return json(EVENTS)
+      if (path === '/api/extensyvs/m1/ledger/verify') return json({ ok: true, events: 3, broken_at: null })
+      if (path === '/api/extensyvs') return json([])
       return json({ detail: 'not found' }, 404)
     }))
   })
@@ -69,8 +69,8 @@ describe('Spanish', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={qc}>
-        <MemoryRouter initialEntries={['/meenoes/m1/ledger']}>
-          <Routes><Route path="/meenoes/:id/ledger" element={<Ledger />} /></Routes>
+        <MemoryRouter initialEntries={['/extensyvs/m1/ledger']}>
+          <Routes><Route path="/extensyvs/:id/ledger" element={<Ledger />} /></Routes>
         </MemoryRouter>
       </QueryClientProvider>,
     )

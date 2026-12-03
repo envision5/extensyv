@@ -14,7 +14,7 @@ from .config import get_settings
 _engine: Engine | None = None
 
 # One global, gap-tolerant, monotonic sequence orders messages and ledger events across processes.
-GLOBAL_SEQ = Sequence("meenoe_global_seq", metadata=SQLModel.metadata)
+GLOBAL_SEQ = Sequence("extensyv_global_seq", metadata=SQLModel.metadata)
 
 
 def normalise_url(url: str) -> str:
@@ -55,7 +55,7 @@ def get_engine() -> Engine:
 def allocate_seq(conn: Connection) -> int:
     """Next value of the global sequence, inside the caller's transaction."""
     if conn.dialect.name == "postgresql":
-        return int(conn.execute(text("SELECT nextval('meenoe_global_seq')")).scalar_one())
+        return int(conn.execute(text("SELECT nextval('extensyv_global_seq')")).scalar_one())
     return int(conn.execute(text("UPDATE counters SET value = value + 1 WHERE name = 'seq' RETURNING value"))
                .scalar_one())
 
@@ -115,12 +115,12 @@ def init_db() -> None:
     from sqlalchemy import inspect
     insp = inspect(engine)
     if insp.has_table("users") and "email" not in {c["name"] for c in insp.get_columns("users")}:
-        raise RuntimeError(f"The database at {engine.url} was created by Meenoe v0.1 (no accounts or organizations). "
+        raise RuntimeError(f"The database at {engine.url} was created by Extensyv v0.1 (no accounts or organizations). "
                            "Delete it (development data only) or start with `scripts/dev.ps1 -Demo` / `make demo`.")
     if get_settings().env != "production":
         SQLModel.metadata.create_all(engine)
         for name in add_missing_columns(engine):
-            logging.getLogger("meenoe.db").info("development database: added the column %s", name)  # info: a warning on stderr stops scripts that run with errors fatal
+            logging.getLogger("extensyv.db").info("development database: added the column %s", name)  # info: a warning on stderr stops scripts that run with errors fatal
     with engine.begin() as conn:
         _ensure_counter(conn)
     if get_settings().env != "production":
@@ -128,7 +128,7 @@ def init_db() -> None:
         from .services import audit, chain
         with Session(engine) as s:
             chain.anchor_missing_heads(s)
-        audit.register_missing_meenoes()
+        audit.register_missing_extensyvs()
 
 
 def check_db() -> None:

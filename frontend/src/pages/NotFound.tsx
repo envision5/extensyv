@@ -12,7 +12,7 @@ export default function NotFound() {
         ghost title={t('common.notFound.title')}
         action={<>
           <ButtonLink to="/" variant="primary" size="sm">{t('common.notFound.home')}</ButtonLink>
-          <ButtonLink to="/meenoes" size="sm">{t('common.notFound.meenoes')}</ButtonLink>
+          <ButtonLink to="/extensyvs" size="sm">{t('common.notFound.extensyvs')}</ButtonLink>
         </>}
       >
         <span data-testid="not-found">{t('common.notFound.body', { path: pathname })}</span>

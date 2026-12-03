@@ -1,4 +1,4 @@
-"""Request bodies. Responses are plain dicts built by the services (see services/meenoes.py)."""
+"""Request bodies. Responses are plain dicts built by the services (see services/extensyvs.py)."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -43,7 +43,7 @@ class VoteIn(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
-class MeenoeCreate(BaseModel):
+class ExtensyvCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     objective: str = ""
     agenda: list[str] = Field(default_factory=list)

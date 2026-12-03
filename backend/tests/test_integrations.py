@@ -252,7 +252,7 @@ def test_slack_signature_v0_accept_and_reject():
 
 
 def _item(s, demo, **kw) -> ActionItem:
-    return actions.create(s, meenoe_id=demo["id"], created_by="alice", **({"title": "Send the contract"} | kw))
+    return actions.create(s, extensyv_id=demo["id"], created_by="alice", **({"title": "Send the contract"} | kw))
 
 
 def test_tracker_webhooks_verify_jira_linear_and_asana(client, demo, fake):
@@ -379,7 +379,7 @@ def test_action_items_sync_to_jira_and_back(client, demo, fake):
     assert created["summary"] == "Send the contract" and created["project"] == {"key": "OPS"}
     assert created["issuetype"] == {"name": "Task"} and created["assignee"] == {"accountId": "acc-bob"}
     assert created["duedate"] == "2026-12-01" and created["description"]["type"] == "doc"
-    assert f"/meenoes/{demo['id']}" in json.dumps(created["description"])
+    assert f"/extensyvs/{demo['id']}" in json.dumps(created["description"])
     assert not fake.find("POST", "/transitions")  # new issues start in To Do
     with session_scope() as s:
         row = s.get(ActionItem, item_id)

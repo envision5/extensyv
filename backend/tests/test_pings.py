@@ -99,9 +99,9 @@ def link_phone(client, user: str, kind: str, number: str, *, reply: bool = False
 def set_ladder(client, user: str, ladder_by_urgency: dict, kind: str = "*") -> None:
     r = client.put("/api/notifications/prefs", json={"per_kind": {kind: ladder_by_urgency}}, headers=h(user))
     assert r.status_code == 200, r.text
-def make_ping(user="alice", org="acme-org", *, kind="decision_card", ref=None, respond_by=None, created=None, meenoe=None,
+def make_ping(user="alice", org="acme-org", *, kind="decision_card", ref=None, respond_by=None, created=None, extensyv=None,
               title="Decide the thing"):
-    p = engine.create(user, kind, "note", ref or f"ref-{os.urandom(3).hex()}", org_id=org, title=title, meenoe_id=meenoe,
+    p = engine.create(user, kind, "note", ref or f"ref-{os.urandom(3).hex()}", org_id=org, title=title, extensyv_id=extensyv,
                       respond_by=respond_by, now=created or NOW)
     assert p is not None
     return p.id
@@ -292,7 +292,7 @@ def test_the_preview_uses_the_persons_own_ladder(client, people):
 # ----------------------------------------------------------------------------------------------- the ladder, running
 def test_a_ping_climbs_its_ladder_while_nobody_answers_and_then_tells_the_owner(client, demo, manual):
     mid = demo["id"]
-    pid = make_ping("bob", meenoe=mid, title="Bob, decide")
+    pid = make_ping("bob", extensyv=mid, title="Bob, decide")
     advance(NOW)
     assert kinds_sent(pid) == ["in_app"] and ping(pid).rung == 1
     advance(NOW + timedelta(minutes=30))  # still inside the 60 minute wait
@@ -309,11 +309,11 @@ def test_a_ping_climbs_its_ladder_while_nobody_answers_and_then_tells_the_owner(
     with session_scope() as s:
         notice = s.exec(select(Ping).where(Ping.kind == "escalation", Ping.ref_id == pid)).one()
         assert notice.user_id == "alice" and "Bob Rivera has not answered" in notice.title
-    types = [e["event_type"] for e in client.get(f"/api/meenoes/{mid}/ledger", headers=h("alice")).json()]
+    types = [e["event_type"] for e in client.get(f"/api/extensyvs/{mid}/ledger", headers=h("alice")).json()]
     assert "ping_escalated" in types
-    assert client.get(f"/api/meenoes/{mid}/ledger/verify", headers=h("alice")).json()["ok"] is True
+    assert client.get(f"/api/extensyvs/{mid}/ledger/verify", headers=h("alice")).json()["ok"] is True
 def test_acknowledging_stops_the_climb(client, demo, manual):
-    pid = make_ping("bob", meenoe=demo["id"])
+    pid = make_ping("bob", extensyv=demo["id"])
     advance(NOW)
     assert client.post("/api/pings/ack", json={"ping_id": pid}, headers=h("alice")).json()["acknowledged"] == 0  # not hers
     assert client.post("/api/pings/ack", json={"ping_id": pid}, headers=h("bob")).json()["acknowledged"] == 1
@@ -338,7 +338,7 @@ def test_a_ping_ends_when_what_it_is_about_is_answered(client, demo, manual):
 def test_urgency_rises_with_the_clock_and_the_ladder_restarts_without_repeating_a_channel(client, demo, manual):
     due = NOW + timedelta(hours=30)
     client.put("/api/notifications/prefs", json={"digest_at": "23:00"}, headers=h("bob"))
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=due)
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=due)
     advance(NOW)  # more than a day: low, so it waits for the digest
     assert kinds_sent(pid) == [] and ping(pid).digest is True
     advance(NOW + timedelta(hours=10))  # 20 hours left: normal
@@ -347,8 +347,8 @@ def test_urgency_rises_with_the_clock_and_the_ladder_restarts_without_repeating_
     assert ping(pid).urgency == "high" and kinds_sent(pid).count("in_app") == 1
 def test_low_urgency_pings_wait_for_one_digest_a_day(client, demo, manual):
     client.put("/api/notifications/prefs", json={"digest_at": "08:00"}, headers=h("bob"))
-    a = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(days=9), title="First")
-    b = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(days=9), title="Second")
+    a = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(days=9), title="First")
+    b = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(days=9), title="Second")
     advance(NOW - timedelta(hours=3))  # 06:00: before the digest time
     assert advance(NOW - timedelta(hours=3))["digests"] == 0
     assert advance(NOW)["digests"] == 1  # 09:00
@@ -361,8 +361,8 @@ def test_low_urgency_pings_wait_for_one_digest_a_day(client, demo, manual):
 def test_quiet_hours_delay_everything_but_the_urgent(client, demo, manual):
     client.put("/api/notifications/prefs", json={"quiet_hours": {"start": "22:00", "end": "07:00"}}, headers=h("bob"))
     night = datetime(2030, 6, 3, 23, 0, tzinfo=timezone.utc)
-    normal = make_ping("bob", meenoe=demo["id"], respond_by=night + timedelta(hours=12), created=night, title="Can wait")
-    urgent = make_ping("bob", meenoe=demo["id"], respond_by=night + timedelta(minutes=45), created=night, title="Cannot")
+    normal = make_ping("bob", extensyv=demo["id"], respond_by=night + timedelta(hours=12), created=night, title="Can wait")
+    urgent = make_ping("bob", extensyv=demo["id"], respond_by=night + timedelta(minutes=45), created=night, title="Cannot")
     advance(night)
     assert kinds_sent(normal) == [] and kinds_sent(urgent) == ["in_app"]
     assert ping(normal).next_rung_at == datetime(2030, 6, 4, 7, 0, tzinfo=timezone.utc)
@@ -371,21 +371,21 @@ def test_quiet_hours_delay_everything_but_the_urgent(client, demo, manual):
 def test_a_pause_silences_the_person_until_the_time_is_almost_up_and_then_tells_the_owner(client, demo, manual):
     until = NOW + timedelta(hours=9, minutes=30)
     client.put("/api/notifications/prefs", json={"paused_until": until.isoformat()}, headers=h("bob"))
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(hours=10))
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(hours=10))
     advance(NOW)
     assert kinds_sent(pid) == [] and ping(pid).status == "pending"
     advance(NOW + timedelta(hours=7))  # 3h left: not yet the last fifth
     assert ping(pid).status == "pending" and kinds_sent(pid) == []
     advance(NOW + timedelta(hours=8, minutes=30))  # 1.5h left, still paused: the owner is told instead
     assert ping(pid).status == "escalated_to_owner" and kinds_sent(pid) == []
-def test_muting_one_meenoe_only_mutes_that_one(client, demo, manual):
-    client.put("/api/notifications/prefs", json={"muted_meenoes": {demo["id"]: (NOW + timedelta(days=1)).isoformat()}}, headers=h("bob"))
-    muted = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(hours=10))
-    other = make_ping("bob", meenoe=None, respond_by=NOW + timedelta(hours=10), title="Elsewhere")
+def test_muting_one_extensyv_only_mutes_that_one(client, demo, manual):
+    client.put("/api/notifications/prefs", json={"muted_extensyvs": {demo["id"]: (NOW + timedelta(days=1)).isoformat()}}, headers=h("bob"))
+    muted = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(hours=10))
+    other = make_ping("bob", extensyv=None, respond_by=NOW + timedelta(hours=10), title="Elsewhere")
     advance(NOW)
     assert kinds_sent(muted) == [] and kinds_sent(other) == ["in_app"]
 def test_a_ping_past_its_deadline_expires_instead_of_nagging(client, demo, manual):
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(hours=5))
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(hours=5))
     advance(NOW + timedelta(hours=6))
     assert ping(pid).status == "expired" and kinds_sent(pid) == []
 def test_a_persons_own_ladder_is_followed_and_a_revoked_channel_is_skipped(client, demo, manual, twilio_on, push_on):
@@ -393,7 +393,7 @@ def test_a_persons_own_ladder_is_followed_and_a_revoked_channel_is_skipped(clien
     sms = link_phone(client, "bob", "sms", "+34600111222")
     set_ladder(client, "bob", {"normal": [{"channels": ["whatsapp"], "wait": 10}, {"channels": ["sms"], "wait": 10},
                                           {"channels": ["email"], "wait": 10}]})
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(hours=12))
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(hours=12))
     advance(NOW)
     assert kinds_sent(pid) == ["whatsapp"]
     assert FakeTwilio.sent[-1]["data"]["To"] == "whatsapp:+34600111222"
@@ -405,7 +405,7 @@ def test_a_persons_own_ladder_is_followed_and_a_revoked_channel_is_skipped(clien
 def test_a_channel_that_fails_does_not_make_the_person_wait_for_the_next(client, demo, manual, twilio_on):
     link_phone(client, "bob", "sms", "+34600111222")
     set_ladder(client, "bob", {"normal": [{"channels": ["sms"], "wait": 120}, {"channels": ["email"], "wait": 10}]})
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(hours=12))
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(hours=12))
     FakeTwilio.fail = True
     advance(NOW)
     assert [d.status for d in deliveries(pid)] == ["failed"] and "bad number" in deliveries(pid)[0].error
@@ -418,7 +418,7 @@ def test_urgent_pings_reach_every_channel_in_turn(client, demo, manual, twilio_o
     link_phone(client, "bob", "whatsapp", "+34600111222")
     link_phone(client, "bob", "sms", "+34600111222")
     link_phone(client, "bob", "voice", "+34600111222")
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(minutes=60))
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(minutes=60))
     advance(NOW)
     assert set(kinds_sent(pid)) == {"in_app", "push"} and len(FakePush.sent) == 1
     advance(NOW + timedelta(minutes=6))
@@ -435,7 +435,7 @@ def test_a_browser_that_has_gone_away_is_unlinked(client, demo, manual, push_on)
     cid = client.post("/api/notifications/channels", json={"kind": "push", "address": json.dumps(sub)}, headers=h("bob")).json()["id"]
     set_ladder(client, "bob", {"normal": [{"channels": ["push"], "wait": 10}]})
     FakePush.status = 410
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(hours=12))
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(hours=12))
     advance(NOW)
     assert deliveries(pid)[0].status == "failed" and "no longer" in deliveries(pid)[0].error
     with session_scope() as s:
@@ -444,7 +444,7 @@ def test_only_what_is_needed_leaves_the_app(client, demo, manual, twilio_on):
     """External channels carry the title, the deadline and a link, never anything from a mandate or the room."""
     link_phone(client, "bob", "sms", "+34600111222")
     set_ladder(client, "bob", {"normal": [{"channels": ["sms"], "wait": 10}]})
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(hours=12), title="Decision needed: Acme renewal")
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(hours=12), title="Decision needed: Acme renewal")
     advance(NOW)
     body = FakeTwilio.sent[-1]["data"]["Body"]
     assert body.startswith("Decision needed: Acme renewal") and "Respond by" in body and "?ping=" in body
@@ -468,14 +468,14 @@ def test_people_without_preferences_still_get_the_immediate_e_mail(client, demo,
                 if m.subject.startswith("A decision needs you")]
 def test_invitees_are_pinged_to_set_their_mandate_and_the_ping_ends_when_they_lock_it(client, people, manual):
     from datetime import datetime as dt
-    from app.demo_data import meenoe_payload
-    r = client.post("/api/meenoes", json=meenoe_payload(dt.now(timezone.utc) + timedelta(hours=30)), headers=h("alice"))
+    from app.demo_data import extensyv_payload
+    r = client.post("/api/extensyvs", json=extensyv_payload(dt.now(timezone.utc) + timedelta(hours=30)), headers=h("alice"))
     mid = r.json()["id"]
     with session_scope() as s:
         mine = {p.user_id: p for p in s.exec(select(Ping).where(Ping.kind == "mandate_needed", Ping.ref_id == mid)).all()}
-    assert set(mine) == {"bob", "carol"} and mine["bob"].path == f"/meenoes/{mid}/mandate"
-    client.put(f"/api/meenoes/{mid}/mandates/me", json={"preferences": {"priorities": ["cost"]}, "rules": []}, headers=h("bob"))
-    assert client.post(f"/api/meenoes/{mid}/mandates/me/lock", headers=h("bob")).status_code == 200
+    assert set(mine) == {"bob", "carol"} and mine["bob"].path == f"/extensyvs/{mid}/mandate"
+    client.put(f"/api/extensyvs/{mid}/mandates/me", json={"preferences": {"priorities": ["cost"]}, "rules": []}, headers=h("bob"))
+    assert client.post(f"/api/extensyvs/{mid}/mandates/me/lock", headers=h("bob")).status_code == 200
     advance(utcnow())
     assert ping(mine["bob"].id).status == "answered" and ping(mine["carol"].id).status in ("pending", "answered")
 def test_flow_steps_and_held_steps_ping_the_person_they_wait_on(client, demo, manual):
@@ -491,7 +491,7 @@ def test_flow_steps_and_held_steps_ping_the_person_they_wait_on(client, demo, ma
         return found if ("flow_step", "bob") in found and ("reserved_approval", "alice") in found else None
     pings = wait_for(both, what="both pings")
     assert pings[("flow_step", "bob")].title == "Waiting on you: Send the numbers" and pings[("flow_step", "bob")].respond_by
-    assert pings[("reserved_approval", "alice")].path == f"/meenoes/{demo['id']}/flow"
+    assert pings[("reserved_approval", "alice")].path == f"/extensyvs/{demo['id']}/flow"
 # ----------------------------------------------------------------------------------------------- answering inside a message
 def sign(path: str, params: dict) -> dict:
     st = get_settings()
@@ -556,13 +556,13 @@ def test_a_recommendation_card_can_be_approved_by_replying_and_the_ledger_record
     assert "approved by Alice" in out
     d = client.get(f"/api/decisions/{c['did']}", headers=h("alice")).json()
     assert d["status"] == "decided" and d["chosen_option_id"] == "acme-18"
-    events = client.get(f"/api/meenoes/{c['mid']}/ledger", params={"decision_id": c["did"]}, headers=h("alice")).json()
+    events = client.get(f"/api/extensyvs/{c['mid']}/ledger", params={"decision_id": c["did"]}, headers=h("alice")).json()
     via = next(e for e in events if e["event_type"] == "card_answered_via_channel")
     assert via["payload"]["channel"] == "whatsapp" and via["payload"]["assurance"] == "medium"
     assert via["payload"]["rendered_hash"] == ds[0].rendered_hash == replies.rendered_hash(sent)
     made = next(e for e in events if e["event_type"] == "decision_made")
     assert made["payload"]["card_shown"]["card"]["strongest_objection"] == p["strongest_objection"]  # the card as stored
-    assert client.get(f"/api/meenoes/{c['mid']}/ledger/verify", headers=h("alice")).json()["ok"] is True
+    assert client.get(f"/api/extensyvs/{c['mid']}/ledger/verify", headers=h("alice")).json()["ok"] is True
     advance(utcnow())
     assert ping(ping_.id).status in ("answered", "acknowledged")
 def test_a_split_card_is_never_approved_from_a_message(client, card_on_whatsapp):
@@ -642,14 +642,14 @@ def test_a_checkin_is_answered_by_number_or_in_words(client, people, manual, twi
     from app.services import hooks
     link_phone(client, "bob", "whatsapp", "+34600777888", reply=True)
     set_ladder(client, "bob", {"normal": [{"channels": ["whatsapp"], "wait": 30}], "high": [{"channels": ["whatsapp"], "wait": 30}]})
-    from tests.test_flows_engine import make_flow, step  # noqa: F401 - only to create a Meenoe row through the demo
+    from tests.test_flows_engine import make_flow, step  # noqa: F401 - only to create an Extensyv row through the demo
     from datetime import datetime as dt
-    from app.demo_data import meenoe_payload
-    mid = client.post("/api/meenoes", json=meenoe_payload(dt.now(timezone.utc) + timedelta(hours=30)), headers=h("alice")).json()["id"]
-    did = client.get(f"/api/meenoes/{mid}/decisions", headers=h("alice")).json()[0]["id"]
+    from app.demo_data import extensyv_payload
+    mid = client.post("/api/extensyvs", json=extensyv_payload(dt.now(timezone.utc) + timedelta(hours=30)), headers=h("alice")).json()["id"]
+    did = client.get(f"/api/extensyvs/{mid}/decisions", headers=h("alice")).json()[0]["id"]
     from datetime import timedelta as td
     with session_scope() as s:
-        c = CheckIn(org_id="acme-org", meenoe_id=mid, decision_id=did, user_id="bob", question="Can we go to 15 months?",
+        c = CheckIn(org_id="acme-org", extensyv_id=mid, decision_id=did, user_id="bob", question="Can we go to 15 months?",
                     options=["Yes", "No"], default_answer="No", wait_until=utcnow() + td(minutes=30),
                     expires_at=utcnow() + td(hours=20))
         s.add(c)
@@ -695,7 +695,7 @@ def test_a_task_can_be_marked_done_by_reply_but_a_reserved_approval_never_can(cl
 def test_delivery_receipts_update_the_delivery(client, demo, manual, twilio_on):
     link_phone(client, "bob", "sms", "+34600111222")
     set_ladder(client, "bob", {"normal": [{"channels": ["sms"], "wait": 10}]})
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(hours=12))
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(hours=12))
     advance(NOW)
     sid = deliveries(pid)[0].provider_ref
     params = {"MessageSid": sid, "MessageStatus": "delivered"}
@@ -706,7 +706,7 @@ def test_delivery_receipts_update_the_delivery(client, demo, manual, twilio_on):
     client.post("/integrations/twilio/status", data=params, headers=sign("/integrations/twilio/status", params))
     assert deliveries(pid)[0].status == "seen"
 def test_a_person_sees_their_own_pings_and_how_they_were_delivered(client, demo, manual):
-    pid = make_ping("bob", meenoe=demo["id"], respond_by=NOW + timedelta(hours=12))
+    pid = make_ping("bob", extensyv=demo["id"], respond_by=NOW + timedelta(hours=12))
     advance(NOW)
     mine = client.get("/api/pings", headers=h("bob")).json()
     assert [p["id"] for p in mine] == [pid] and mine[0]["deliveries"][0]["channel"] == "in_app"

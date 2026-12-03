@@ -18,7 +18,7 @@ import jwt
 
 from ..config import Settings
 
-log = logging.getLogger("meenoe.oidc")
+log = logging.getLogger("extensyv.oidc")
 ASYMMETRIC_ALGS = {"RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA"}
 CACHE_SECONDS = 3600
 

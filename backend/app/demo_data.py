@@ -76,7 +76,7 @@ LOGISTICS = {
 }
 
 
-def meenoe_payload(start_time: datetime, with_decisions: bool = True) -> dict:
+def extensyv_payload(start_time: datetime, with_decisions: bool = True) -> dict:
     return {
         "title": "Q4 Vendor Consolidation",
         "objective": "Decide which vendors to consolidate",

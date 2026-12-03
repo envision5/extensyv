@@ -24,9 +24,9 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .config import get_settings
 
-SEALED = "meenoe-sealed-v1"
+SEALED = "extensyv-sealed-v1"
 ERASED = "[erased]"
-_DEV_KEY = base64.b64encode(hashlib.sha256(b"meenoe-development-only-key").digest()).decode()
+_DEV_KEY = base64.b64encode(hashlib.sha256(b"extensyv-development-only-key").digest()).decode()
 
 
 def _b64(b: bytes) -> str:
@@ -74,7 +74,7 @@ class Keyring:
 
     def _mac_key(self, kid: str) -> bytes:
         """A MAC key derived from the data key with a fixed label, so the two uses of one key never mix."""
-        return hmac.new(self.keys[kid], b"meenoe-mac-v1", hashlib.sha256).digest()
+        return hmac.new(self.keys[kid], b"extensyv-mac-v1", hashlib.sha256).digest()
 
     def mac(self, data: str) -> str:
         """Keyed MAC, `<kid>.<hex>`; the key id keeps old MACs valid after the keyring rotates."""

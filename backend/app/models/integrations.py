@@ -75,7 +75,7 @@ class IntegrationJob(SQLModel, table=True):
     org_id: str = Field(index=True)
     kind: str = Field(index=True)  # task_sync | book_meeting | chat_card | chat_checkin | asana_webhook
     provider: str | None = None
-    target_id: str | None = Field(default=None, index=True)  # action item, card, check-in or Meenoe id
+    target_id: str | None = Field(default=None, index=True)  # action item, card, check-in or Extensyv id
     payload: dict = json_field(dict)
     status: str = Field(default="queued", index=True)  # queued | running | done | failed | skipped
     attempts: int = 0

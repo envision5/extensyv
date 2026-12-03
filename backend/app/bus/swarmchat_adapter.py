@@ -4,8 +4,8 @@
 SwarmChat, so the server can be swapped or moved. `LocalBus` is the no-op fallback used when SwarmChat is not
 running; SQLite already holds every message, so nothing is lost, you only lose the SwarmChat viewer.
 
-Mapping: one private channel per Meenoe, one thread per Decision (a root message, replies via reply_to),
-one SwarmChat user per human and per agent (`alice`, `agent-alice`) plus `meenoe-system`.
+Mapping: one private channel per Extensyv, one thread per Decision (a root message, replies via reply_to),
+one SwarmChat user per human and per agent (`alice`, `agent-alice`) plus `extensyv-system`.
 """
 from __future__ import annotations
 
@@ -21,15 +21,15 @@ from ..config import Settings, get_settings
 from ..db import session_scope
 from ..models import BusIdentity
 
-log = logging.getLogger("meenoe.bus")
+log = logging.getLogger("extensyv.bus")
 SYSTEM_ACTOR = "system"
 _BAD = re.compile(r"[^a-z0-9._-]")
 
 
 def bus_user_id(actor_id: str) -> str:
-    """Meenoe actor id -> SwarmChat user id (`[a-z0-9][a-z0-9._-]{0,39}`)."""
+    """Extensyv actor id -> SwarmChat user id (`[a-z0-9][a-z0-9._-]{0,39}`)."""
     if actor_id == SYSTEM_ACTOR:
-        return "meenoe-system"
+        return "extensyv-system"
     raw = _BAD.sub("-", actor_id.lower().replace("agent:", "agent-"))
     raw = raw.lstrip("-._") or "user"
     return raw[:40]
@@ -39,10 +39,10 @@ class Bus(ABC):
     name = "bus"
 
     @abstractmethod
-    async def ensure_channel(self, meenoe_id: str, title: str, actor_ids: list[str]) -> str | None: ...
+    async def ensure_channel(self, extensyv_id: str, title: str, actor_ids: list[str]) -> str | None: ...
 
     @abstractmethod
-    async def ensure_thread(self, meenoe_id: str, channel_id: str | None, title: str, text: str) -> str | None: ...
+    async def ensure_thread(self, extensyv_id: str, channel_id: str | None, title: str, text: str) -> str | None: ...
 
     @abstractmethod
     async def post(self, *, channel_id: str | None, thread_ref: str | None, actor_id: str, text: str) -> str | None: ...
@@ -54,10 +54,10 @@ class Bus(ABC):
 class LocalBus(Bus):
     name = "local"
 
-    async def ensure_channel(self, meenoe_id, title, actor_ids):  # noqa: ANN001
-        return f"local:{meenoe_id}"
+    async def ensure_channel(self, extensyv_id, title, actor_ids):  # noqa: ANN001
+        return f"local:{extensyv_id}"
 
-    async def ensure_thread(self, meenoe_id, channel_id, title, text):  # noqa: ANN001
+    async def ensure_thread(self, extensyv_id, channel_id, title, text):  # noqa: ANN001
         return None
 
     async def post(self, *, channel_id, thread_ref, actor_id, text):  # noqa: ANN001
@@ -141,7 +141,7 @@ class SwarmChatBus(Bus):
         return token
 
     # ---- Bus API
-    async def ensure_channel(self, meenoe_id, title, actor_ids):  # noqa: ANN001
+    async def ensure_channel(self, extensyv_id, title, actor_ids):  # noqa: ANN001
         if not await self.available():
             return None
         try:
@@ -151,11 +151,11 @@ class SwarmChatBus(Bus):
             for a in actor_ids:
                 await self._token_for(a)
                 members.append(bus_user_id(a))
-            name = f"meenoe-{meenoe_id[:8]}"
+            name = f"extensyv-{extensyv_id[:8]}"
             try:
                 res = await self._call("channel_create", {
                     "name": name, "members": members, "public": False,
-                    "description": f"Meenoe: {title}"[:900]}, token)
+                    "description": f"Extensyv: {title}"[:900]}, token)
                 return res["chat"]["id"]
             except BusError as e:
                 if e.status == 400 and "already" in str(e).lower():  # channel exists (restart): find it
@@ -168,7 +168,7 @@ class SwarmChatBus(Bus):
             log.warning("SwarmChat ensure_channel failed: %s", e)
             return None
 
-    async def ensure_thread(self, meenoe_id, channel_id, title, text):  # noqa: ANN001
+    async def ensure_thread(self, extensyv_id, channel_id, title, text):  # noqa: ANN001
         if not channel_id or channel_id.startswith("local:"):
             return None
         return await self.post(channel_id=channel_id, thread_ref=None, actor_id=SYSTEM_ACTOR, text=text)

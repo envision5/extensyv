@@ -6,7 +6,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Download, ScrollText, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
-import { useMeenoes } from '../api/queries'
+import { useExtensyvs } from '../api/queries'
 import Card from '../components/Card'
 import {
   Avatar, Badge, Button, ButtonAnchor, EmptyState, ErrorState, PageHeader, Panel, Select, Skeleton, SkeletonGroup, Tooltip, cn,
@@ -16,10 +16,10 @@ import { fullDate, num, type Tone } from '../lib/format'
 import type { CardView, LedgerEvent } from '../types'
 
 const TONES: Record<string, Tone> = {
-  meenoe_started: 'info', iteration_started: 'info', iteration_completed: 'info', iteration_halted: 'warning', iteration_failed: 'danger',
+  extensyv_started: 'info', iteration_started: 'info', iteration_completed: 'info', iteration_halted: 'warning', iteration_failed: 'danger',
   card_shown: 'warning', card_response: 'warning', takeover_started: 'warning', signoff_recorded: 'success',
   commit_blocked: 'danger', constraint_rejected: 'danger', authority_denied: 'danger',
-  decision_made: 'success', decision_failed: 'danger', meenoe_closed: 'success',
+  decision_made: 'success', decision_failed: 'danger', extensyv_closed: 'success',
 }
 /** The label of an event type; types this build does not know yet fall back to their name in sentence case. */
 const typeLabel = (t: string) => i18n.t(`ledger.event.${t}`, { defaultValue: t.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) })
@@ -43,7 +43,7 @@ export function describe(e: LedgerEvent): string {
     case 'option_amended': return p.option?.label ?? ''
     case 'iteration_started': return d('pass', { n: p.iteration })
     case 'iteration_completed': return d('passResult', { n: p.iteration, result: d(p.converged ? 'converged' : 'split'), score: num(Number(p.score), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })
-    case 'meenoe_created': return d('participants', { title: p.title, count: p.participants?.length ?? 0 })
+    case 'extensyv_created': return d('participants', { title: p.title, count: p.participants?.length ?? 0 })
     case 'agent_frozen': case 'agent_unfrozen': return String(p.target ?? '')
     case 'decision_failed': return String(p.reason ?? '')
     default: return ''
@@ -54,7 +54,7 @@ export function describe(e: LedgerEvent): string {
 function shownCard(e: LedgerEvent, answered?: LedgerEvent): CardView {
   const card = e.payload.card ?? answered?.payload.card_shown?.card
   return {
-    id: e.payload.card_id ?? e.id, decision_id: e.decision_id ?? '', meenoe_id: e.meenoe_id, meenoe_title: '',
+    id: e.payload.card_id ?? e.id, decision_id: e.decision_id ?? '', extensyv_id: e.extensyv_id, extensyv_title: '',
     decision_title: card.title, user_id: e.actor_id, card_type: card.card_type, status: answered ? 'answered' : 'pending',
     iteration: card.iteration, shown_at: e.created_at, viewed_at: null,
     response: answered ? 'approve' : null, response_option_id: answered?.payload.option_id ?? null,
@@ -78,9 +78,9 @@ function Actor({ e }: { e: LedgerEvent }) {
 }
 
 /** The verdict on the record: does the hash chain verify, how long is it, where is its head. */
-function Verdict({ meenoeId, head, count }: { meenoeId: string; head?: LedgerEvent; count: number }) {
+function Verdict({ extensyvId, head, count }: { extensyvId: string; head?: LedgerEvent; count: number }) {
   const { t } = useTranslation()
-  const verify = useQuery({ queryKey: ['ledger-verify', meenoeId, head?.hash], queryFn: () => api.verifyLedger(meenoeId), enabled: !!head })
+  const verify = useQuery({ queryKey: ['ledger-verify', extensyvId, head?.hash], queryFn: () => api.verifyLedger(extensyvId), enabled: !!head })
   const v = verify.data
   return (
     <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-panel px-4 py-3 shadow-panel">
@@ -111,7 +111,7 @@ function Verdict({ meenoeId, head, count }: { meenoeId: string; head?: LedgerEve
         <Button size="sm" onClick={() => verify.refetch()} loading={verify.isFetching} disabled={!head} data-testid="verify">
           {!verify.isFetching && <ShieldCheck aria-hidden className="h-4 w-4" strokeWidth={1.5} />}{t('ledger.verify')}
         </Button>
-        <ButtonAnchor size="sm" href={api.ledgerExportUrl(meenoeId)} download data-testid="export-ledger" title={t('ledger.exportHint')}>
+        <ButtonAnchor size="sm" href={api.ledgerExportUrl(extensyvId)} download data-testid="export-ledger" title={t('ledger.exportHint')}>
           <Download aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('ledger.export')}
         </ButtonAnchor>
       </div>
@@ -129,7 +129,7 @@ export default function Ledger() {
   const poll = usePollWhenOffline()
   const [params, setParams] = useSearchParams()
   const { data, isPending, error, refetch } = useQuery({ queryKey: ['ledger', id ?? 'all', me], queryFn: () => api.ledger(id), refetchInterval: poll })
-  const meenoes = useMeenoes()
+  const extensyvs = useExtensyvs()
   const [open, setOpen] = useState<string | null>(null)
   const type = params.get('type') ?? ''
   const dec = params.get('decision') ?? ''
@@ -145,7 +145,7 @@ export default function Ledger() {
     return t
   }, [rows])
   const head = sorted[0]
-  const meenoeTitle = (mid: string) => meenoes.data?.find((m) => m.id === mid)?.title ?? mid.slice(0, 8)
+  const extensyvTitle = (mid: string) => extensyvs.data?.find((m) => m.id === mid)?.title ?? mid.slice(0, 8)
   const setFilter = (k: string, v: string) => {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v)
@@ -161,7 +161,7 @@ export default function Ledger() {
           meta={<span>{t('ledger.lead')}{data && <> · <span className="tabular-nums">{t('ledger.entries', { count: rows.length })}</span></>}</span>}
         />
       )}
-      {id && <Verdict meenoeId={id} head={head} count={rows.length} />}
+      {id && <Verdict extensyvId={id} head={head} count={rows.length} />}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Select aria-label={t('ledger.eventType')} value={type} onChange={(e) => setFilter('type', e.target.value)} className="w-52" data-testid="ledger-filter">
@@ -183,8 +183,8 @@ export default function Ledger() {
           <caption className="sr-only">{t('ledger.caption')}</caption>
           <thead>
             <tr>
-              {/* The number is the organization-wide position, so a single Meenoe's chain shows gaps where other
-                  Meenoes wrote. Saying so on the column stops the gaps from reading as deleted events. */}
+              {/* The number is the organization-wide position, so a single Extensyv's chain shows gaps where other
+                  Extensyvs wrote. Saying so on the column stops the gaps from reading as deleted events. */}
               <th scope="col" className={cn(TH, 'w-14 text-right')}>
                 <Tooltip content={t('ledger.col.seqHint')}><span className="underline decoration-dotted underline-offset-4">#</span></Tooltip>
               </th>
@@ -212,7 +212,7 @@ export default function Ledger() {
           {data && events.length === 0 && (
             <tbody><tr><td colSpan={7}>
               {rows.length === 0
-                ? <EmptyState icon={ScrollText} title={t('ledger.emptyTitle')} action={!id && <Link to="/meenoes" className="text-sm text-fg underline underline-offset-4">{t('ledger.openMeenoe')}</Link>}>{t('ledger.emptyBody')}</EmptyState>
+                ? <EmptyState icon={ScrollText} title={t('ledger.emptyTitle')} action={!id && <Link to="/extensyvs" className="text-sm text-fg underline underline-offset-4">{t('ledger.openExtensyv')}</Link>}>{t('ledger.emptyBody')}</EmptyState>
                 : <EmptyState compact icon={ScrollText} title={t('ledger.noMatch')} action={<Button size="sm" onClick={() => setParams({}, { replace: true })}>{t('ledger.clearFilters')}</Button>} />}
             </td></tr></tbody>
           )}
@@ -231,7 +231,7 @@ export default function Ledger() {
                   <td className={cn(TD, 'max-lg:hidden')}><Actor e={e} /></td>
                   <td className={cn(TD, 'max-w-0')}>
                     <span className="block truncate text-sm text-fg" title={text}>
-                      {!id && <span className="text-muted">{meenoeTitle(e.meenoe_id)} · </span>}
+                      {!id && <span className="text-muted">{extensyvTitle(e.extensyv_id)} · </span>}
                       {text || <span className="text-muted">—</span>}
                       <span className="text-muted lg:hidden"> · {e.actor_name}</span>
                     </span>

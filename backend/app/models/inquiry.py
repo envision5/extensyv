@@ -1,4 +1,4 @@
-"""Card inquiries: the conversation a person has with Meenoe's clerk before they answer a card.
+"""Card inquiries: the conversation a person has with Extensyv's clerk before they answer a card.
 
 The clerk reads the record (the card as shown, the discussion, the ledger, the documents, the person's own mandate)
 and answers questions about it. It never acts: nothing here can approve, object, take over or write to the ledger.
@@ -30,7 +30,7 @@ class CardInquiry(SQLModel, table=True):
 
     id: str = Field(default_factory=new_id, primary_key=True)
     org_id: str = Field(index=True)
-    meenoe_id: str = Field(index=True)
+    extensyv_id: str = Field(index=True)
     card_id: str = Field(index=True)
     decision_id: str = Field(index=True)
     user_id: str = Field(index=True)

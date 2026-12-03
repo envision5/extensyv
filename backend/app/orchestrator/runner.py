@@ -25,9 +25,9 @@ from ..agents.schemas import (
 )
 from ..db import session_scope
 from ..events import hub
-from ..models import Decision, Mandate, Meenoe, User
+from ..models import Decision, Mandate, Extensyv, User
 from .. import metrics
-from ..services import cards, decisions, ledger, messages, meenoes, notify
+from ..services import cards, decisions, ledger, messages, extensyvs, notify
 from ..services.errors import Conflict
 from ..util import to_utc, utcnow
 from .context import advocates, load_context
@@ -37,7 +37,7 @@ from .protocol import Halted, Round, next_round
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime
 
-log = logging.getLogger("meenoe.orchestrator")
+log = logging.getLogger("extensyv.orchestrator")
 
 
 def _with_trace(out, ctx: DeliberationContext, station: str, user_id: str) -> dict:  # noqa: ANN001
@@ -49,18 +49,18 @@ def _with_trace(out, ctx: DeliberationContext, station: str, user_id: str) -> di
     return meta
 
 
-def _human_input_since(meenoe_id: str, since: datetime) -> bool:
-    """True when a person contributed to this Meenoe after `since`.
+def _human_input_since(extensyv_id: str, since: datetime) -> bool:
+    """True when a person contributed to this Extensyv after `since`.
 
     A pass of a format reads its input at the start and writes its artifact at the end, which takes minutes with a
     real model. Anything a person posts in between is invisible to that pass, and without this check it stays
     invisible: the digest that just went out still says "nobody has posted". The comparison is done in Python
     because SQLite hands back naive datetimes and a SQL comparison against an aware bound parameter is not
-    reliable across both supported databases. A format Meenoe holds tens of entries, not thousands.
+    reliable across both supported databases. A format Extensyv holds tens of entries, not thousands.
     """
     from ..models import FormatEntry
     with session_scope() as s:
-        stamps = s.exec(select(FormatEntry.created_at).where(FormatEntry.meenoe_id == meenoe_id,
+        stamps = s.exec(select(FormatEntry.created_at).where(FormatEntry.extensyv_id == extensyv_id,
                                                             FormatEntry.actor_kind == "human")).all()
     return any(stamp is not None and to_utc(stamp) >= since for stamp in stamps)
 
@@ -89,9 +89,9 @@ class Orchestrator:
             return
         loop = asyncio.get_running_loop()
         self._wake = asyncio.Event()
-        self._background = [loop.create_task(self._loop(), name="meenoe-scheduler"),
-                            loop.create_task(self._worker_loop(), name="meenoe-worker"),
-                            loop.create_task(self._heartbeat(), name="meenoe-heartbeat")]
+        self._background = [loop.create_task(self._loop(), name="extensyv-scheduler"),
+                            loop.create_task(self._worker_loop(), name="extensyv-worker"),
+                            loop.create_task(self._heartbeat(), name="extensyv-heartbeat")]
 
     async def stop(self) -> None:
         running = [t for t in self.tasks.values() if not t.done()]
@@ -151,7 +151,7 @@ class Orchestrator:
         try:
             from ..assistant import series as series_service
             await series_service.tick(self.rt)
-        except Exception:  # noqa: BLE001 - recurring Meenoes must never stop the scheduler
+        except Exception:  # noqa: BLE001 - recurring Extensyvs must never stop the scheduler
             log.exception("series tick failed")
         try:
             from ..integrations import jobs as integration_jobs
@@ -203,7 +203,7 @@ class Orchestrator:
                 log.exception("lease renewal failed")
 
     def _start_job(self, job_id: str, decision_id: str, kind: str = "iteration") -> None:
-        """`decision_id` is the job's subject: a decision for "iteration" jobs, a Meenoe for "format" jobs."""
+        """`decision_id` is the job's subject: a decision for "iteration" jobs, an Extensyv for "format" jobs."""
         self._job_of[decision_id] = job_id
 
         async def run() -> None:
@@ -232,38 +232,38 @@ class Orchestrator:
         self.tasks[decision_id] = asyncio.get_running_loop().create_task(run(), name=f"{kind}-{decision_id[:8]}")
 
     # ------------------------------------------------------------------------------------ meeting formats
-    def spawn_format(self, meenoe_id: str) -> None:
+    def spawn_format(self, extensyv_id: str) -> None:
         """Queue a run (or re-run) of a non-decision format. Any worker picks it up."""
-        if meenoe_id in self.tasks and not self.tasks[meenoe_id].done():
+        if extensyv_id in self.tasks and not self.tasks[extensyv_id].done():
             return
-        jobs.enqueue_format(meenoe_id)
+        jobs.enqueue_format(extensyv_id)
         self._wake.set()
 
-    async def _guard_format(self, meenoe_id: str) -> None:
+    async def _guard_format(self, extensyv_id: str) -> None:
         """Run one pass of a format. The caller re-runs once if a person wrote during the pass."""
         from ..llm.metering import current_org
         from .. import tenancy
         from ..services.formats import engine
         with session_scope() as s:
-            m = s.get(Meenoe, meenoe_id)
+            m = s.get(Extensyv, extensyv_id)
         if m is None:
             return
         current_org.set(m.org_id)
         tenancy.current_tenant.set(m.org_id)
         try:
-            await engine.run(self.rt, meenoe_id)
+            await engine.run(self.rt, extensyv_id)
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001
-            log.exception("format run failed for %s", meenoe_id)
-            ledger.record(meenoe_id, "format_failed", "system", {"error": str(e)[:500]})
-            engine.add_entry(meenoe_id, "system", "system", f"The {m.format} run stopped by an error: "
+            log.exception("format run failed for %s", extensyv_id)
+            ledger.record(extensyv_id, "format_failed", "system", {"error": str(e)[:500]})
+            engine.add_entry(extensyv_id, "system", "system", f"The {m.format} run stopped by an error: "
                              f"{str(e)[:200]}. The owner can start it again.", {"error": True}, actor_kind="system")
             raise
         finally:
             pool = getattr(self.rt.stations, "pool", None)
             if pool is not None:
-                await asyncio.to_thread(pool.release, f"format-{meenoe_id}")
+                await asyncio.to_thread(pool.release, f"format-{extensyv_id}")
 
     async def _reminders(self, now: datetime | None = None) -> int:
         """Action item reminders, at most every `action_reminder_interval_seconds`."""
@@ -286,26 +286,26 @@ class Orchestrator:
             d.phase, d.status = "idle", "open"
             s.add(d)
             s.commit()
-            meenoe_id = d.meenoe_id
+            extensyv_id = d.extensyv_id
         await messages.post_system(self.rt, decision_id, f"{why} The decider or owner can resume it.",
                                    {"recovered": True})
-        hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+        hub.publish({"type": "decision_updated", "decision_id": decision_id}, extensyv_id)
 
     async def tick(self, now: datetime | None = None) -> None:
-        """Lock mandates and start Meenoes whose start time has arrived; expire overdue decisions."""
+        """Lock mandates and start Extensyvs whose start time has arrived; expire overdue decisions."""
         now = now or utcnow()
         with session_scope() as s:
-            # A decision Meenoe with an empty agenda is left alone: locking or starting it would freeze or close
+            # A decision Extensyv with an empty agenda is left alone: locking or starting it would freeze or close
             # nothing, and retrying every tick would only repeat the same refusal. It stays in setup, where the
             # owner can add a decision, and the page says so.
-            due = [(m.id, m.status) for m in s.exec(select(Meenoe).where(Meenoe.status.in_(["setup", "locked"]))).all()
-                   if to_utc(m.start_time) <= now and meenoes.has_agenda(s, m)]
-        for meenoe_id, status in due:
+            due = [(m.id, m.status) for m in s.exec(select(Extensyv).where(Extensyv.status.in_(["setup", "locked"]))).all()
+                   if to_utc(m.start_time) <= now and extensyvs.has_agenda(s, m)]
+        for extensyv_id, status in due:
             try:
                 if status == "setup":
-                    await meenoes.lock_all_at_start(self.rt, meenoe_id)
+                    await extensyvs.lock_all_at_start(self.rt, extensyv_id)
                 else:
-                    await meenoes.start(self.rt, meenoe_id, "system")
+                    await extensyvs.start(self.rt, extensyv_id, "system")
             except Conflict:
                 continue
         await decisions.expire_overdue(self.rt, now)
@@ -325,51 +325,51 @@ class Orchestrator:
                 await self._orphaned(did, "The server restarted during deliberation.")
 
     # ------------------------------------------------------------------------------------ start
-    async def start_meenoe(self, meenoe_id: str, actor_id: str = "system") -> None:
+    async def start_extensyv(self, extensyv_id: str, actor_id: str = "system") -> None:
         with session_scope() as s:
-            meenoe = decisions.get_meenoe(s, meenoe_id)
-            if meenoe.status != "locked":
-                raise Conflict(f"Cannot start a Meenoe that is {meenoe.status}")
-            parts = [m.user_id for m in s.exec(select(Mandate).where(Mandate.meenoe_id == meenoe_id)).all()]
-            title = meenoe.title
+            extensyv = decisions.get_extensyv(s, extensyv_id)
+            if extensyv.status != "locked":
+                raise Conflict(f"Cannot start an Extensyv that is {extensyv.status}")
+            parts = [m.user_id for m in s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id)).all()]
+            title = extensyv.title
         actors = ["system"] + parts + [f"agent:{u}" for u in parts]
-        channel_id = await self.rt.bus.ensure_channel(meenoe_id, title, actors) or f"local:{meenoe_id}"
+        channel_id = await self.rt.bus.ensure_channel(extensyv_id, title, actors) or f"local:{extensyv_id}"
         from ..services import formats
         with session_scope() as s:
-            meenoe = decisions.get_meenoe(s, meenoe_id)
-            meenoe.status, meenoe.channel_id = "running", channel_id
-            all_decisions = s.exec(select(Decision).where(Decision.meenoe_id == meenoe_id)).all()
-            if meenoe.effort_auto:  # decisions may have been added since the Meenoe was created
-                meenoe.effort = formats.derive_effort(meenoe.format, [{"options": d.options} for d in all_decisions],
-                                                      meenoe.format_config)
-            s.add(meenoe)
+            extensyv = decisions.get_extensyv(s, extensyv_id)
+            extensyv.status, extensyv.channel_id = "running", channel_id
+            all_decisions = s.exec(select(Decision).where(Decision.extensyv_id == extensyv_id)).all()
+            if extensyv.effort_auto:  # decisions may have been added since the Extensyv was created
+                extensyv.effort = formats.derive_effort(extensyv.format, [{"options": d.options} for d in all_decisions],
+                                                      extensyv.format_config)
+            s.add(extensyv)
             s.commit()
             open_ids = [d.id for d in all_decisions if d.status not in decisions.FINAL]
-            fmt, effort = meenoe.format, meenoe.effort
+            fmt, effort = extensyv.format, extensyv.effort
         protocol = formats.uses_protocol(fmt)
-        ledger.record(meenoe_id, "meenoe_started", actor_id, {"channel_id": channel_id, "bus": self.rt.bus.name,
+        ledger.record(extensyv_id, "extensyv_started", actor_id, {"channel_id": channel_id, "bus": self.rt.bus.name,
                                                               "decisions": open_ids, "format": fmt, "effort": effort})
-        hub.publish({"type": "meenoe_updated"}, meenoe_id)
-        decisions._emit(meenoe_id, "meenoe_started", f"Deliberation started: {title}",
+        hub.publish({"type": "extensyv_updated"}, extensyv_id)
+        decisions._emit(extensyv_id, "extensyv_started", f"Deliberation started: {title}",
                         f"{len(open_ids)} decision(s) on the agenda." if protocol else
-                        f"{formats.get(fmt).label}: the agents are preparing.", f"/meenoes/{meenoe_id}/room")
+                        f"{formats.get(fmt).label}: the agents are preparing.", f"/extensyvs/{extensyv_id}/room")
         if not protocol:  # brainstorm, status, prioritization, ...: the format's own rounds, in a worker job
-            self.spawn_format(meenoe_id)
+            self.spawn_format(extensyv_id)
             return
         for did in open_ids:
             await self.start_decision(did)
-        await decisions.maybe_close(self.rt, meenoe_id)
+        await decisions.maybe_close(self.rt, extensyv_id)
 
     async def start_decision(self, decision_id: str) -> None:
         with session_scope() as s:
             d = decisions.get_decision(s, decision_id)
-            meenoe = decisions.get_meenoe(s, d.meenoe_id)
+            extensyv = decisions.get_extensyv(s, d.extensyv_id)
             decider = s.get(User, d.decider_id)
-            title, thread, channel = d.title, d.thread_ref, meenoe.channel_id
+            title, thread, channel = d.title, d.thread_ref, extensyv.channel_id
             text = (f"DECISION: {d.title}\n{d.description}\nDecider: {decider.name if decider else d.decider_id}\n"
                     "Options:\n" + "\n".join(f"  - {o['label']}" for o in d.options))
         if thread is None:
-            ref = await self.rt.bus.ensure_thread(d.meenoe_id, channel, title, text)
+            ref = await self.rt.bus.ensure_thread(d.extensyv_id, channel, title, text)
             if ref:
                 with session_scope() as s:
                     d = decisions.get_decision(s, decision_id)
@@ -391,7 +391,7 @@ class Orchestrator:
         from ..llm.metering import current_org
         with session_scope() as s:
             d = s.get(Decision, decision_id)
-            m = s.get(Meenoe, d.meenoe_id) if d else None
+            m = s.get(Extensyv, d.extensyv_id) if d else None
         current_org.set(m.org_id if m else None)  # LLM calls in this task count against this organization
         from .. import tenancy
         tenancy.current_tenant.set(m.org_id if m else None)  # and every query in it is RLS-scoped to it
@@ -400,8 +400,8 @@ class Orchestrator:
         except Halted:
             with session_scope() as s:
                 d = s.get(Decision, decision_id)
-                meenoe_id, status = d.meenoe_id, d.status
-            ledger.record(meenoe_id, "iteration_halted", "system", {"status": status}, decision_id)
+                extensyv_id, status = d.extensyv_id, d.status
+            ledger.record(extensyv_id, "iteration_halted", "system", {"status": status}, decision_id)
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001
@@ -412,12 +412,12 @@ class Orchestrator:
                     d.phase, d.status = "idle", "open"
                     s.add(d)
                     s.commit()
-                meenoe_id = d.meenoe_id
-            ledger.record(meenoe_id, "iteration_failed", "system", {"error": str(e)[:500]}, decision_id)
+                extensyv_id = d.extensyv_id
+            ledger.record(extensyv_id, "iteration_failed", "system", {"error": str(e)[:500]}, decision_id)
             await messages.post_system(self.rt, decision_id,
                                        f"Deliberation stopped by an error: {str(e)[:200]}. "
                                        "The decider or owner can resume it.", {"error": True})
-            hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+            hub.publish({"type": "decision_updated", "decision_id": decision_id}, extensyv_id)
 
     async def _run_and_release(self, decision_id: str) -> None:
         """One iteration; afterwards the advocates' harness processes are released (their sessions persist)."""
@@ -470,9 +470,9 @@ class Orchestrator:
             d.phase, d.status, d.takeover_by = "running", "converging", None
             s.add(d)
             s.commit()
-            meenoe_id, iteration = d.meenoe_id, d.iteration
-        ledger.record(meenoe_id, "iteration_started", "system", {"iteration": iteration}, decision_id)
-        hub.publish({"type": "decision_updated", "decision_id": decision_id}, meenoe_id)
+            extensyv_id, iteration = d.extensyv_id, d.iteration
+        ledger.record(extensyv_id, "iteration_started", "system", {"iteration": iteration}, decision_id)
+        hub.publish({"type": "decision_updated", "decision_id": decision_id}, extensyv_id)
         await messages.post_system(rt, decision_id, f"Iteration {iteration} begins.", {"iteration": iteration})
 
         noted_frozen: set[str] = set()
@@ -509,7 +509,7 @@ class Orchestrator:
                                                                            int(Round.REVISION)]})
             await self._checkpoint(decision_id)
             conv = await self._converge(decision_id, int(rnd), "incident")
-            await self._finish(decision_id, meenoe_id, iteration, conv)
+            await self._finish(decision_id, extensyv_id, iteration, conv)
             return
 
         # ---- R2: evidence, then the first convergence check
@@ -577,9 +577,9 @@ class Orchestrator:
         # ---- final convergence check, then the card
         await self._checkpoint(decision_id)
         conv = await self._converge(decision_id, int(rnd), "final")
-        await self._finish(decision_id, meenoe_id, iteration, conv)
+        await self._finish(decision_id, extensyv_id, iteration, conv)
 
-    async def _finish(self, decision_id: str, meenoe_id: str, iteration: int, conv: ConvergenceOutput) -> None:
+    async def _finish(self, decision_id: str, extensyv_id: str, iteration: int, conv: ConvergenceOutput) -> None:
         """End of an iteration: recommend a live conversation when the room needs one, then the card."""
         await self._checkpoint(decision_id)
         try:
@@ -588,7 +588,7 @@ class Orchestrator:
             log.exception("live conversation check failed for %s", decision_id)
         await self._checkpoint(decision_id)
         card = await cards.create_card(self.rt, decision_id, conv)
-        ledger.record(meenoe_id, "iteration_completed", "system",
+        ledger.record(extensyv_id, "iteration_completed", "system",
                       {"iteration": iteration, "converged": conv.converged, "score": conv.score,
                        "card_id": card.id}, decision_id)
 

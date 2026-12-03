@@ -8,17 +8,17 @@
   "items_other": "{{count}} elementos",
   "clear": "Todo tranquilo. Sospechosamente tranquilo.",
   "clearBody": "Tus agentes se encargan de todo; solo se te pregunta cuando una decisión te necesita.",
-  "browse": "Ver los Meenoes",
+  "browse": "Ver los Extensyvs",
   "thisMonth": "Este mes",
-  "active": "Meenoes activos",
-  "all": "Todos los Meenoes",
+  "active": "Extensyvs activos",
+  "all": "Todos los Extensyvs",
   "calendar": {
     "title": "De tu calendario",
-    "count_one": "{{count}} podría ser un Meenoe",
-    "count_other": "{{count}} podrían ser Meenoes",
+    "count_one": "{{count}} podría ser un Extensyv",
+    "count_other": "{{count}} podrían ser Extensyvs",
     "recurring": "periódica",
     "score": "encaje {{score}}/100",
-    "scoreHint": "Lo bien que encaja la reunión en un Meenoe asíncrono",
+    "scoreHint": "Lo bien que encaja la reunión en un Extensyv asíncrono",
     "why": "Por qué:",
     "convert": "Convertir"
   },
@@ -57,7 +57,7 @@
     "writeMandateBtn": "Escribir el mandato"
   },
   "col": {
-    "meenoe": "Meenoe",
+    "extensyv": "Extensyv",
     "status": "Estado",
     "decisions": "Decisiones",
     "next": "Tu siguiente paso",
@@ -69,16 +69,16 @@
     "hoursDelta": "h frente al mes pasado",
     "notReported": "Este servidor no lo informa",
     "decided": "Decisiones cerradas",
-    "across_one": "en {{count}} Meenoe",
-    "across_other": "en {{count}} Meenoes",
+    "across_one": "en {{count}} Extensyv",
+    "across_other": "en {{count}} Extensyvs",
     "trust": "Cómo te representa tu agente",
     "ratings_one": "{{count}} calificación",
     "ratings_other": "{{count}} calificaciones",
     "aligned": "{{pct}} alineado",
     "noRatings": "Aún no hay calificaciones",
-    "active": "Meenoes activos",
+    "active": "Extensyvs activos",
     "running": "{{count}} en curso ahora"
   },
-  "noActive": "No hay Meenoes activos",
+  "noActive": "No hay Extensyvs activos",
   "noActiveBody": "Crea uno para una decisión por la que, si no, convocarías una reunión."
 }

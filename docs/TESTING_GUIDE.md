@@ -1,6 +1,6 @@
-# Walking Meenoe: a test guide
+# Walking Extensyv: a test guide
 
-Goal: decide, for each kind of meeting, whether a Meenoe can replace it. Every section says what to do, what you should
+Goal: decide, for each kind of meeting, whether an Extensyv can replace it. Every section says what to do, what you should
 see, and what that proves. Tick the box when it holds. Write down anything that does not.
 
 ## 0. Running it
@@ -32,7 +32,7 @@ This is the demo, step by step. Allow 10 to 15 minutes with the real model.
 
 1. **Alice → Home → Q4 Vendor Consolidation.** Read the objective, the agenda and the owner constraints (no commitment
    above $50k without Alice, contracts need legal sign-off, no term over 24 months).
-2. **Bob → the Meenoe → Set my mandate.** Write or review the mandate (for example "never approve more than 12 months"),
+2. **Bob → the Extensyv → Set my mandate.** Write or review the mandate (for example "never approve more than 12 months"),
    then **Lock mandate**. Check that Alice cannot read Bob's mandate text (she sees authority and lock status only).
 3. **Alice → Start now.** Open the **Room**. You should see sealed positions revealed together, then evidence,
    objections and revisions. Open **Show work** on a message.
@@ -54,7 +54,7 @@ and the record is complete.
 
 ## 2. Can it replace *any* meeting? One test per kind
 
-Create each from **Meenoes → New Meenoe**. Start with **Describe the meeting**, paste the sentence, press **Draft it**,
+Create each from **Extensyvs → New Extensyv**. Start with **Describe the meeting**, paste the sentence, press **Draft it**,
 read the draft, then **Fill the form with this draft**. Pick the **format** in the picker, invite Bob and Carol, create,
 have each of them lock a mandate, then start it.
 
@@ -78,7 +78,7 @@ For each one, check:
 - [ ] The result can be approved or promoted by a person, and the ledger records it
 - [ ] You would accept this output in place of the meeting. Write down where you would not.
 
-Also test **people, not agents** (Meenoe → **Activities** tab → Add an activity, available once it has started):
+Also test **people, not agents** (Extensyv → **Activities** tab → Add an activity, available once it has started):
 
 | Replaces | Do this | Check |
 |---|---|---|
@@ -86,16 +86,16 @@ Also test **people, not agents** (Meenoe → **Activities** tab → Add an activ
 | "Please sign the minutes" | Request signatures on text or the minutes, in order or in parallel | Each signer types their name and confirms. **Check the seals** recomputes and matches the ledger. |
 | A training session | New course with a quiz; learn as Bob, answer a written question; grade as the owner | Choice questions grade by code. Nobody grades their own written answer. A passing learner gets a certificate. |
 
-Shortcut: after a Meenoe has started, `python -m app.cli seed-activities --meenoe <id>` (from `backend\`, with the venv)
-adds a demo poll, course and signature request. The Q4 Meenoe's id is in the page address.
+Shortcut: after an Extensyv has started, `python -m app.cli seed-activities --extensyv <id>` (from `backend\`, with the venv)
+adds a demo poll, course and signature request. The Q4 Extensyv's id is in the page address.
 
 ## 3. Setting a meeting up faster than scheduling it
 
 - [ ] **Describe the meeting** drafts title, agenda, decisions and limits from one paragraph. Only limits you tick are applied.
 - [ ] A name not in the organization appears under "Not found in your organization", with the guest route offered.
-- [ ] **Save as a template**, then **Start from a template** on a new Meenoe. Check that no mandate is saved in it.
-- [ ] **Repeat**: make it weekly, check the next Meenoe is created ahead of time so people can prepare.
-- [ ] **Guests**: on a Meenoe, invite an outside email. A guest is never a decider and sees only that Meenoe.
+- [ ] **Save as a template**, then **Start from a template** on a new Extensyv. Check that no mandate is saved in it.
+- [ ] **Repeat**: make it weekly, check the next Extensyv is created ahead of time so people can prepare.
+- [ ] **Guests**: on an Extensyv, invite an outside email. A guest is never a decider and sees only that Extensyv.
 
 ## 4. Preparing without a meeting
 
@@ -103,9 +103,9 @@ adds a demo poll, course and signature request. The Q4 Meenoe's id is in the pag
       readback, check it against the sample cases, lock it yourself. Only you can see that conversation; others see that
       you prepared.
 - [ ] Untick one of the "What the assistant read" sources and check it is not used.
-- [ ] **Your last mandate carries forward**: open a Meenoe where you have not written your mandate yet. The page offers
+- [ ] **Your last mandate carries forward**: open an Extensyv where you have not written your mandate yet. The page offers
       your previous one — where it came from, what it would fill — and **Use as a starting point** fills the form. It
-      does not save or lock anything: you still read it, edit it, and lock it. The offer is gone once this Meenoe has a
+      does not save or lock anything: you still read it, edit it, and lock it. The offer is gone once this Extensyv has a
       mandate of its own, and it is never someone else's. The ping you receive says "Confirm your mandate" rather than
       "Set your mandate" when there is one waiting.
 
@@ -113,8 +113,8 @@ adds a demo poll, course and signature request. The Q4 Meenoe's id is in the pag
 
 - [ ] **Flow tab** (appears when a decision is made or an outcome approved): steps, owners, due dates and "Authorized by"
       a ledger event. Accept the plan, mark a step done, block one.
-- [ ] **Action items** (sidebar and per Meenoe): an agent can propose one, only a person accepts it.
-- [ ] **Documents**: upload a file and open it from the Meenoe.
+- [ ] **Action items** (sidebar and per Extensyv): an agent can propose one, only a person accepts it.
+- [ ] **Documents**: upload a file and open it from the Extensyv.
 - [ ] Steps marked **Reserved** are ones software never does. A person does them or approves the exact step.
 
 ## 6. Reaching people only when needed
@@ -126,7 +126,7 @@ adds a demo poll, course and signature request. The Q4 Meenoe's id is in the pag
 
 ## 7. The proofs that matter if a meeting is replaced
 
-**Constraints are code, not prompt.** On the Q4 Meenoe the limit is "no term over 24 months". There are two places
+**Constraints are code, not prompt.** On the Q4 Extensyv the limit is "no term over 24 months". There are two places
 to see it, and they are different mechanisms:
 
 - **When a decision is written.** As Alice, add a decision with an option of `term_months: 36`. The request comes back
@@ -148,13 +148,13 @@ agent stays silent.
 
 ```powershell
 cd backend
-.\.venv\Scripts\python.exe -c "import sqlite3; c=sqlite3.connect('meenoe.db'); c.execute(\"update ledgerevent set payload='{}' where seq=2\"); c.commit()"
+.\.venv\Scripts\python.exe -c "import sqlite3; c=sqlite3.connect('extensyv.db'); c.execute(\"update ledgerevent set payload='{}' where seq=2\"); c.commit()"
 .\.venv\Scripts\python.exe -m app.cli verify-ledgers     # non-zero exit, names the broken chain
 ```
 
-Then on the Meenoe's **Ledger** page, **Verify chain** should say the chain is broken. Also try deleting the newest event
-(`delete from ledgerevent where seq=(select max(seq) from ledgerevent where meenoe_id=...)`): verify reports `truncated`.
-Do this on a throwaway run: it breaks that Meenoe's record for good.
+Then on the Extensyv's **Ledger** page, **Verify chain** should say the chain is broken. Also try deleting the newest event
+(`delete from ledgerevent where seq=(select max(seq) from ledgerevent where extensyv_id=...)`): verify reports `truncated`.
+Do this on a throwaway run: it breaks that Extensyv's record for good.
 
 **An agent that cannot answer abstains and the room is told.** With the real model, if a call fails you should see an
 abstention in the Room, not a silent fallback. An agent that answers cleanly with nothing also says so ("had nothing
@@ -182,7 +182,7 @@ to add"), so a gap in the feed is never ambiguous.
 
 For each meeting type in section 2, answer:
 
-| Meeting type | Could this replace it? (yes / partly / no) | What was missing | Time the real meeting costs vs the Meenoe |
+| Meeting type | Could this replace it? (yes / partly / no) | What was missing | Time the real meeting costs vs the Extensyv |
 |---|---|---|---|
 | Decision | | | |
 | Governance | | | |

@@ -36,9 +36,9 @@ Already correct: `.kiro/` is tracked at the repo root (hooks, 3 specs, 4 steerin
 ### 1. Get the repo public (30 min) — do this first
 
 - [ ] Decide on secrets: `git ls-files | grep -i '\.env'` → only `.env.example` should appear
-- [ ] `git add -A && git commit -m "Meenoe: submission snapshot"`
+- [ ] `git add -A && git commit -m "Extensyv: submission snapshot"`
 - [ ] Create the GitHub repo **public**, then `git remote add origin <url>` and `git push -u origin main`
-- [ ] Confirm `https://github.com/<you>/meenoe/tree/main/.kiro` loads in a logged-out browser
+- [ ] Confirm `https://github.com/<you>/extensyv/tree/main/.kiro` loads in a logged-out browser
 - [ ] Confirm the license shows in the **About** sidebar (GitHub detects MIT from `LICENSE` automatically;
       if it doesn't appear within a minute, add it manually via the About gear icon)
 - [ ] Confirm the repo has a one-line description and no `.kiro` entry in `.gitignore`

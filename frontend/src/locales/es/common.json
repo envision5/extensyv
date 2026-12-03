@@ -30,9 +30,9 @@
   },
   "notFound": {
     "title": "Aquí solo hay un fantasma",
-    "body": "No hay ninguna página en {{path}}. Puede que el enlace sea antiguo o que la página se haya movido. Tus Extensyvs siguen donde los dejaste.",
+    "body": "No hay ninguna página en {{path}}. Puede que el enlace sea antiguo o que la página se haya movido. Tus espacios de Extensyv siguen donde los dejaste.",
     "home": "Ir al inicio",
-    "extensyvs": "Ver los Extensyvs"
+    "extensyvs": "Ver los espacios de Extensyv"
   },
   "crash": {
     "title": "Algo ha hecho ¡pum!",

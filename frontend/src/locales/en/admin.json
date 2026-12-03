@@ -104,8 +104,8 @@
       "unanchored": "The audit log has entries but no recorded head",
       "head_mismatch": "The audit log does not end where its recorded head says it should",
       "anchor_invalid": "The recorded head was changed without the server key",
-      "extensyv_removed": "An Extensyv that was registered here no longer exists and was not purged: {{ids}}",
-      "unregistered": "An Extensyv exists that this log never registered, which is what a wiped log looks like: {{ids}}"
+      "extensyv_removed": "An Extensyv space that was registered here no longer exists and was not purged: {{ids}}",
+      "unregistered": "An Extensyv space exists that this log never registered, which is what a wiped log looks like: {{ids}}"
     },
     "empty": "No events",
     "col": {
@@ -120,7 +120,7 @@
     "title": "Settings",
     "lead": "Limits and provisioning rules for the whole organization.",
     "retention": "Retention (days)",
-    "retentionHint": "Closed Extensyvs older than this are purged. Empty keeps them forever.",
+    "retentionHint": "Closed Extensyv spaces older than this are purged. Empty keeps them forever.",
     "keepForever": "Keep forever",
     "budget": "LLM monthly call budget",
     "budgetHint": "Model calls are refused once the organization reaches it in a calendar month. Empty means no limit.",

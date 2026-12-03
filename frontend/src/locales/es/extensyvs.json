@@ -1,10 +1,10 @@
 {
-  "title": "Extensyvs",
+  "title": "espacios de Extensyv",
   "count_one": "{{count}} Extensyv",
-  "count_other": "{{count}} Extensyvs",
+  "count_other": "{{count}} espacios de Extensyv",
   "needYou_one": "{{count}} te necesita",
   "needYou_other": "{{count}} te necesitan",
-  "tabsLabel": "Filtrar Extensyvs",
+  "tabsLabel": "Filtrar espacios de Extensyv",
   "tab": {
     "needs": "Para mí",
     "active": "Activos",
@@ -28,12 +28,12 @@
   "noMatchBody": "La búsqueda revisa títulos y objetivos.",
   "clearSearch": "Borrar la búsqueda",
   "needsEmpty": "Nada te espera. Disfruta de la calma.",
-  "needsEmptyBody": "Los Extensyvs aparecen aquí cuando una tarjeta, un mandato o un inicio te necesitan.",
+  "needsEmptyBody": "Los espacios de Extensyv aparecen aquí cuando una tarjeta, un mandato o un inicio te necesitan.",
   "empty": {
-    "all": "Aún no hay Extensyvs",
-    "active": "No hay Extensyvs activos",
-    "setup": "No hay Extensyvs en preparación",
-    "closed": "No hay Extensyvs cerrados"
+    "all": "Aún no hay espacios de Extensyv",
+    "active": "No hay espacios de Extensyv activos",
+    "setup": "No hay espacios de Extensyv en preparación",
+    "closed": "No hay espacios de Extensyv cerrados"
   },
   "emptyBody": "Cada Extensyv sustituye una reunión: los agentes defienden los mandatos y tú decides sobre una tarjeta."
 }

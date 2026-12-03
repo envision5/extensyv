@@ -104,8 +104,8 @@
       "unanchored": "El registro de auditoría tiene entradas pero no cabecera registrada",
       "head_mismatch": "El registro de auditoría no termina donde indica su cabecera registrada",
       "anchor_invalid": "La cabecera registrada se modificó sin la clave del servidor",
-      "extensyv_removed": "Un Extensyv registrado aquí ya no existe y no fue purgado: {{ids}}",
-      "unregistered": "Existe un Extensyv que este registro nunca registró, lo que ocurre cuando se borra el registro: {{ids}}"
+      "extensyv_removed": "Un espacio de Extensyv registrado aquí ya no existe y no fue purgado: {{ids}}",
+      "unregistered": "Existe un espacio de Extensyv que este registro nunca registró, lo que ocurre cuando se borra el registro: {{ids}}"
     },
     "empty": "No hay eventos",
     "col": {
@@ -120,7 +120,7 @@
     "title": "Configuración",
     "lead": "Límites y reglas de aprovisionamiento para toda la organización.",
     "retention": "Conservación (días)",
-    "retentionHint": "Los Extensyvs cerrados más antiguos que esto se eliminan. Vacío los conserva para siempre.",
+    "retentionHint": "Los espacios de Extensyv cerrados más antiguos que esto se eliminan. Vacío los conserva para siempre.",
     "keepForever": "Conservar para siempre",
     "budget": "Presupuesto mensual de llamadas al LLM",
     "budgetHint": "Las llamadas al modelo se rechazan cuando la organización lo alcanza en un mes calendario. Vacío significa sin límite.",

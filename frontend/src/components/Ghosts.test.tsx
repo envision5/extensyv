@@ -41,7 +41,7 @@ describe('NotFound', () => {
     )
     expect(screen.getByTestId('not-found')).toHaveTextContent('There is no page at /no/such/page')
     expect(screen.getByRole('link', { name: 'Go to Home' })).toHaveAttribute('href', '/')
-    expect(screen.getByRole('link', { name: 'Browse Extensyvs' })).toHaveAttribute('href', '/extensyvs')
+    expect(screen.getByRole('link', { name: 'Browse Extensyv spaces' })).toHaveAttribute('href', '/extensyvs')
   })
 })
 

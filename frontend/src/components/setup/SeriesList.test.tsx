@@ -58,7 +58,7 @@ describe('SeriesList', () => {
     await userEvent.click(await screen.findByTestId('series-remove-s1'))
     expect(calls('DELETE', '/series/s1')).toHaveLength(0)
     const confirm = screen.getByTestId('series-confirm-s1')
-    expect(confirm).toHaveTextContent('Existing Extensyvs stay')
+    expect(confirm).toHaveTextContent('Existing Extensyv spaces stay')
     await userEvent.click(confirm)
     await waitFor(() => expect(calls('DELETE', '/series/s1')).toHaveLength(1))
     await waitFor(() => expect(screen.queryByTestId('series-list')).toBeNull())

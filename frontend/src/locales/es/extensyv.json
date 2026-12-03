@@ -1,6 +1,6 @@
 {
   "fallbackTitle": "Extensyv",
-  "loadFailed": "Este Extensyv no se ha cargado",
+  "loadFailed": "Este espacio de Extensyv no se ha cargado",
   "ghost": {
     "setup": "Nadie tiene que sentarse en una sala para esto. Los agentes esperan los mandatos.",
     "setupEmpty": "Todavía no hay nada en el orden del día. Añade una decisión: una reunión sin nada que decidir no se puede bloquear ni iniciar.",
@@ -92,7 +92,7 @@
   "objective": "Objetivo",
   "decisionsClosed": "Decisiones · {{closed}} de {{total}} cerradas",
   "noDecisions": "Aún no hay decisiones",
-  "noDecisionsBody": "Un Extensyv de decisión necesita al menos una decisión para empezar.",
+  "noDecisionsBody": "Un espacio de Extensyv que existe para decidir necesita al menos una decisión para empezar.",
   "participants_one": "Participantes · {{count}} persona",
   "participants_other": "Participantes · {{count}} personas",
   "lockedOf": "{{locked}}/{{total}} bloqueados",

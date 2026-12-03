@@ -1,7 +1,7 @@
 {
   "title": "Flow",
-  "lead": "What happens after the Extensyv: the steps, who does them, and what is waiting on whom.",
-  "empty": "Nothing follows this Extensyv yet.",
+  "lead": "What happens after the Extensyv space: the steps, who does them, and what is waiting on whom.",
+  "empty": "Nothing follows this Extensyv space yet.",
   "emptyBody": "A flow appears when a decision is made or an outcome is approved.",
   "authorizedBy": "Authorized by {{event}} {{hash}}",
   "progress": "{{done}} of {{total}} steps",
@@ -47,7 +47,7 @@
     "publish_minutes": "Minutes",
     "wait": "Wait",
     "webhook": "Call",
-    "spawn_extensyv": "Follow-up Extensyv",
+    "spawn_extensyv": "Follow-up Extensyv space",
     "poll": "Poll",
     "course": "Course",
     "signature": "Signature"
@@ -75,7 +75,7 @@
   "waitingOnMe": "Waiting on you",
   "waitingOnMeHint": "Steps of a flow that only you can move.",
   "iAmWaitingOn": "You are waiting on",
-  "iAmWaitingOnHint": "Steps in your Extensyvs that other people have to do.",
+  "iAmWaitingOnHint": "Steps in your Extensyv spaces that other people have to do.",
   "nothingWaiting": "Nothing is waiting on you.",
   "insights": {
     "title": "Follow-through",

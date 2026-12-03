@@ -30,9 +30,9 @@
   },
   "notFound": {
     "title": "Nothing here but a ghost",
-    "body": "There is no page at {{path}}. The link may be old, or the page may have moved. Your Extensyvs are where you left them.",
+    "body": "There is no page at {{path}}. The link may be old, or the page may have moved. Your Extensyv spaces are where you left them.",
     "home": "Go to Home",
-    "extensyvs": "Browse Extensyvs"
+    "extensyvs": "Browse Extensyv spaces"
   },
   "crash": {
     "title": "Something went bump",

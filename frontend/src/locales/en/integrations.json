@@ -1,7 +1,7 @@
 {
   "title": "Integrations",
   "connections": "Connections",
-  "connectionsHint": "Trackers mirror action items. Calendars book live conversations and suggest Extensyvs. Chat delivers cards. Files import into the library.",
+  "connectionsHint": "Trackers mirror action items. Calendars book live conversations and suggest Extensyv spaces. Chat delivers cards. Files import into the library.",
   "missing": "Integrations are not available on this server",
   "connect": "Connect",
   "reconnect": "Reconnect",

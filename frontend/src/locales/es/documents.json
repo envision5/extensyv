@@ -1,6 +1,6 @@
 {
   "visibility": {
-    "extensyv": "Este Extensyv",
+    "extensyv": "Este espacio de Extensyv",
     "private": "Solo yo",
     "org": "Organización"
   },
@@ -59,7 +59,7 @@
     "button": "Buscar",
     "none": "Nada coincide con «{{q}}».",
     "passage": "fragmento {{n}}",
-    "extensyvHint": "Los documentos de este Extensyv y la biblioteca de la organización, con el fragmento que coincide.",
+    "extensyvHint": "Los documentos de este espacio de Extensyv y la biblioteca de la organización, con el fragmento que coincide.",
     "libraryHint": "Todos los documentos que puedes leer, con el fragmento que coincide."
   },
   "import": {
@@ -75,7 +75,7 @@
   },
   "extensyv": {
     "uploadTitle": "Añadir documentos",
-    "uploadBody": "Compartidos con los agentes de este Extensyv o solo con tu agente.",
+    "uploadBody": "Compartidos con los agentes de este espacio de Extensyv o solo con tu agente.",
     "closed": "Esta reunión está cerrada, así que no se le puede añadir nada. Los documentos que usó siguen aquí.",
     "emptyClosed": "No se añadió nada a esta reunión mientras estuvo abierta.",
     "listTitle_one": "{{count}} documento",

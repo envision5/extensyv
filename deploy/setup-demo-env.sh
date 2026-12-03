@@ -18,7 +18,11 @@ fi
 
 case "$PUBLIC_URL" in
   https://*) ;;
-  *) echo "PUBLIC_URL must start with https:// (cookie_secure derives from the scheme)" >&2; exit 2 ;;
+  http://*)
+    echo "warning: http:// given. Fine for a first smoke test in development mode," >&2
+    echo "         but judges should get an https:// URL. Re-run this script later." >&2
+    ;;
+  *) echo "PUBLIC_URL must start with http:// or https://" >&2; exit 2 ;;
 esac
 
 if [ ! -d deploy ]; then

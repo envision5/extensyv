@@ -17,8 +17,9 @@ if [ -z "$PUBLIC_URL" ]; then
 fi
 
 case "$PUBLIC_URL" in
-  https://*) ;;
+  https://*) COOKIE_SECURE=true ;;
   http://*)
+    COOKIE_SECURE=false
     echo "warning: http:// given. Fine for a first smoke test in development mode," >&2
     echo "         but judges should get an https:// URL. Re-run this script later." >&2
     ;;
@@ -56,8 +57,11 @@ DATA_ENCRYPTION_KEYS=$(gen)
 
 # Demo mode: the production guard in app/config.py is skipped, so no OIDC and no Keycloak.
 # Sign-in is the seeded Acme Corp people (Alice owner, Bob, Carol legal, Dana auditor).
-ENV=development
+# EXTENSYV_ENV is what docker-compose.prod.yml reads; a bare ENV is ignored by the container.
+EXTENSYV_ENV=development
 DEV_LOGIN_ENABLED=true
+# true over https, false over http: a Secure cookie is never sent on a plain-http origin.
+COOKIE_SECURE=$COOKIE_SECURE
 
 LLM_PROVIDER=openai
 LLM_BASE_URL=https://api.openai.com/v1

@@ -5,7 +5,7 @@ Kiro credit requests close **Tuesday 1 December 2026, 12:00 PM PT**.
 
 ## Description (paste-ready)
 
-> **Meenoe — solving meeting burnout with AI.** The problem isn't that meetings talk; it's how many of them there
+> **Meenoe — a next-generation meeting engine.** The problem isn't that meetings talk; it's how many of them there
 > are: the same people going round in circles, a deadline nobody keeps. So Meenoe runs the meeting without the meeting.
 >
 > Each participant writes a private mandate for their own advocate agent. The agents deliberate under a fixed protocol,

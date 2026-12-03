@@ -51,7 +51,7 @@ export default function Meenoes() {
 
   const columns: Column<Meenoe>[] = [
     {
-      id: 'title', header: t('meenoes.col.title'), sort: (m) => m.title.toLowerCase(), skeleton: '70%',
+      id: 'title', header: t('meenoes.col.title'), sort: (m) => m.title.toLowerCase(), skeleton: '70%', grow: true,
       cell: (m) => (
         <div className="min-w-0 py-0.5">
           <Link to={`/meenoes/${m.id}`} className="block truncate font-medium text-fg hover:underline">{m.title}</Link>
@@ -59,10 +59,10 @@ export default function Meenoes() {
         </div>
       ),
     },
-    { id: 'format', header: t('meenoes.col.format'), width: '7.5rem', hideBelow: 'xl', sort: (m) => m.format ?? 'decision', cell: (m) => <span className="text-sm text-muted">{formatLabel(m.format)}</span> },
+    { id: 'format', header: t('meenoes.col.format'), width: '7.5rem', hideBelow: '2xl', sort: (m) => m.format ?? 'decision', cell: (m) => <span className="text-sm text-muted">{formatLabel(m.format)}</span> },
     { id: 'status', header: t('meenoes.col.status'), width: '7rem', sort: (m) => m.status, cell: (m) => <Badge tone={meenoeTone[m.status]}>{MEENOE_STATUS_LABEL[m.status]}</Badge> },
     {
-      id: 'progress', header: t('meenoes.col.decided'), width: '9rem', hideBelow: 'lg', sort: (m) => (m.decision_summaries.length ? decidedCount(m) / m.decision_summaries.length : 0),
+      id: 'progress', header: t('meenoes.col.decided'), width: '9rem', hideBelow: 'xl', sort: (m) => (m.decision_summaries.length ? decidedCount(m) / m.decision_summaries.length : 0),
       cell: (m) => <Progress value={decidedCount(m)} total={m.decision_summaries.length} />,
     },
     {
@@ -78,7 +78,7 @@ export default function Meenoes() {
       },
     },
     {
-      id: 'people', header: t('meenoes.col.participants'), width: '8rem', hideBelow: 'lg',
+      id: 'people', header: t('meenoes.col.participants'), width: '8rem', hideBelow: '2xl',
       cell: (m) => <AvatarStack people={m.participants.map((p) => ({ id: p.user_id, name: p.name }))} />,
     },
     {

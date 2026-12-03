@@ -13,13 +13,16 @@ export interface Column<T> {
   /** CSS width, e.g. '8rem' or '30%' */
   width?: string
   /** hide below this breakpoint */
-  hideBelow?: 'sm' | 'md' | 'lg' | 'xl'
+  hideBelow?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+  /** takes the width the other columns leave and truncates its cells, instead of widening the table past its panel
+   *  (its cells should truncate, and the other columns should have widths) */
+  grow?: boolean
   className?: string
   /** skeleton bar width for the loading state */
   skeleton?: string
 }
 
-const HIDE = { sm: 'max-sm:hidden', md: 'max-md:hidden', lg: 'max-lg:hidden', xl: 'max-xl:hidden' }
+const HIDE = { sm: 'max-sm:hidden', md: 'max-md:hidden', lg: 'max-lg:hidden', xl: 'max-xl:hidden', '2xl': 'max-2xl:hidden' }
 
 /** Records as a table: sortable headers, sticky header, row hover, keyboard row navigation (↑/↓, Enter),
  * density-aware rows, right-aligned numeric columns, and designed loading, empty and error states. */
@@ -153,7 +156,7 @@ export function DataTable<T>({
                 )}
               >
                 {columns.map((c) => (
-                  <td key={c.id} className={cn('h-row cell border-b border-border align-middle', pad, align(c), c.hideBelow && HIDE[c.hideBelow], c.className)}>
+                  <td key={c.id} className={cn('h-row cell border-b border-border align-middle', pad, align(c), c.hideBelow && HIDE[c.hideBelow], c.grow && 'max-w-0', c.className)}>
                     {c.cell(row)}
                   </td>
                 ))}

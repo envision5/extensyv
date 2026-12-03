@@ -111,4 +111,39 @@ describe('Card', () => {
     expect(screen.queryByTestId('card-approve-a')).not.toBeInTheDocument()
     expect(screen.getByTestId('card-objection')).toBeInTheDocument()
   })
+  describe('more than two options', () => {
+    const labels = { a: 'Acme', b: 'Beta', c: 'Core', d: 'Delta' }
+    const many: CardView = {
+      ...base,
+      payload: {
+        ...base.payload, recommended_option_id: 'c',
+        options: [
+          ...Object.entries(labels).map(([option_id, label]) => ({ id: 'approve' as const, label: `Approve ${label}`, option_id })),
+          { id: 'object', label: 'Object' }, { id: 'takeover', label: 'Take over' },
+        ],
+      },
+      blockers: { a: [], b: [], c: [], d: ['Waiting for legal'] },
+    }
+    it('shows the recommended option and one more as buttons, and the rest in a drop-down', async () => {
+      const onRespond = vi.fn()
+      render(<Card card={many} onRespond={onRespond} />)
+      expect(screen.getByTestId('card-approve-c')).toBeInTheDocument() // the recommended option leads
+      expect(screen.getByTestId('card-approve-a')).toBeInTheDocument()
+      expect(screen.queryByTestId('card-approve-b')).not.toBeInTheDocument()
+      const menu = screen.getByTestId('card-options-menu')
+      expect(menu).toHaveTextContent('See all 4 options')
+      await userEvent.click(menu)
+      expect(await screen.findByTestId('card-option-b')).toHaveTextContent('Beta')
+      expect(screen.getByTestId('card-option-d')).toHaveAttribute('aria-disabled', 'true') // blocked: readable, not choosable
+      expect(screen.getByTestId('card-option-d')).toHaveTextContent('Waiting for legal')
+      await userEvent.click(screen.getByTestId('card-option-b'))
+      expect(onRespond).toHaveBeenCalledWith('approve', 'b')
+    })
+    it('has no drop-down for two options or fewer', () => {
+      render(<Card card={{ ...base, payload: { ...many.payload, options: many.payload.options.filter((o) => o.id !== 'approve' || o.option_id! < 'c') } }} onRespond={() => {}} />)
+      expect(screen.queryByTestId('card-options-menu')).not.toBeInTheDocument()
+      expect(screen.getByTestId('card-approve-a')).toBeInTheDocument()
+      expect(screen.getByTestId('card-approve-b')).toBeInTheDocument()
+    })
+  })
 })

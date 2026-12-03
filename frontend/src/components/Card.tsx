@@ -1,10 +1,12 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Flag, Hand, Hourglass, MessageSquareQuote, TriangleAlert, Users } from 'lucide-react'
+import { Check, Flag, Hand, Hourglass, MessageSquareQuote, MessagesSquare, TriangleAlert, Users } from 'lucide-react'
 import type { CardPayload, CardView } from '../types'
 import { fullDate, money, pct, when } from '../lib/format'
 import { Badge, Button, Kbd, Textarea, cn } from './ui'
 import { Assurance, LiveRequest } from './CardProof'
+import AskClerk from './AskClerk'
+import OptionsMenu from './OptionsMenu'
 
 interface Props {
   card: CardView
@@ -22,6 +24,8 @@ interface Props {
   assurance?: boolean
   /** let the person ask for a live conversation instead of answering (needs a signed-in session) */
   live?: boolean
+  /** let the person ask the clerk about the record before answering (needs a signed-in session) */
+  ask?: boolean
 }
 
 /** One line of the To / From / Re header, labels set like small caps. */
@@ -67,15 +71,22 @@ function Fact({ k, children, title }: { k: string; children: ReactNode; title?: 
 
 /** The decision card, set as a memo: who it is for, the recommendation as the lead, the options as a tight table,
  * and the strongest case against it in the margin, ruled in vermilion, where it cannot be missed. */
-export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, actions, assurance, live }: Props) {
+export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, actions, assurance, live, ask }: Props) {
   const { t } = useTranslation()
   const p = card.payload
   const noteId = useId()
   const [mode, setMode] = useState<'idle' | 'object' | 'takeover'>('idle')
   const [note, setNote] = useState('')
+  const [asking, setAsking] = useState(false)
   const pending = card.status === 'pending' && !readOnly && !!onRespond && !actions
   const isSplit = p.card_type === 'disagreement'
+  // the recommended option leads. With more than two, only the first two are buttons; the rest are in the drop-down.
   const approveActions = p.options.filter((o) => o.id === 'approve')
+    .sort((a, b) => Number(!isSplit && b.option_id === p.recommended_option_id) - Number(!isSplit && a.option_id === p.recommended_option_id))
+  const many = approveActions.length > 2
+  const shownActions = many ? approveActions.slice(0, 2) : approveActions
+  const multi = shownActions.length > 1
+  const approveLabel = (a: { label: string }) => (isSplit ? a.label : t('card.approve', { label: a.label.replace(/^Approve /, '') }))
   const blockersFor = (optionId?: string) => (optionId ? card.blockers[optionId] ?? [] : [])
   const factionFor = (optionId: string) => p.factions.find((f) => f.option_id === optionId)
   const submit = (kind: 'object' | 'takeover') => {
@@ -225,73 +236,111 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
       {assurance && card.meenoe_id && <Assurance meenoeId={card.meenoe_id} />}
       {actions}
       {pending && (
-        <footer className="rounded-b-lg border-t border-border bg-subtle/50 px-5 py-3 @xl:px-6">
-          {mode === 'idle' && (
-            <div className="flex flex-wrap items-start gap-2" role="toolbar" aria-label={t('card.respond')}>
-              {approveActions.map((a, i) => {
-                const blockers = blockersFor(a.option_id)
-                return (
-                  <div key={`${a.option_id}-${i}`} className="flex max-w-full flex-col gap-1.5">
-                    <Button
-                      variant="primary" disabled={busy || blockers.length > 0}
-                      data-testid={`card-approve-${a.option_id}`}
-                      aria-describedby={blockers.length ? `${noteId}-block-${i}` : undefined}
-                      aria-keyshortcuts={shortcuts && approveActions.length === 1 ? 'a' : undefined}
-                      onClick={() => onRespond!('approve', a.option_id)}
-                    >
-                      <Check aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-                      {isSplit ? a.label : t('card.approve', { label: a.label.replace(/^Approve /, '') })}
-                      {shortcuts && approveActions.length === 1 && <Kbd className="ml-1 border-on-accent/30 bg-transparent text-on-accent/80">A</Kbd>}
-                    </Button>
-                    {blockers.length > 0 && (
-                      <ul id={`${noteId}-block-${i}`} className="space-y-1">
-                        {blockers.map((b) => (
-                          <li key={b} className="flex items-start gap-1.5 text-sm text-fg" data-testid="card-blocker">
-                            <Hourglass aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={1.75} />
-                            <span>{b}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )
-              })}
-              <Button disabled={busy} data-testid="card-object" onClick={() => setMode('object')} aria-keyshortcuts={shortcuts ? 'o' : undefined}>
-                {t('card.object')}{shortcuts && <Kbd className="ml-1">O</Kbd>}
-              </Button>
-              <Button variant="ghost" disabled={busy} data-testid="card-takeover" onClick={() => setMode('takeover')} aria-keyshortcuts={shortcuts ? 't' : undefined}>
-                <Hand aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('card.takeover')}{shortcuts && <Kbd className="ml-1">T</Kbd>}
-              </Button>
-            </div>
-          )}
-          {mode !== 'idle' && (
-            <div className="max-w-[60ch] space-y-3">
-              <div>
-                <label htmlFor={noteId} className="mb-1.5 block text-sm font-medium text-fg">
-                  {mode === 'object' ? t('card.objectPrompt') : t('card.takeoverPrompt')}
-                </label>
-                <Textarea
-                  id={noteId} autoFocus value={note} onChange={(e) => setNote(e.target.value)} data-testid="card-note"
-                  placeholder={mode === 'object' ? t('card.objectPlaceholder') : t('card.takeoverPlaceholder')}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') { e.preventDefault(); setMode('idle'); setNote('') }
-                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && (mode !== 'object' || note.trim())) { e.preventDefault(); submit(mode) }
-                  }}
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="primary" disabled={busy || (mode === 'object' && !note.trim())}
-                  data-testid="card-submit" onClick={() => submit(mode)}
-                >
-                  {mode === 'object' ? t('card.sendObjection') : t('card.takeover')}
+        <footer className="rounded-b-lg border-t border-border bg-subtle/50">
+          {/* the response bar stays pinned to the top of the scrolling pane once you have scrolled past it, so with a long
+              clerk conversation below, the options are still one click away. The outer layer is opaque so text does not
+              show through the tinted bar. */}
+          <div className={cn('sticky top-0 z-20 bg-panel', asking && 'border-b border-border')}>
+          <div className="bg-subtle/50 px-5 py-2.5 @xl:px-6">
+            {mode === 'idle' && (
+              <div className="flex flex-wrap items-start gap-2" role="toolbar" aria-label={t('card.respond')}>
+                {/* several options: a row of equal columns, each label free to wrap onto a second line so that the
+                    amounts that tell them apart are never cut off; one option: it sits in the row with the rest */}
+                <div className={cn(multi ? 'grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-2' : 'contents')}>
+                {shownActions.map((a, i) => {
+                  const blockers = blockersFor(a.option_id)
+                  return (
+                    <div key={`${a.option_id}-${i}`} className="flex min-w-0 max-w-full flex-col gap-1.5">
+                      <Button
+                        variant="primary" disabled={busy || blockers.length > 0}
+                        className={cn(multi && 'h-auto! min-h-8 w-full justify-start py-1.5 text-left whitespace-normal!')}
+                        data-testid={`card-approve-${a.option_id}`}
+                        aria-describedby={blockers.length ? `${noteId}-block-${i}` : undefined}
+                        aria-keyshortcuts={shortcuts && approveActions.length === 1 ? 'a' : undefined}
+                        onClick={() => onRespond!('approve', a.option_id)}
+                      >
+                        <Check aria-hidden className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                        {approveLabel(a)}
+                        {shortcuts && approveActions.length === 1 && <Kbd className="ml-1 border-on-accent/30 bg-transparent text-on-accent/80">A</Kbd>}
+                      </Button>
+                      {blockers.length > 0 && (
+                        <ul id={`${noteId}-block-${i}`} className="space-y-1">
+                          {blockers.map((b) => (
+                            <li key={b} className="flex items-start gap-1.5 text-sm text-fg" data-testid="card-blocker">
+                              <Hourglass aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" strokeWidth={1.75} />
+                              <span>{b}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )
+                })}
+                </div>
+                {many && (
+                  <OptionsMenu
+                    disabled={busy} onPick={(id) => onRespond!('approve', id)}
+                    options={approveActions.map((a) => ({
+                      optionId: a.option_id, label: approveLabel(a), blockers: blockersFor(a.option_id),
+                      recommended: !isSplit && a.option_id === p.recommended_option_id,
+                    }))}
+                  />
+                )}
+                <Button disabled={busy} data-testid="card-object" onClick={() => setMode('object')} aria-keyshortcuts={shortcuts ? 'o' : undefined}>
+                  {t('card.object')}{shortcuts && <Kbd className="ml-1">O</Kbd>}
                 </Button>
-                <Button variant="ghost" onClick={() => { setMode('idle'); setNote('') }}>{t('common.cancel')}</Button>
-                <span className="ml-auto hidden text-xs text-muted sm:inline"><Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> {t('card.sends')} · <Kbd>Esc</Kbd> {t('card.cancels')}</span>
+                <Button variant="ghost" disabled={busy} data-testid="card-takeover" onClick={() => setMode('takeover')} aria-keyshortcuts={shortcuts ? 't' : undefined}>
+                  <Hand aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('card.takeover')}{shortcuts && <Kbd className="ml-1">T</Kbd>}
+                </Button>
+                {ask && (
+                  <Button
+                    variant="secondary" className="ml-auto" disabled={busy} data-testid="card-ask" aria-expanded={asking}
+                    aria-controls={asking ? `${noteId}-ask` : undefined}
+                    onClick={() => setAsking((v) => !v)}
+                  >
+                    <MessagesSquare aria-hidden className="h-4 w-4" strokeWidth={1.5} />
+                    {asking ? t('inquiry.hide') : t('inquiry.open')}
+                  </Button>
+                )}
               </div>
+            )}
+            {mode !== 'idle' && (
+              <div className="max-w-[60ch] space-y-3">
+                <div>
+                  <label htmlFor={noteId} className="mb-1.5 block text-sm font-medium text-fg">
+                    {mode === 'object' ? t('card.objectPrompt') : t('card.takeoverPrompt')}
+                  </label>
+                  <Textarea
+                    id={noteId} autoFocus value={note} onChange={(e) => setNote(e.target.value)} data-testid="card-note"
+                    placeholder={mode === 'object' ? t('card.objectPlaceholder') : t('card.takeoverPlaceholder')}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') { e.preventDefault(); setMode('idle'); setNote('') }
+                      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && (mode !== 'object' || note.trim())) { e.preventDefault(); submit(mode) }
+                    }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="primary" disabled={busy || (mode === 'object' && !note.trim())}
+                    data-testid="card-submit" onClick={() => submit(mode)}
+                  >
+                    {mode === 'object' ? t('card.sendObjection') : t('card.takeover')}
+                  </Button>
+                  <Button variant="ghost" onClick={() => { setMode('idle'); setNote('') }}>{t('common.cancel')}</Button>
+                  <span className="ml-auto hidden text-xs text-muted sm:inline"><Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd> {t('card.sends')} · <Kbd>Esc</Kbd> {t('card.cancels')}</span>
+                </div>
+              </div>
+            )}
+          </div>
+          </div>
+          {live && mode === 'idle' && (
+            <div className="-mt-3 px-5 pb-3 @xl:px-6"><LiveRequest meenoeId={card.meenoe_id} decisionId={card.decision_id} disabled={busy} /></div>
+          )}
+          {ask && (
+            <div id={`${noteId}-ask`}>
+              <AskClerk card={card} open={asking} onClose={() => setAsking(false)} />
             </div>
           )}
-          {live && mode === 'idle' && <LiveRequest meenoeId={card.meenoe_id} decisionId={card.decision_id} disabled={busy} />}
         </footer>
       )}
       {!pending && !actions && card.status === 'pending' && (

@@ -1,0 +1,32 @@
+{
+  "title": "Preguntar sobre esta tarjeta",
+  "lead": "El secretario lee la tarjeta, la deliberación, el registro y los documentos, y responde. No puede responder la tarjeta por ti.",
+  "open": "Preguntar sobre esta tarjeta",
+  "hide": "Ocultar al secretario",
+  "close": "Cerrar",
+  "clear": "Borrar",
+  "cleared": "Conversación borrada.",
+  "placeholder": "p. ej. ¿A qué se opuso exactamente el agente de Bob?",
+  "send": "Preguntar",
+  "hint": "Intro envía · Mayús+Intro para una línea nueva",
+  "you": "Tú",
+  "clerk": "Secretario",
+  "thinking": "Leyendo el registro…",
+  "thinkingFor": "Leyendo el registro… {{s}} s",
+  "read": "Leyó:",
+  "from": "De:",
+  "empty": "Todavía no hay preguntas. El secretario puede leer todo el registro que hay detrás de esta tarjeta.",
+  "suggested": "Prueba una de estas",
+  "private": "Esta conversación es privada. Borrarla no toca la tarjeta ni el registro.",
+  "left": "{{n}} de {{max}} preguntas disponibles",
+  "full": "No quedan preguntas para esta tarjeta: borra la conversación para empezar de nuevo",
+  "suggest": {
+    "split": "¿Por qué no coinciden los agentes?",
+    "objection": "¿Cuál es el argumento más fuerte en contra?",
+    "cost": "¿Cuánto cuestan estas condiciones durante todo el plazo?",
+    "blockers": "¿Qué falta todavía para que pueda aprobar?",
+    "checked": "¿Qué comprobaron los agentes antes de esta tarjeta?",
+    "documents": "¿Qué dicen los documentos sobre estas condiciones?",
+    "precedent": "¿Ha decidido esta organización algo parecido antes?"
+  }
+}

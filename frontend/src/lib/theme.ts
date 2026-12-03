@@ -98,3 +98,16 @@ export function setRail(on: boolean) {
 export function useRail(): boolean {
   return useSyncExternalStore(subscribe, getRail, () => false)
 }
+
+/* ---------------------------------------------------------------- inbox heading */
+
+const INBOX_HEADING_KEY = 'meenoe-inbox-heading'
+/** The inbox heading and its one-line description are shown unless the person hid them. */
+export const getInboxHeading = () => read(INBOX_HEADING_KEY) !== 'hidden'
+export function setInboxHeading(shown: boolean) {
+  write(INBOX_HEADING_KEY, shown ? null : 'hidden')
+  emit()
+}
+export function useInboxHeading(): boolean {
+  return useSyncExternalStore(subscribe, getInboxHeading, () => true)
+}

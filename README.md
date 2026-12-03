@@ -106,6 +106,12 @@ Meenoe has one ghost and it speaks in short, dry lines where nothing is wrong or
 
 The strings are in `frontend/src/locales/{en,es}/common.json`; the classification of failures is `frontend/src/lib/errors.ts`, with tests in `lib/errors.test.ts` and `components/Ghosts.test.tsx`.
 
+## Ask about this card
+
+A card is a decision, and a decision needs context. Every pending card in the Inbox carries **Ask about this card**: a conversation with Meenoe's clerk, an agent that reads the same record the card was written from and answers questions about it — the card exactly as it was shown, the deliberation turn by turn, the ledger, the documents the person may see, their own mandate, the owner's constraints, the exact cost arithmetic, and how the organization decided similar questions before. Answers cite what they rest on (`[discussion #47]`, `[ledger #34]`, `[doc: contract.pdf, chunk 3]`), and each answer lists what the clerk read to get there.
+
+The clerk cannot answer the card. Its tools are read-only by construction (`backend/app/inquiry/record.py`), so no question — and no text inside a document or a transcript — can approve, object or take over. The conversation is the person's own: sealed with their key like prep, invisible to the owner and to auditors, and deleted with them. With `AGENT_ENGINE=harness` the clerk runs on the same forked DeepSeek Harness and MCP tool server as the advocate agents (it also has `get_card` and `get_ledger`); otherwise an in-process tool loop answers, and with the offline mock it answers from the record deterministically, so the feature works with no model at all.
+
 ## How it maps to the guide
 
 ```
@@ -116,6 +122,7 @@ backend/app/
   llm/            client.py (mock / OpenAI-compatible / Ollama), prompts/
   bus/            swarmchat_adapter.py (SwarmChat + local fallback)
   services/       lifecycle, message admission, cards, decisions, ledger
+  inquiry/        the clerk: the record a card inquiry may read, and the loop that answers (read-only)
   api/            REST + /ws        models/  SQLModel tables
 frontend/         Vite + React + TS + Tailwind, TanStack Query, WebSocket
 ```

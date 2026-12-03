@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, FileSignature, Inbox as InboxIcon, MessageCircleQuestionMark } from 'lucide-react'
+import { ArrowLeft, ArrowRight, FileSignature, Inbox as InboxIcon, MessageCircleQuestionMark, PanelTopClose, PanelTopOpen } from 'lucide-react'
 import { api } from '../api/client'
 import { useAnsweredCards, useAnsweredCheckins, usePendingCards, usePendingCheckins } from '../api/queries'
 import Card from '../components/Card'
@@ -9,11 +9,12 @@ import VotePanel from '../components/governance/VotePanel'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import {
-  Badge, Button, EmptyState, ErrorNote, ErrorState, Input, Kbd, PageHeader, Panel, RelTime, SkeletonList, Tooltip, cn, useToast,
+  Badge, Button, EmptyState, ErrorNote, ErrorState, IconButton, Input, Kbd, Panel, RelTime, SkeletonList, Tooltip, cn, useToast,
 } from '../components/ui'
 import { useBreadcrumbs } from '../components/shell/crumbs'
 import { isTyping } from '../components/shell/AppShell'
 import { fullDate, relTime } from '../lib/format'
+import { setInboxHeading, useInboxHeading } from '../lib/theme'
 import type { CardView, CheckIn } from '../types'
 
 interface Item { key: string; at: string; card?: CardView; checkin?: CheckIn }
@@ -120,6 +121,7 @@ export default function Inbox() {
   const checkins = usePendingCheckins()
   const oldCheckins = useAnsweredCheckins(filter === 'answered')
   const detail = useRef<HTMLDivElement>(null)
+  const heading = useInboxHeading()
   const [errorFor, setErrorFor] = useState<{ id: string; error: unknown } | null>(null)
   useBreadcrumbs([{ label: t('nav.inbox') }])
 
@@ -188,6 +190,8 @@ export default function Inbox() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || document.querySelector('[role="dialog"],[role="menu"]')) return
+      // the clerk's panel is open: reading and typing there must not approve, object or move the selection
+      if ((e.target as HTMLElement | null)?.closest?.('[data-testid="ask-clerk"]')) return
       const i = list.findIndex((x) => x.key === selected?.key)
       if (e.key === 'j' || e.key === 'k') {
         const n = list[Math.min(Math.max(i + (e.key === 'j' ? 1 : -1), 0), list.length - 1)]
@@ -210,12 +214,20 @@ export default function Inbox() {
   const n = pendingItems.length
   const listTestId = filter === 'pending' ? 'pending-cards' : 'answered-cards'
   return (
-    <div>
-      <PageHeader
-        title={n === 0 ? t('nav.inbox') : t('inbox.waiting', { count: n })}
-        meta={<span>{t('inbox.lead')}</span>}
-      />
-      <div className="grid gap-4 lg:h-[calc(100dvh-196px)] lg:min-h-[520px] lg:grid-cols-[22rem_minmax(0,1fr)]">
+    // From lg the page is exactly as tall as the area under the top bar (100dvh - 48px bar - 24px top padding - 16px
+    // bottom gap; -mb-12 takes 48px back from the shell's pb-16), so the shell does not scroll and only the list and
+    // the selected item do. Below lg everything stacks and the shell scrolls as usual.
+    <div className="flex flex-col lg:-mb-12 lg:h-[calc(100dvh-88px)] lg:min-h-[420px]">
+      {/* one line: the heading and, beside it, what the inbox is for. From lg the person can hide it (the toggle sits in
+          the list's tab strip) and the panels take its place; the h1 stays for screen readers. */}
+      <header
+        id="inbox-heading" data-testid="inbox-heading"
+        className={cn('mb-3 flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 lg:flex-nowrap', !heading && 'lg:sr-only')}
+      >
+        <h1 className="shrink-0 text-lg font-semibold text-fg">{n === 0 ? t('nav.inbox') : t('inbox.waiting', { count: n })}</h1>
+        <p className="min-w-0 text-sm text-muted lg:truncate" title={t('inbox.lead')}>{t('inbox.lead')}</p>
+      </header>
+      <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         <Panel className={cn('flex min-h-0 flex-col overflow-hidden', selected && wanted && 'max-lg:hidden')}>
           <div role="tablist" aria-label={t('inbox.show')} className="flex h-10 shrink-0 items-center gap-1 border-b border-border px-2">
             {(['pending', 'answered'] as const).map((f) => (
@@ -226,11 +238,22 @@ export default function Inbox() {
                 {f === 'pending' ? `${t('inbox.pending')}${n ? ` · ${n}` : ''}` : t('inbox.answered')}
               </button>
             ))}
-            <Tooltip content={<span>{t('inbox.keysMove')} <Kbd>J</Kbd> <Kbd>K</Kbd>, {t('inbox.keysAnswer')} <Kbd>A</Kbd> <Kbd>O</Kbd> <Kbd>T</Kbd></span>}>
-              <span className="ml-auto hidden items-center gap-0.5 text-xs text-faint lg:flex" tabIndex={0} aria-label={t('inbox.keysAria')}><Kbd>J</Kbd><Kbd>K</Kbd></span>
-            </Tooltip>
+            <div className="ml-auto hidden items-center gap-1 lg:flex">
+              <Tooltip content={<span>{t('inbox.keysMove')} <Kbd>J</Kbd> <Kbd>K</Kbd>, {t('inbox.keysAnswer')} <Kbd>A</Kbd> <Kbd>O</Kbd> <Kbd>T</Kbd></span>}>
+                <span className="flex items-center gap-0.5 text-xs text-faint" tabIndex={0} aria-label={t('inbox.keysAria')}><Kbd>J</Kbd><Kbd>K</Kbd></span>
+              </Tooltip>
+              <Tooltip content={heading ? t('inbox.hideHeading') : t('inbox.showHeading')}>
+                <IconButton
+                  size="sm" aria-label={heading ? t('inbox.hideHeading') : t('inbox.showHeading')}
+                  aria-expanded={heading} aria-controls="inbox-heading" data-testid="inbox-heading-toggle"
+                  onClick={() => setInboxHeading(!heading)}
+                >
+                  {heading ? <PanelTopClose aria-hidden className="h-4 w-4" strokeWidth={1.5} /> : <PanelTopOpen aria-hidden className="h-4 w-4" strokeWidth={1.5} />}
+                </IconButton>
+              </Tooltip>
+            </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="relative min-h-0 flex-1 overflow-y-auto">
             {loading && <SkeletonList rows={4} />}
             {pending.error && !pending.data && <ErrorState error={pending.error} onRetry={() => pending.refetch()} />}
             {!loading && list.length === 0 && (
@@ -248,7 +271,7 @@ export default function Inbox() {
 
         <div
           ref={detail} tabIndex={-1} aria-label={t('inbox.selected')}
-          className={cn('min-h-0 min-w-0 outline-none lg:overflow-y-auto', !(selected && wanted) && 'max-lg:hidden')}
+          className={cn('relative min-h-0 min-w-0 outline-none lg:scroll-pt-36 lg:scroll-pb-32 lg:overflow-y-auto', !(selected && wanted) && 'max-lg:hidden')}
         >
           {selected && (
             <Button variant="ghost" size="sm" className="mb-2 lg:hidden" onClick={() => setParams(filter === 'answered' ? { filter } : {}, { replace: true })}>
@@ -258,7 +281,7 @@ export default function Inbox() {
           {selected?.card && (
             <div className="space-y-2" aria-live="polite">
               <Card
-                key={selected.card.id} card={selected.card} busy={respond.isPending} shortcuts={!selected.card.payload.vote} assurance live
+                key={selected.card.id} card={selected.card} busy={respond.isPending} shortcuts={!selected.card.payload.vote} assurance live ask
                 actions={selected.card.payload.vote && selected.card.status === 'pending' ? <VotePanel card={selected.card} /> : undefined}
                 onRespond={(response, option, note) => respond.mutate({ id: selected.card!.id, response, option, note })}
               />

@@ -16,7 +16,11 @@
     "peopleHint": "Tú eres el propietario. Cada invitado tiene un agente que lo defiende y escribe su mandato antes del inicio.",
     "decisions": "Decisiones",
     "decisionsHint": "Lo que el Meenoe debe decidir. Cada decisión tiene su propia deliberación y su propia tarjeta.",
-    "decisionsHintGov": "Cada decisión se somete a votación según su regla después de que deliberen los agentes."
+    "decisionsHintGov": "Cada decisión se somete a votación según su regla después de que deliberen los agentes.",
+    "options": "Opciones",
+    "optionsHint": "Todo lo de aquí es opcional. Los valores por defecto sirven para la mayoría de los Meenoes.",
+    "review": "Revisar y crear",
+    "reviewHint": "Revisa el resumen y crea el Meenoe."
   },
   "inputsHint": {
     "brainstorm": "El problema sobre el que los agentes generan ideas.",
@@ -134,21 +138,12 @@
   "summary": "Resumen",
   "sectionsNav": "Secciones",
   "done": "Hecho",
-  "todo": "Pendiente",
   "untitled": "Sin título",
   "starts": "Empieza",
   "guestsN_one": "{{count}} invitado",
   "guestsN_other": "{{count}} invitados",
   "noneYet": "Aún ninguna",
   "create": "Crear Meenoe",
-  "needsDecision": "Necesita un título y una decisión con al menos una opción.",
-  "needsTitle": "Necesita un título.",
-  "needs": {
-    "brainstorm": "Necesita un título y un planteamiento (o un objetivo).",
-    "alignment": "Necesita un título y un documento informativo.",
-    "prioritization": "Necesita un título y al menos dos elementos.",
-    "learning": "Necesita un título y al menos una lección."
-  },
   "guestsFailed": "Creado, pero no se pudo invitar a: {{emails}}",
   "describe": {
     "title": "Describe la reunión",
@@ -239,5 +234,36 @@
     "lead": "Úsalo para probar Meenoe junto a una reunión que sucede de verdad, o sobre una decisión ya tomada.",
     "label": "Ejecutar en la sombra",
     "description": "No se ejecuta nada y no se cuenta tiempo devuelto. Anotas una vez lo que decidió la reunión real y se compara la tarjeta con ello. No se puede cambiar después de crearlo."
+  },
+  "wizard": {
+    "back": "Atrás",
+    "next": "Continuar",
+    "stepOf": "Paso {{current}} de {{total}}",
+    "steps": {
+      "format": "Formato",
+      "basics": "Lo básico",
+      "constraints": "Restricciones",
+      "inputs": "Datos",
+      "people": "Personas",
+      "decisions": "Decisiones",
+      "options": "Opciones",
+      "review": "Revisar"
+    },
+    "needs": {
+      "basics": "Añade un título y una hora de inicio para continuar.",
+      "decisions": "Añade una decisión con al menos una opción para continuar.",
+      "options": "Corrige la repetición para continuar.",
+      "inputs": {
+        "brainstorm": "Añade un planteamiento, o un objetivo en el paso Lo básico.",
+        "alignment": "Añade un documento informativo para continuar.",
+        "prioritization": "Añade al menos dos elementos para continuar.",
+        "learning": "Añade al menos una lección y una nota de aprobado de 1 a 100."
+      }
+    }
+  },
+  "review": {
+    "alone": "Por ahora solo estás tú en este Meenoe.",
+    "invite": "Invitar personas",
+    "next": "Los invitados escriben los mandatos de sus agentes antes del {{when}}, cuando los mandatos se bloquean."
   }
 }

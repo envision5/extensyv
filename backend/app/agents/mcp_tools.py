@@ -16,7 +16,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .. import tenancy
 from ..db import session_scope
-from ..models import Commitment, Decision, DeliberationMessage, Mandate, Meenoe, User
+from ..models import Card, Commitment, Decision, DeliberationMessage, LedgerEvent, Mandate, Meenoe, User
 from ..orchestrator import constraints
 from ..util import iso
 from .agent_token import AgentScope, verify
@@ -149,6 +149,43 @@ def precedents(query: str, limit: int = 5) -> dict[str, Any]:
     return {"precedents": [f for _, f in found[:max(1, min(limit, 10))]]}
 
 
+def my_card() -> dict[str, Any]:
+    """The card this principal was shown for this decision (the latest iteration), exactly as it was shown."""
+    scope = _scope()
+    with tenancy.as_tenant(scope.org_id), session_scope() as s:
+        _, d = _load(s, scope)
+        cards = s.exec(select(Card).where(Card.decision_id == d.id, Card.user_id == scope.user_id)
+                       .order_by(Card.iteration)).all()
+        if not cards:
+            raise ToolError("no card has been shown to this person for this decision")
+        c = cards[-1]
+        p = c.payload
+        return {"iteration": c.iteration, "card_type": c.card_type, "status": c.status, "shown_at": iso(c.shown_at),
+                "summary": p.get("summary"), "recommendation": p.get("recommendation"),
+                "recommended_option_id": p.get("recommended_option_id"),
+                "strongest_objection": p.get("strongest_objection"), "stakes": p.get("stakes"),
+                "reversible": p.get("reversible"), "options_shown": p.get("options_shown", []),
+                "factions": p.get("factions", []), "no_consensus": p.get("no_consensus"),
+                "response": c.response, "response_option_id": c.response_option_id}
+
+
+def ledger_events(event_type: str | None = None, limit: int = 40) -> dict[str, Any]:
+    """The append-only record of this decision: what was admitted, committed and checked, in order."""
+    scope = _scope()
+    with tenancy.as_tenant(scope.org_id), session_scope() as s:
+        _, d = _load(s, scope)
+        q = select(LedgerEvent).where(LedgerEvent.meenoe_id == d.meenoe_id, LedgerEvent.decision_id == d.id)
+        if event_type:
+            q = q.where(LedgerEvent.event_type == event_type)
+        events = s.exec(q.order_by(LedgerEvent.seq)).all()
+        names = _names(s, {e.actor_id.removeprefix("agent:") for e in events})
+    rows = [{"seq": e.seq, "event_type": e.event_type, "actor": names.get(e.actor_id.removeprefix("agent:"),
+                                                                        e.actor_id),
+             "at": iso(e.created_at), "payload": e.payload} for e in events]
+    return {"count": len(rows), "events": rows[-max(1, min(int(limit or 40), 200)):],
+            "note": "The ledger holds decisions, admissions and checks, not the deliberation."}
+
+
 # ----------------------------------------------------------------------------------------------- MCP server
 def build_server():  # noqa: ANN201
     from mcp.server.mcpserver import MCPServer
@@ -191,6 +228,19 @@ def build_server():  # noqa: ANN201
         "Pass a few keywords, e.g. vendor or contract type."))
     def search_precedents(query: str, limit: int = 5) -> str:
         return as_text(precedents, query, limit)
+
+    @server.tool(name="get_card", description=(
+        "The card your principal was shown for this decision (the latest iteration): the recommendation or the "
+        "split, the options, the strongest objection and what they answered. Read it when you need to know what the "
+        "person actually saw."))
+    def get_card_tool() -> str:
+        return as_text(my_card)
+
+    @server.tool(name="get_ledger", description=(
+        "The decision's append-only ledger events, oldest first: what was admitted, committed and checked, with "
+        "sequence numbers you can cite. Filter by event_type."))
+    def get_ledger_tool(event_type: str | None = None, limit: int = 40) -> str:
+        return as_text(ledger_events, event_type, limit)
 
     from . import tools_formats, tools_integrations, tools_knowledge, tools_people
     for extension in (tools_formats, tools_integrations, tools_knowledge, tools_people):

@@ -12,14 +12,18 @@ async function signIn(page: Page, email: string, returnTo = '/') {
 test('a brainstorm: created in Setup, run by the agents, and its shortlist promoted to a decision', async ({ page }) => {
   await signIn(page, 'alice@acme.example')
   await page.goto('/meenoes/new')
-  // the format picker comes first
+  // the form goes step by step: the format picker comes first
   await page.getByTestId('format-brainstorm').click()
-  await expect(page.getByTestId('cfg-problem')).toBeVisible()
   await page.getByTestId('effort-fast').click()
+  await page.getByTestId('step-next').click()
   await page.getByTestId('title').fill('Onboarding ideas')
+  await page.getByTestId('step-next').click()
+  await expect(page.getByTestId('cfg-problem')).toBeVisible()
   await page.getByTestId('cfg-problem').fill('How do we cut customer onboarding time in half?')
+  await page.getByTestId('step-next').click()
   await page.getByTestId('invite-bob').selectOption('consulted')
   await page.getByTestId('invite-carol').selectOption('consulted')
+  await page.getByTestId('step-review').click()
   await page.getByTestId('create').click()
   await expect(page.getByTestId('meenoe-title')).toHaveText('Onboarding ideas')
 
@@ -42,8 +46,11 @@ test('a guest: invited from the Participants panel during setup and listed as ac
   await signIn(page, 'alice@acme.example')
   await page.goto('/meenoes/new')
   await page.getByTestId('format-status').click()
+  await page.getByTestId('step-basics').click()
   await page.getByTestId('title').fill('Partner sync')
+  await page.getByTestId('step-inputs').click()
   await page.getByTestId('cfg-period').fill('Week 48')
+  await page.getByTestId('step-review').click()
   await page.getByTestId('create').click()
   await expect(page.getByTestId('meenoe-title')).toHaveText('Partner sync')
   await page.getByTestId('invite-guest').click()

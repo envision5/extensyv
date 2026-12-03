@@ -1,6 +1,7 @@
 """Privacy operations: erasure helpers, data export, retention purges."""
 from __future__ import annotations
 
+import json
 import logging
 from datetime import timedelta
 from typing import Any
@@ -44,8 +45,9 @@ def scrub_user_text(s: Session, user_id: str) -> None:
     for so in s.exec(select(Signoff).where(Signoff.user_id == user_id)).all():
         so.note = ""
         s.add(so)
-    from ..models import PrepSession, ReservedEntry  # a person's own list and prep go with them
+    from ..models import CardInquiry, PrepSession, ReservedEntry  # a person's own list, prep and questions go with them
     s.execute(delete(PrepSession).where(PrepSession.user_id == user_id))
+    s.execute(delete(CardInquiry).where(CardInquiry.user_id == user_id))
     s.execute(delete(ReservedEntry).where(ReservedEntry.tier == "personal", ReservedEntry.user_id == user_id))
     _scrub_followups(s, user_id)
 
@@ -111,8 +113,24 @@ def export_user(s: Session, user_id: str) -> dict[str, Any]:
                    "shown_at": iso(c.shown_at)} for c in cards],
         "reserved_entries": reserved_entries,
         "prep_sessions": prep_sessions,
+        "card_inquiries": _inquiries_export(s, user_id),
         "followups": _followups_export(s, user_id),
     }
+
+
+def _inquiries_export(s: Session, user_id: str) -> list[dict[str, Any]]:
+    """The questions a person asked about their cards, and the answers, unsealed for them alone."""
+    from ..models import CardInquiry
+    out = []
+    for r in s.exec(select(CardInquiry).where(CardInquiry.user_id == user_id)).all():
+        raw = crypto.open_sealed(r.transcript_sealed) if r.transcript_sealed else None
+        try:
+            turns = json.loads(raw) if isinstance(raw, str) else []
+        except ValueError:
+            turns = []
+        out.append({"meenoe_id": r.meenoe_id, "card_id": r.card_id, "decision_id": r.decision_id,
+                    "asked_at": iso(r.created_at), "turns": turns})
+    return out
 
 
 def export_ledger(s: Session, meenoe_id: str) -> dict[str, Any]:
@@ -158,10 +176,10 @@ def purge_meenoe(meenoe_id: str, reason: str, actor_id: str = "system") -> dict[
             if ping_ids:
                 s.execute(delete(PingDelivery).where(PingDelivery.ping_id.in_(ping_ids)))
             from ..models import (
-                Course, CourseAttempt, CourseEnrollment, Poll, PollVote, Signature, SignatureRequest,
+                CardInquiry, Course, CourseAttempt, CourseEnrollment, Poll, PollVote, Signature, SignatureRequest,
             )
-            for table in (FlowStep, Flow, PrepSession, Ping, ShadowComparison, PollVote, Poll, CourseAttempt,
-                          CourseEnrollment, Course, Signature, SignatureRequest):  # what the later workstreams keep per Meenoe
+            for table in (FlowStep, Flow, PrepSession, CardInquiry, Ping, ShadowComparison, PollVote, Poll,
+                          CourseAttempt, CourseEnrollment, Course, Signature, SignatureRequest):  # what the later workstreams keep per Meenoe
                 s.execute(delete(table).where(table.meenoe_id == meenoe_id))
             for table in (DeliberationMessage, Card, Commitment, Signoff, Decision, Mandate, LedgerEvent):
                 s.execute(delete(table).where(table.meenoe_id == meenoe_id))

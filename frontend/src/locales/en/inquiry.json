@@ -1,0 +1,32 @@
+{
+  "title": "Ask about this card",
+  "lead": "The clerk reads the card, the deliberation, the ledger and the documents, and answers. It cannot answer the card for you.",
+  "open": "Ask about this card",
+  "hide": "Hide the clerk",
+  "close": "Close",
+  "clear": "Clear",
+  "cleared": "Conversation cleared.",
+  "placeholder": "e.g. What exactly did Bob's agent object to?",
+  "send": "Ask",
+  "hint": "Enter sends · Shift+Enter for a new line",
+  "you": "You",
+  "clerk": "Clerk",
+  "thinking": "Reading the record…",
+  "thinkingFor": "Reading the record… {{s}}s",
+  "read": "Read:",
+  "from": "From:",
+  "empty": "Nothing asked yet. The clerk can read the whole record behind this card.",
+  "suggested": "Try one of these",
+  "private": "This conversation is private to you. Clearing it does not touch the card or the ledger.",
+  "left": "{{n}} of {{max}} questions left",
+  "full": "No questions left for this card — clear the conversation to start again",
+  "suggest": {
+    "split": "Why do the agents disagree?",
+    "objection": "What is the strongest argument against this?",
+    "cost": "What do these terms cost over the whole term?",
+    "blockers": "What is still missing before I can approve?",
+    "checked": "What did the agents check before this card?",
+    "documents": "What do the documents say about these terms?",
+    "precedent": "Has this organization decided anything like this before?"
+  }
+}

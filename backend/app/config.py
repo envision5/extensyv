@@ -130,6 +130,7 @@ class Settings(BaseSettings):
     rate_limit_auth_per_minute: int = 30
     rate_limit_api_per_minute: int = 600
     rate_limit_scim_per_minute: int = 1200
+    rate_limit_inquiry_per_minute: int = 20  # questions to the card clerk, per person per minute (it calls a model)
     max_body_bytes: int = 1_000_000
     metrics_token: str = ""  # bearer token for /metrics; empty = only reachable in development
     docs_enabled: bool | None = None  # OpenAPI UI; default off in production
@@ -184,6 +185,9 @@ class Settings(BaseSettings):
     # effort modes (Meenoe.effort): per-turn harness time limits; "standard" uses harness_timeout_seconds
     harness_timeout_fast_seconds: float = 90.0
     harness_timeout_thorough_seconds: float = 360.0
+    # --- the clerk: the agent a person asks about a card before they answer it (app/inquiry)
+    inquiry_max_steps: int = 5  # record reads per question in the in-process loop (harness agents decide for themselves)
+    inquiry_harness_timeout_seconds: float = 120.0  # one clerk turn on the harness
     # --- meeting formats (services/formats)
     format_decider_weight: float = 2.0  # prioritization: weight of the decider's ranking in the weighted Borda count
     action_reminder_interval_seconds: float = 300.0  # how often the scheduler looks for due / overdue action items

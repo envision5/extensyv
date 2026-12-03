@@ -2,6 +2,8 @@
   "waiting_one": "{{count}} elemento te espera",
   "waiting_other": "{{count}} elementos te esperan",
   "lead": "Solo se te pregunta cuando una decisión te necesita. El silencio significa que los agentes se encargan.",
+  "hideHeading": "Ocultar el encabezado",
+  "showHeading": "Mostrar el encabezado",
   "show": "Mostrar",
   "pending": "Pendientes",
   "answered": "Respondidas",

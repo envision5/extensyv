@@ -2,6 +2,8 @@
   "waiting_one": "{{count}} item waiting for you",
   "waiting_other": "{{count}} items waiting for you",
   "lead": "You are asked only when a decision needs you. Silence means the agents are handling it.",
+  "hideHeading": "Hide the heading",
+  "showHeading": "Show the heading",
   "show": "Show",
   "pending": "Pending",
   "answered": "Answered",

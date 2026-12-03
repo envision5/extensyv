@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import i18n from '../i18n'
 import type {
   ActionItem, CheckIn, LibraryDocument, TrustMe, TrustOrg, TrustPending,
-  AuditEvent, AuthConfig, CardView, ChainCheck, Decision, DecisionInput, DevUser, DirectoryUser, LedgerEvent,
+  AuditEvent, AuthConfig, CardAsk, CardView, ChainCheck, Decision, DecisionInput, DevUser, DirectoryUser, LedgerEvent,
   LlmConfig, LlmConfigInput, MandateInput, Me, Meenoe, MeenoeCreateInput, Member, Message, NewScimToken, NewWebhook, Org,
   OrgRole, OrgSettings, Participant, PreviousMandate, ScimToken, SessionInfo, SystemInfo, Usage, Violation, Authority,
   WebhookDelivery,
@@ -179,6 +179,10 @@ export const api = {
   card: (id: string) => get<CardView>(`/api/cards/${id}`),
   respond: (id: string, response: 'approve' | 'object' | 'takeover', option_id?: string, note?: string) =>
     post<CardView>(`/api/cards/${id}/respond`, { response, option_id, note }),
+  // the clerk: ask the record about this card before answering it (read-only, private to the asker)
+  cardAsk: (id: string) => get<CardAsk>(`/api/cards/${id}/ask`),
+  askClerk: (id: string, message: string) => post<CardAsk>(`/api/cards/${id}/ask`, { message }),
+  clearAsk: (id: string) => del<CardAsk>(`/api/cards/${id}/ask`),
   ledger: (meenoeId?: string) => get<LedgerEvent[]>(meenoeId ? `/api/meenoes/${meenoeId}/ledger` : '/api/ledger'),
   verifyLedger: (meenoeId: string) => get<ChainCheck>(`/api/meenoes/${meenoeId}/ledger/verify`),
   ledgerExportUrl: (meenoeId: string) => `/api/meenoes/${meenoeId}/ledger/export`,

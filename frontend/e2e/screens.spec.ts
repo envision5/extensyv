@@ -125,12 +125,16 @@ for (const theme of THEMES) {
       await shot(page, 'ledger')
 
       await page.goto('/meenoes/new')
-      await expect(page.getByTestId('title')).toBeVisible()
+      await expect(page.getByTestId('format-picker')).toBeVisible()
       await settle(page)
       await shot(page, 'setup')
       await page.getByTestId('format-prioritization').click()
       await settle(page)
       await shot(page, 'setup-format')
+      await page.getByTestId('step-basics').click()
+      await expect(page.getByTestId('title')).toBeVisible()
+      await settle(page)
+      await shot(page, 'setup-basics')
 
       // ---- formats, governance, documents, integrations, insights, guests
       const req = ctx.request

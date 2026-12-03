@@ -16,7 +16,11 @@
     "peopleHint": "You are the owner. Each invitee gets an advocate agent and writes its mandate before the start.",
     "decisions": "Decisions",
     "decisionsHint": "What the Meenoe must decide. Each decision gets its own deliberation and its own card.",
-    "decisionsHintGov": "Each decision is put to a vote under its rule after the agents deliberate."
+    "decisionsHintGov": "Each decision is put to a vote under its rule after the agents deliberate.",
+    "options": "Options",
+    "optionsHint": "Everything here is optional. The defaults suit most Meenoes.",
+    "review": "Review and create",
+    "reviewHint": "Check the summary, then create the Meenoe."
   },
   "inputsHint": {
     "brainstorm": "The problem the agents brainstorm about.",
@@ -134,21 +138,12 @@
   "summary": "Summary",
   "sectionsNav": "Sections",
   "done": "Done",
-  "todo": "To do",
   "untitled": "Untitled",
   "starts": "Starts",
   "guestsN_one": "{{count}} guest",
   "guestsN_other": "{{count}} guests",
   "noneYet": "None yet",
   "create": "Create Meenoe",
-  "needsDecision": "Needs a title and one decision with at least one option.",
-  "needsTitle": "Needs a title.",
-  "needs": {
-    "brainstorm": "Needs a title and a problem statement (or an objective).",
-    "alignment": "Needs a title and a briefing.",
-    "prioritization": "Needs a title and at least two items.",
-    "learning": "Needs a title and at least one lesson."
-  },
   "guestsFailed": "Created, but these guests could not be invited: {{emails}}",
   "describe": {
     "title": "Describe the meeting",
@@ -239,5 +234,36 @@
     "lead": "Use this to try Meenoe next to a meeting that is really happening, or on a decision that was already made.",
     "label": "Run as a shadow",
     "description": "Nothing is acted on and no time is counted as returned. You write down what the real meeting decided, once, and the card is compared with it. This cannot be changed after creating."
+  },
+  "wizard": {
+    "back": "Back",
+    "next": "Continue",
+    "stepOf": "Step {{current}} of {{total}}",
+    "steps": {
+      "format": "Format",
+      "basics": "Basics",
+      "constraints": "Constraints",
+      "inputs": "Inputs",
+      "people": "People",
+      "decisions": "Decisions",
+      "options": "Options",
+      "review": "Review"
+    },
+    "needs": {
+      "basics": "Add a title and a start time to continue.",
+      "decisions": "Add one decision with at least one option to continue.",
+      "options": "Fix the repeat settings to continue.",
+      "inputs": {
+        "brainstorm": "Add a problem statement, or an objective on the Basics step.",
+        "alignment": "Add a briefing to continue.",
+        "prioritization": "Add at least two items to continue.",
+        "learning": "Add at least one lesson, and a pass mark from 1 to 100."
+      }
+    }
+  },
+  "review": {
+    "alone": "Only you are in this Meenoe so far.",
+    "invite": "Invite people",
+    "next": "Invitees write their agents’ mandates before {{when}}, when mandates lock."
   }
 }

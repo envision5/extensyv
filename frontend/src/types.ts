@@ -271,6 +271,33 @@ export interface CardView {
   my_vote?: Vote | null
 }
 
+/** What the clerk read to answer one question (the trace under the answer). */
+export interface ClerkRead {
+  tool: string
+  args: Record<string, unknown>
+  summary: string
+  error: boolean
+}
+
+/** One turn of the private conversation about a card. */
+export interface ClerkMessage {
+  role: 'you' | 'clerk'
+  text: string
+  at: string
+  citations?: string[]
+  read?: ClerkRead[]
+  engine?: string
+}
+
+export interface CardAsk {
+  card_id: string
+  messages: ClerkMessage[]
+  turn_count: number
+  max_turns: number
+  engine?: string
+  seconds?: number
+}
+
 export interface LedgerEvent {
   id: string
   seq: number

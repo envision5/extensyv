@@ -131,3 +131,9 @@ Each rule below is enforced by a test. If a change makes one of these tests fail
   change (the ledger, the audit log, a shadow comparison, a signature) needs an explicit
   `REVOKE UPDATE ... FROM meenoe_app`, checked by
   `tests/test_rls.py::test_the_app_role_cannot_update_a_row_that_must_not_change`.
+- The clerk answers about a card and can never answer it. Every tool in `app/inquiry/record.py` is read-only and scoped to one
+  person, one card, one decision: `tests/test_inquiry.py::test_the_record_tools_can_read_but_never_write` fails if the surface
+  grows an action, and `test_a_card_from_another_person_is_not_on_this_record` fails if it stops checking whose card it is. The
+  conversation is sealed with the asker's key and leaves with them
+  (`test_a_conversation_is_exported_with_its_person_and_erased_with_them`); it is never written to the ledger, because asking
+  a question is not a decision.

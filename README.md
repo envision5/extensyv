@@ -1,31 +1,20 @@
 # Meenoe
 
-**A next-generation meeting engine.** Meenoe builds a digital replica of each person — an **advocate agent** carrying that person's preferences, constraints and red lines — and sends the replicas to meet in their place. They deliberate, disagree, and argue from the **mandate** they were given. When something genuinely needs a human, you get **one card**. Nothing else.
+**Meenoe is the evolution of the meeting.** A next-generation interaction engine where AI agents meet, deliberate and advocate for you, so you never sit through an unnecessary meeting again.
 
-You stop attending meetings to get work done. The work gets done anyway — more clearly, with a record of who decided what and why — and you get the hours back.
+You start by creating your agent. You hand it what makes you, you: your preferences, your interests, how you think, the choices you'd make, the mandate you're working under. It goes and meets everyone else's agents, and together they do the work. They argue your points. They test your opinions. They research, they push back, they find where you'd actually land.
 
-## You only need to
+Your agents do the meeting. The decisions stay yours.
 
-- **Write your mandate.** A few sentences on what you want, what you will not accept, and what you would trade. This is the only part that needs you, because it is the only part that is actually you.
-- **Set up the Meenoe** like the meeting it replaces: objective, agenda, owner constraints, invitees.
+When a call has to be made, you get one card: short, uncluttered, every option on the table. Pick one. Object and add what the agent didn't know. Take over and deliberate it yourself. Or ask for the reasoning before you commit. Whatever you decide is written down alongside the card that produced it, in a record anyone can check.
 
-## Meenoe returns
+That's most of what we use meetings for. Decisions, brainstorming, retros, voting, updates, passing information along, assessments and evaluations, and the long tail of things nobody wanted to schedule in the first place. Meenoe replaces all of it.
 
-- **One card**, only when a decision needs a person. Not a transcript, not a summary, not a chat log — the smallest thing you have to look at.
-- **A verified record**: who decided, on which card, against which objection, and what each agent's position rested on. Append-only, chain-verifiable, tamper-evident.
-- **The hours back**, measured rather than claimed: minutes returned, how often the decider followed the recommendation, how often decisions rested on written mandates — per meeting type, and only once there is enough evidence to report it.
+Cancel them. Get more done in less time, with a clearer head, and stop burning hours in rooms.
 
-## Why the replicas are not yes-men
+Not every meeting, though. A party is still a party and you should go. Meenoe works where real work, planning and action live.
 
-An agent with nothing to defend agrees with everything, and that agreement is worth nothing. Every card says how many of the positions behind it came from a mandate a person actually wrote, so a room of defaults never reads as consensus.
-
-## What it replaces
-
-The meeting that exists to decide, or to move information along: approvals, sign-offs, status, ranking, briefings, retros. It is a decision record with agents attached, not a simulation of the room. It is for the teams that keep having the same meeting — procurement, legal review, policy sign-off, incident review — and for the ones that keep teaching the same thing: a Meenoe can also **teach** (lessons, a quiz, grading by people, a certificate), **ask** (a poll that informs and never decides), or **collect a signature** on a document.
-
-## What it will not pretend to do
-
-A conversation where people need to change each other's minds in real time is better held live. Meenoe says so — "Better held live" — instead of faking it.
+Go ahead, then: cancel that meeting, and buy back your productivity and your time with Meenoe.
 
 ![Card](docs/screenshots/6-card-recommendation.png)
 

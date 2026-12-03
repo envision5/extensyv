@@ -13,7 +13,7 @@ export {
   type ToastTone,
 } from './feedback'
 export {
-  Breadcrumbs, DL, Kbd, PageHeader, Panel, PanelHeader, Progress, Section, Sep, Sparkline, Stat, TABLE, TBODY, TD, TH, THEAD, Wordmark,
+  Breadcrumbs, DL, Kbd, MiniLine, PageHeader, Panel, PanelHeader, Progress, Section, Sep, Sparkline, Stat, TABLE, TBODY, TD, TH, THEAD, Wordmark,
   type Crumb,
 } from './layout'
 export { LinkTabs, Tabs, UrlTabs, type TabItem } from './Tabs'

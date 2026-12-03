@@ -30,6 +30,7 @@
   "profile": "Perfil y cuenta",
   "returnedLabel": "{{hours}} h devueltas este mes, {{last}} h el mes pasado",
   "returnedSeries": "Horas devueltas por mes: {{series}}",
+  "returnedVsLast": "frente al mes pasado",
   "returnedThisMonth": "devueltas este mes",
   "search": "Buscar o ir a…",
   "shortcuts": "Atajos de teclado",

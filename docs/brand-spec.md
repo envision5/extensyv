@@ -121,7 +121,9 @@ Chip labels stay in `fg`. Only the icon carries the tone, so the chip text alway
 - The login page shows a real card rendered by the same component.
 
 **Time returned**
-- The sidebar footer reads "0.5 h returned this month" next to a sparkline of hours returned per month.
+- The sidebar footer reads "6.5 h returned this month" with the change against last month at the right ("+2 h vs last month").
+- Under it is a line chart of hours returned per calendar month, at most six, from the first month with data to the current one. It has a zero baseline, a dashed line at a round top value (both labelled), a month name under every point, and a hover title with the exact hours. The current month's point is larger and solid. A month with no data is plotted at 0, not skipped.
+- The line and its points are neutral (`--fg`). The accent stays reserved for the objection.
 - Admins and auditors get it from `GET /api/trust/org`. Others get it from `GET /api/trust/me` when the server reports it. Otherwise the meter is hidden.
 
 ## States

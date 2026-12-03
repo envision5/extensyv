@@ -65,6 +65,11 @@ export function monthLabel(ym: string): string {
   return new Date(y, (m || 1) - 1, 1).toLocaleDateString(locale(), { month: 'short', year: 'numeric' })
 }
 
+/** "Nov" / "nov": the month alone, for tight axes where `monthLabel` is too wide. */
+export function monthShort(ym: string): string {
+  const [y, m] = ym.split('-').map(Number)
+  return new Date(y, (m || 1) - 1, 1).toLocaleDateString(locale(), { month: 'short' })
+}
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`
 
 export const initials = (name: string) =>

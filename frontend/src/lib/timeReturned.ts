@@ -11,7 +11,11 @@ export interface TimeReturned {
   thisMonth: number
   lastMonth: number | null
   series: number[]
+  /** Calendar months from the first one with data (at most 6 back) to the current one, with 0 for months without a
+   * row. The chart needs real months, otherwise a gap in the data would be drawn as two neighbouring months. */
+  months: { month: string; hours: number }[]
 }
+const MONTHS_SHOWN = 6
 
 export const monthKey = (d: Date): string => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 
@@ -20,10 +24,20 @@ export function timeReturned(trend: MonthPoint[] | undefined, total: number | nu
   if (total == null && !points.length) return null
   const at = (key: string) => points.find((p) => p.month === key)?.hours_returned ?? 0
   const previous = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
+  const current = monthKey(now)
+  const first = points.map((p) => p.month).filter((m) => m <= current).sort()[0]
+  const months: TimeReturned['months'] = []
+  if (first) {
+    for (let back = MONTHS_SHOWN - 1; back >= 0; back--) {
+      const key = monthKey(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1)))
+      if (key >= first) months.push({ month: key, hours: at(key) })
+    }
+  }
   return {
     // with no monthly breakdown at all, the running total is the best figure there is
     thisMonth: points.length ? at(monthKey(now)) : total ?? 0,
     lastMonth: points.length ? at(monthKey(previous)) : null,
     series: points.slice(-6).map((p) => p.hours_returned ?? 0),
+    months,
   }
 }

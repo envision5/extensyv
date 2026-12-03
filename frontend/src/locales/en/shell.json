@@ -30,6 +30,7 @@
   "profile": "Profile and account",
   "returnedLabel": "{{hours}} h returned this month, {{last}} h last month",
   "returnedSeries": "Hours returned by month: {{series}}",
+  "returnedVsLast": "vs last month",
   "returnedThisMonth": "returned this month",
   "search": "Search or jump to…",
   "shortcuts": "Keyboard shortcuts",

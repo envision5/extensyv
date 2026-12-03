@@ -163,6 +163,8 @@ to add"), so a gap in the feed is never ambiguous.
 ## 8. Does it pay for itself?
 
 - [ ] **Home** and the sidebar footer show hours returned this month.
+- [ ] The sidebar card shows a line chart with a month under every point. Hover a point for the month and hours. The
+      change against last month sits at the top right, and the figure matches **Insights**.
 - [ ] **Insights**: results by meeting type. Rates appear only after enough closed decisions, so expect "Not yet
       measured" until you have run several.
 - [ ] **Settings → Audit log** (Dana, the auditor, can read it): every security-relevant action, per organization.

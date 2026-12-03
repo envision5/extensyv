@@ -7,11 +7,11 @@ import {
 import { api, browser, canAuditRole } from '../../api/client'
 import { useInboxCount, useTimeReturned } from '../../api/queries'
 import type { Me } from '../../types'
-import { num } from '../../lib/format'
+import { monthLabel, monthShort, num } from '../../lib/format'
 import { setDensity, setTheme, useDensity, useTheme, type Density, type Theme } from '../../lib/theme'
 import {
   Avatar, Count, Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger,
-  Sparkline, Tooltip, Wordmark, cn, useToast,
+  MiniLine, Tooltip, Wordmark, cn, useToast,
 } from '../ui'
 import { navFor, type NavItem } from './nav'
 import { useTranslation } from 'react-i18next'
@@ -179,9 +179,15 @@ function TimeReturned({ rail }: { rail: boolean }) {
       </Tooltip>
     )
   }
+  const delta = t.lastMonth != null ? Math.round((t.thisMonth - t.lastMonth) * 10) / 10 : null
+  const points = t.months.map((m) => ({
+    key: m.month, label: monthShort(m.month), value: m.hours,
+    title: `${monthLabel(m.month)}: ${num(m.hours, { maximumFractionDigits: 1 })} h`,
+  }))
+  const series = t.months.map((m) => `${monthLabel(m.month)} ${num(m.hours, { maximumFractionDigits: 1 })}`).join(', ')
   return (
     <div className="mx-2 mb-2 rounded-md border border-border bg-panel px-3 py-2.5" data-testid="time-returned">
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-baseline gap-1">
             <span className="text-lg font-semibold text-fg tabular-nums">{hours}</span>
@@ -189,8 +195,16 @@ function TimeReturned({ rail }: { rail: boolean }) {
           </div>
           <div className="text-xs text-muted">{tr('shell.returnedThisMonth')}</div>
         </div>
-        <Sparkline values={t.series} width={64} height={22} className="mb-1 text-muted" label={tr('shell.returnedSeries', { series: t.series.join(', ') })} />
+        {delta != null && (
+          <div className="shrink-0 text-right" data-testid="time-returned-delta">
+            <div className="text-sm font-medium text-fg tabular-nums">{delta > 0 ? '+' : ''}{num(delta, { maximumFractionDigits: 1 })} h</div>
+            <div className="text-[10px] leading-tight text-faint">{tr('shell.returnedVsLast')}</div>
+          </div>
+        )}
       </div>
+      {points.length > 0 && (
+        <MiniLine points={points} className="mt-2" format={(v) => num(v, { maximumFractionDigits: 1 })} label={tr('shell.returnedSeries', { series })} />
+      )}
     </div>
   )
 }

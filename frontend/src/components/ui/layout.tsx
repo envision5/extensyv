@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus } from 'lucide-react'
 import { cn } from './cn'
+import { niceTop } from '../../lib/niceTop'
 
 /* ---------------------------------------------------------------- page header */
 
@@ -183,7 +184,45 @@ export function Sparkline({ values, width = 72, height = 20, className, label }:
   )
 }
 
-/** A thin progress bar with its numbers. */
+/** A small line chart for a short monthly series, in the same viewBox at any width: a zero baseline, a round top tick,
+ * an area under the line, a dot on every point and the last one (the current period) emphasised. Every point has a
+ * hover title. Heights compare honestly because the axis always starts at zero. */
+export function MiniLine({ points, height = 76, className, label, format = (v) => String(v) }: {
+  points: { key: string; label: string; value: number; title?: string }[]; height?: number; className?: string; label?: string
+  format?: (v: number) => string
+}) {
+  if (!points.length) return null
+  const W = 190, padL = 20, padR = 8, padT = 8, padB = 16
+  const innerW = W - padL - padR, innerH = height - padT - padB
+  const top = niceTop(Math.max(...points.map((p) => p.value), 0))
+  const x = (i: number) => (points.length === 1 ? padL + innerW / 2 : padL + (i * innerW) / (points.length - 1))
+  const y = (v: number) => padT + innerH - (Math.min(v, top) / top) * innerH
+  const base = padT + innerH
+  const line = points.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`)
+  const last = points.length - 1
+  return (
+    <svg viewBox={`0 0 ${W} ${height}`} className={cn('h-auto w-full overflow-visible', className)}
+      role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <line x1={padL} x2={W - padR} y1={y(top)} y2={y(top)} stroke="var(--border)" strokeWidth={1} strokeDasharray="2 3" />
+      <line x1={padL} x2={W - padR} y1={base} y2={base} stroke="var(--border)" strokeWidth={1} />
+      <text x={padL - 4} y={y(top) + 3} textAnchor="end" fontSize="9" fill="var(--faint)" className="tabular-nums">{format(top)}</text>
+      <text x={padL - 4} y={base + 3} textAnchor="end" fontSize="9" fill="var(--faint)" className="tabular-nums">0</text>
+      {points.length > 1 && (
+        <>
+          <polygon points={`${x(0).toFixed(1)},${base} ${line.join(' ')} ${x(last).toFixed(1)},${base}`} fill="var(--fg)" opacity={0.08} />
+          <polyline points={line.join(' ')} fill="none" stroke="var(--fg)" strokeOpacity={0.6} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+        </>
+      )}
+      {points.map((p, i) => (
+        <g key={p.key}>
+          <circle cx={x(i)} cy={y(p.value)} r={i === last ? 3 : 2} fill="var(--fg)" opacity={i === last ? 1 : 0.6} />
+          <circle cx={x(i)} cy={y(p.value)} r={8} fill="transparent"><title>{p.title ?? `${p.label}: ${format(p.value)}`}</title></circle>
+          <text x={x(i)} y={height - 3} textAnchor="middle" fontSize="9" fill={i === last ? 'var(--fg)' : 'var(--faint)'}>{p.label}</text>
+        </g>
+      ))}
+    </svg>
+  )
+}/** A thin progress bar with its numbers. */
 export function Progress({ value, total, className }: { value: number; total: number; className?: string }) {
   const pctv = total ? Math.round((value / total) * 100) : 0
   return (

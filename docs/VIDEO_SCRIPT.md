@@ -43,7 +43,7 @@ Activities tab with a poll, a course and a signature, and a ledger with 40-odd e
 | 1:40–2:00 | The **Ledger**: *Chain verified · 46 entries · head ead2…*, then scroll to *Card shown* and *Decision made*. | *And the exact card she saw, in a ledger anyone can verify.* | Press **Verify** if you want the verdict to move; the shot works either way. The entry count depends on the run: the point is the verdict. |
 | 2:00–2:10 | The **Activities** tab: the closed poll (*Price won · 66.7% · 2 votes*), the course (*1 of 2 passed*), the document (*1 of 2 signed*) | *A meeting can also teach, ask, or collect a signature.* | One scroll, no narration. The poll never closes the decision; that is the line on screen. |
 | 2:10–2:30 | An editor: `.kiro/specs/ledger-head-anchoring/requirements.md`, then `.kiro/steering/invariants.md`, then `.kiro/hooks/chain-guard.json` | *Spec-first in Kiro. Steering, hooks, and the spec in the repository.* | Three tabs, five seconds each. The "do not make me hunt for proof" shot. |
-| 2:30–2:38 | The Meenoe overview again | *Meenoe — the record instead of the meeting. github.com/…/meenoe* | End card. No music. |
+| 2:30–2:38 | The Meenoe overview again | *Meenoe — solving meeting burnout with AI. github.com/…/meenoe* | End card. No music. |
 
 ## Recording notes
 

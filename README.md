@@ -1,6 +1,6 @@
 # Meenoe
 
-**A meeting you can replace with its record.** The problem is not that meetings talk — it is how many of them there are: the same people, going round in circles, a deadline nobody keeps. Meenoe runs the meeting without the meeting.
+**Solving meeting burnout with AI.** The problem is not that meetings talk — it is how many of them there are: the same people, going round in circles, a deadline nobody keeps. Meenoe runs the meeting without the meeting. Your agents meet, deliberate and advocate for you from the preferences you set; the work still gets done, and the choices, actions and decisions stay yours.
 
 **What it replaces, and what it does not.** Meenoe replaces the meeting that exists to decide or to move information along: approvals, sign-offs, status, ranking, briefings, retros. It is a decision record with agents attached, not a simulation of the room. A conversation that needs people to change each other's minds in real time is better held live, and Meenoe says so ("Better held live") instead of pretending. What it is built to guarantee is the record: who decided, on which card, against which objection, and what each agent's position rested on. Every card says how many mandates a person actually wrote, because agents with nothing to defend agree easily and that agreement means little. The measured effect (minutes returned, how often the decider followed the recommendation, how often decisions rested on written mandates) is on the Insights screen, per meeting type, and only appears once there is enough evidence to report it.
 

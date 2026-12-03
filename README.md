@@ -29,7 +29,7 @@ Built in **Kiro IDE** for Kiroween 2026. The Kiro features this project used, an
 | **Agent hooks** (`.kiro/hooks/`) | `chain-guard`, `prompt-guard`, `frontend-typecheck` | Three `PostFileSave` hooks that run the fastest test guarding the file that was just saved |
 | **Property-based testing** | `backend/tests/test_chain_heads.py` | Hypothesis: for any chain length and any number of removed events, tampering must be detected |
 
-[docs/KIRO.md](docs/KIRO.md) says what was done with Kiro, session by session, and what was **not** used. Third-party code: SwarmChat (MIT, submodule), a fork of DeepSeek Harness (MIT, patches in `harness/`), SearXNG; optional Twilio, a speech provider and read-only Gmail or Microsoft Graph mail, all called over their APIs and off until configured. License: [MIT](LICENSE).
+[docs/KIRO.md](docs/KIRO.md) says what was done with Kiro, session by session, and what was **not** used. Third-party code: SwarmChat (MIT, submodule), a fork of DeepSeek Harness (MIT, patches in `harness/`), SearXNG; optional Twilio, a speech provider and read-only Gmail or Microsoft Graph mail, all called over their APIs and off until configured. License: [Apache 2.0](LICENSE), with attribution in [NOTICE](NOTICE).
 
 ## Run it
 

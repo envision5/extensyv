@@ -15,7 +15,7 @@ Kiro credit requests close **Tuesday 1 December 2026, 12:00 PM PT**.
 > It also teaches (lessons, a quiz, grading by people, a certificate), asks (a poll that informs and never decides)
 > and collects signatures.
 >
-> MIT.
+> Apache 2.0.
 
 ## Built With
 

@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "meenoe-backend"
 version = "1.0.0"
 description = "Meenoe: async meeting replacement where agents deliberate and humans decide"
+license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.110",

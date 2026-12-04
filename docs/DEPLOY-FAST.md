@@ -166,7 +166,8 @@ apt install -y caddy
 `/etc/caddy/Caddyfile`:
 
 ```
-demo.yourdomain.com {
+app.yourdomain.com {
+    encode zstd gzip
     reverse_proxy 127.0.0.1:8080
 }
 ```
@@ -177,6 +178,43 @@ systemctl reload caddy
 
 Using `https://` in `PUBLIC_URL` also makes `cookie_secure` default to true — it derives from the scheme —
 so the session cookie behaves exactly as it would in production.
+
+#### Apex site plus app subdomain
+
+A marketing site at `extensyv.com` and the demo at `app.extensyv.com` is the better split: the judges get a
+clean URL, and the apex stays free for a landing page.
+
+| Type | Name | Value | Proxy |
+|---|---|---|---|
+| A | `@` | whatever the marketing host gives you | per that host |
+| A | `app` | the droplet's static IP | **DNS-only** (grey cloud) |
+
+Do not point the apex at the droplet unless you serve a site there. And if the domain is on Cloudflare,
+`app` must stay **DNS-only**: Caddy completes an ACME challenge on port 80 and a TLS handshake directly, and
+the orange cloud terminates both before they arrive, so certificate issuance fails with a confusing timeout.
+
+Then repoint the app — **with `sed`, never by re-running `deploy/setup-demo-env.sh`**:
+
+```sh
+sed -i 's|^PUBLIC_URL=.*|PUBLIC_URL=https://app.extensyv.com|' deploy/.env
+sed -i 's|^AUTH_URL=.*|AUTH_URL=https://app.extensyv.com|'    deploy/.env
+sed -i 's|^COOKIE_SECURE=.*|COOKIE_SECURE=true|'              deploy/.env
+docker compose -f docker-compose.prod.yml --env-file deploy/.env up -d --force-recreate api worker web
+```
+
+The generator writes fresh random secrets every run, and `POSTGRES_PASSWORD` is already baked into the
+initialised `postgres-data` volume. A second run leaves the API unable to authenticate to its own database.
+`sed` only touches the URL.
+
+Recreate `web` too, not just `api`: nginx resolves `api` at start-up and caches the address, so a new api
+container behind an old nginx is a permanent 502.
+
+Session cookies need no change for this layout. The name is `__Host-extensyv_session`, and the `__Host-`
+prefix *requires* `Secure`, `Path=/` and **no `Domain` attribute** — so the cookie is host-only for
+`app.extensyv.com` by construction. The app is single-origin (nginx proxies `/api`), so there is nothing to
+share with the apex. The HSTS header the app sends carries `includeSubDomains`, which binds only
+`*.app.extensyv.com` and cannot affect the marketing site.
+
 
 ### 7. Seed a demo account (10 min)
 
@@ -195,6 +233,14 @@ console for mixed-content and WebSocket errors.
 
 ## Traps
 
+- **Never run a `python -m app.cli` command before `migrate` has finished on a fresh database.** Every CLI command
+  calls `init_db()` first, and in development mode `init_db()` builds the schema with
+  `SQLModel.metadata.create_all` instead of Alembic — so the tables exist but there is no `alembic_version` row.
+  The next `alembic upgrade head` believes the database is empty, starts from `0001`, and dies with
+  `relation "audit_events" already exists`. Order on an empty volume: `postgres redis` → `migrate` (confirm exit 0
+  and that `select version_num from alembic_version` returns a revision) → everything else → then seed.
+- **`docker compose down -v` may not wipe the volume.** Check `docker volume ls | grep extensyv` afterwards. A
+  postgres container that reports `Healthy` in under a second was not reinitialised, so the old data is still there.
 - **`swarmchat/` is a submodule** pointing at `github.com/Pranjal2041/swarmchat`, and it is not in
   `docker-compose.prod.yml`. `BUS=auto` uses SwarmChat when reachable and silently falls back to local
   otherwise, so the deployed app works but does not use it. Either add it as a compose service or set

@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Extensyv — your agents do the meeting. The decisions stay yours.</title>
+    <meta name="description" content="Extensyv replaces the meeting that exists only to decide something. Agents deliberate under the mandate you wrote; you get one card when the decision is yours, and a record anyone can check." />
+    <link rel="canonical" href="https://extensyv.com/" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Extensyv" />
+    <meta property="og:title" content="Extensyv — your agents do the meeting. The decisions stay yours." />
+    <meta property="og:description" content="Extensyv replaces the meeting that exists only to decide something. Agents deliberate under the mandate you wrote; you get one card when the decision is yours, and a record anyone can check." />
+    <meta property="og:url" content="https://extensyv.com/" />
+    <meta property="og:image" content="https://extensyv.com/assets/img/card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Extensyv — your agents do the meeting. The decisions stay yours." />
+    <meta name="twitter:description" content="Extensyv replaces the meeting that exists only to decide something. Agents deliberate under the mandate you wrote; you get one card when the decision is yours, and a record anyone can check." />
+    <meta name="twitter:image" content="https://extensyv.com/assets/img/card.png" />
+
+    <!-- The app's mark, rebuilt with the right letter: ink tile, serif E, vermilion full stop. -->
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231A1918'/%3E%3Ctext x='14.5' y='23' font-size='21' text-anchor='middle' fill='%23F4F2EF' font-family='Georgia,serif'%3EE%3C/text%3E%3Ccircle cx='24.5' cy='22' r='2.2' fill='%23C8462B'/%3E%3C/svg%3E"
+    />
+
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/components.css" />
+    <link rel="stylesheet" href="styles/sections.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="announce">
+  <span class="announce__tag">Live</span>
+  <span>The demo is live: an incident already decided, and a <strong>$1.1M renewal waiting for your approval</strong>. No signup.</span>
+  <a class="announce__link" href="https://app.extensyv.com" target="_blank" rel="noopener">Open it &rarr;</a>
+</div>
+    <header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Extensyv home">
+      Extensyv<span class="brand__dot" aria-hidden="true"></span>
+    </a>
+
+    <nav class="nav__group nav__group--links" aria-label="Primary">
+      <a class="nav__link" href="how-it-works.html">How it works</a>
+      <a class="nav__link" href="security.html">Security</a>
+      <a class="nav__link" href="index.html#replace">What it replaces</a>
+      <a class="nav__link" href="index.html#arithmetic">The arithmetic</a>
+    </nav>
+
+    <div class="nav__group nav__group--end">
+      <a class="nav__link" href="https://app.extensyv.com" target="_blank" rel="noopener">Sign in</a>
+      <a class="btn btn--primary btn--sm" href="https://app.extensyv.com" target="_blank" rel="noopener">Cancel a meeting</a>
+      <button class="nav__burger" type="button" aria-expanded="false" aria-controls="nav-drawer" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="nav__drawer" id="nav-drawer" data-open="false">
+    <nav class="nav__drawer-list" aria-label="Mobile">
+      <a href="how-it-works.html">How it works</a>
+      <a href="security.html">Security</a>
+      <a href="index.html#replace">What it replaces</a>
+      <a href="index.html#arithmetic">The arithmetic</a>
+      <a href="https://app.extensyv.com" target="_blank" rel="noopener">Sign in</a>
+    </nav>
+    <div class="cta-row">
+      <a class="btn btn--primary" href="https://app.extensyv.com" target="_blank" rel="noopener">Cancel a meeting</a>
+    </div>
+  </div>
+</header>
+    <main id="main">
+      <!-- ============================================================== hero -->
+<section class="hero">
+  <div class="wrap hero__text">
+    <h1 class="h1 hero__title">Your agents do the meeting.<br />The decisions stay yours.</h1>
+    <p class="deck hero__deck">
+      Extensyv replaces the meeting that exists only to decide something. Agents argue from the mandate you wrote. You
+      get one card when the decision is yours.
+    </p>
+    <div class="cta-row cta-row--center">
+      <a class="btn btn--primary btn--lg" href="https://app.extensyv.com" target="_blank" rel="noopener">Cancel a meeting</a>
+      <a class="btn btn--secondary btn--lg" href="https://app.extensyv.com" target="_blank" rel="noopener">See the five-minute demo</a>
+    </div>
+    <p class="hero__note">Open source &middot; Apache 2.0 &middot; Self-hostable &middot; Single sign-on</p>
+  </div>
+
+  <!-- The week that goes away, with the card already waiting on top of it. -->
+  <div class="stage">
+    <div class="stage__grid">
+    <div class="cal" aria-hidden="true">
+      <div class="cal__days">
+        <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span>
+      </div>
+      <div class="cal__grid">
+        <div class="cal__block cal__block--cut" data-day="1" style="--c: 1; --r: 2; --s: 2">
+          <span class="cal__block-time">9:30</span><span class="cal__block-title">Weekly sync</span>
+        </div>
+        <div class="cal__block cal__block--cut" data-day="1" style="--c: 1; --r: 5; --s: 2">
+          <span class="cal__block-time">11:00</span><span class="cal__block-title">Vendor review</span>
+        </div>
+        <div class="cal__block cal__block--keep" data-day="1" style="--c: 1; --r: 11; --s: 2">
+          <span class="cal__block-time">14:00</span><span class="cal__block-title">1:1 &middot; career</span>
+          <span class="cal__block-tag">stays</span>
+        </div>
+
+        <div class="cal__block cal__block--cut" data-day="2" style="--c: 2; --r: 3; --s: 2">
+          <span class="cal__block-time">10:00</span><span class="cal__block-title">Budget call</span>
+        </div>
+        <div class="cal__block cal__block--keep" data-day="2" style="--c: 2; --r: 9; --s: 2">
+          <span class="cal__block-time">13:00</span><span class="cal__block-title">Design crit</span>
+          <span class="cal__block-tag">stays</span>
+        </div>
+
+        <div class="cal__block cal__block--cut" data-day="3" style="--c: 3; --r: 1; --s: 1">
+          <span class="cal__block-time">9:00</span><span class="cal__block-title">Standup</span>
+        </div>
+        <div class="cal__block cal__block--cut" data-day="3" style="--c: 3; --r: 5; --s: 2">
+          <span class="cal__block-time">11:00</span><span class="cal__block-title">Renewal decision</span>
+        </div>
+        <div class="cal__block cal__block--cut" data-day="3" style="--c: 3; --r: 13; --s: 2">
+          <span class="cal__block-time">15:00</span><span class="cal__block-title">Retro</span>
+        </div>
+
+        <div class="cal__block cal__block--cut" data-day="4" style="--c: 4; --r: 3; --s: 2">
+          <span class="cal__block-time">10:00</span><span class="cal__block-title">Security review</span>
+        </div>
+        <div class="cal__block cal__block--keep" data-day="4" style="--c: 4; --r: 8; --s: 2">
+          <span class="cal__block-time">12:30</span><span class="cal__block-title">Team lunch</span>
+          <span class="cal__block-tag">stays</span>
+        </div>
+
+        <div class="cal__block cal__block--cut" data-day="5" style="--c: 5; --r: 2; --s: 2">
+          <span class="cal__block-time">9:30</span><span class="cal__block-title">Status update</span>
+        </div>
+        <div class="cal__block cal__block--keep" data-day="5" style="--c: 5; --r: 11; --s: 2">
+          <span class="cal__block-time">14:00</span><span class="cal__block-title">Board prep</span>
+          <span class="cal__block-tag">stays</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage__card">
+      <article class="card" aria-label="An Extensyv decision card">
+        <header class="card__head">
+          <span>Decision card &middot; The agents disagree</span>
+          <span class="card__badge">Awaiting you</span>
+        </header>
+        <div class="card__body">
+          <dl class="card__meta">
+            <dt>To</dt>
+            <dd>You, as decider</dd>
+            <dt>From</dt>
+            <dd>The advocate agents &middot; Q4 Vendor Consolidation</dd>
+            <dt>Re</dt>
+            <dd>Logistics consolidation</dd>
+          </dl>
+
+          <h2 class="card__title">The agents are split. You decide.</h2>
+          <p class="card__lead">No consensus. The agents split between the options below, and the choice is yours.</p>
+
+          <div class="card__metrics">
+            <div>
+              <div class="card__metric-label">Agent agreement</div>
+              <div class="card__metric-value">81%</div>
+            </div>
+            <div>
+              <div class="card__metric-label">Stakes</div>
+              <div class="card__metric-value">Medium</div>
+            </div>
+            <div>
+              <div class="card__metric-label">Reversibility</div>
+              <div class="card__metric-value">Hard to reverse</div>
+            </div>
+          </div>
+
+          <p class="card__note"><strong>All 3 agents argued from a mandate their own person wrote.</strong></p>
+
+          <div class="rail">
+            <div class="rail__label">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M2.5 2.5h11v8h-6l-3 3v-3h-2z" />
+              </svg>
+              Strongest objection
+            </div>
+            <p class="rail__text">
+              The 24-month term conflicts with your optionality priority; it locks the budget in past the next review.
+            </p>
+            <p class="rail__meta">Severity 75%</p>
+          </div>
+
+          <div class="opts">
+            <div class="opts__head">
+              <span>Option</span><span>Per year</span><span>Term</span>
+            </div>
+            <div class="opts__row">
+              <span>Consolidate to LogiCo</span><span>$410k</span><span>24 mo</span>
+            </div>
+            <div class="opts__row">
+              <span>Keep two carriers</span><span>$455k</span><span>12 mo</span>
+            </div>
+            <div class="opts__row">
+              <span>Status quo &mdash; three carriers</span><span>$480k</span><span>Monthly</span>
+            </div>
+          </div>
+        </div>
+        <footer class="card__foot">
+          <svg viewBox="0 0 16 16" fill="none" stroke-width="1.5" aria-hidden="true">
+            <path d="M8 1.75 2.75 4v4c0 3 2.25 5.25 5.25 6.25C11 13.25 13.25 11 13.25 8V4z" />
+          </svg>
+          What was checked before this reached you
+        </footer>
+      </article>
+    </div>
+    </div>
+
+    <p class="stage__legend">
+      <span><b>8</b> cancelled</span><i>/</i><span><b>4</b> stay</span><i>/</i><span>a lunch is still a lunch</span>
+    </p>
+  </div>
+</section>
+
+<!-- ========================================================== the problem -->
+<section class="section">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">The problem</p>
+      <h2 class="h2">More than half of all meetings end with no decision and no owner.</h2>
+      <p class="deck">
+        That is not a scheduling problem wearing a scheduling costume. It is a decision problem. And the cost is not the
+        hour in the room: it is the hour before it, the hour after it, and the hour three weeks later when it happens
+        again.
+      </p>
+    </div>
+
+    <div class="triad">
+      <div>
+        <p class="stat__value">72%</p>
+        <p class="stat__label">of meetings are judged ineffective by the people who sat through them.</p>
+        <p class="stat__source">Atlassian, State of Teams</p>
+      </div>
+      <div>
+        <p class="stat__value">77%</p>
+        <p class="stat__label">of workers regularly attend a meeting that ends in a decision to hold another meeting.</p>
+        <p class="stat__source">Atlassian, State of Teams</p>
+      </div>
+      <div>
+        <p class="stat__value">54%</p>
+        <p class="stat__label">leave without knowing what happens next, or who owns it.</p>
+        <p class="stat__source">Atlassian, State of Teams</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="rule" />
+
+<!-- ================================================ why AI has not fixed it -->
+<section class="section">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Four years of AI</p>
+      <h2 class="h2">Four years of AI made the meeting cheaper. It did not remove it.</h2>
+      <p class="deck">
+        The last four years produced more work software than the previous twenty, and the number of meetings went up.
+        Four plain reasons.
+      </p>
+    </div>
+
+    <div class="duo">
+      <div>
+        <h3 class="duo__title">It improved the meeting instead of removing it</h3>
+        <p class="duo__body">
+          A notetaker records the call. A scheduler finds a time faster. An assistant drafts the agenda. Make something
+          cheaper and you get more of it.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">AI made writing cheap, so there is more to read</h3>
+        <p class="duo__body">
+          In a 2025 study of 1,150 US desk workers, 40% had received AI-generated work that looked finished and was not.
+          Each piece took about two hours to put right, at $186 per person per month.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">The bottleneck was never typing speed</h3>
+        <p class="duo__body">
+          Microsoft&rsquo;s 2026 research is blunt: the biggest factor in whether AI helps is not the individual, it is the
+          organisation. A faster assistant inside a broken decision process produces faster confusion.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">A transcript is not a decision</h3>
+        <p class="duo__body">
+          Summaries are good for remembering what was said. They are not a record of what was agreed, and they can be
+          edited afterwards with nobody the wiser. So the meeting is called again.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================= how it works -->
+<section class="section section--paper" id="how">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">How it works</p>
+      <h2 class="h2">Set it up like a meeting. Never attend one.</h2>
+    </div>
+
+    <ol class="steps">
+      <li class="step">
+        <div class="step__text">
+          <span class="step__n">1</span>
+          <h3 class="step__title">Write the mandate</h3>
+          <p class="step__body">
+            You write private instructions for your own agent: what you optimise for, in order, and the red lines it may
+            not cross. Two priorities and one red line is enough. The assistant asks you the questions; you answer in a
+            minute.
+          </p>
+          <ul class="step__list">
+            <li><span><b>Only you and your agent</b> can read it. Everyone else sees that you prepared, and nothing more.</span></li>
+            <li><span><b>Locking seals it.</b> It cannot change during the deliberation.</span></li>
+            <li><span><b>Your agent cannot exceed</b> your authority or the space&rsquo;s constraints.</span></li>
+          </ul>
+        </div>
+        <figure class="window">
+          <div class="window__bar">
+            <span class="window__dots"><span></span><span></span><span></span></span>
+            <span class="window__url">My mandate</span>
+          </div>
+          <img src="assets/img/mandate.png" alt="The mandate screen: priorities in order of importance, red lines, and a Lock mandate button." width="1360" height="900" loading="lazy" />
+        </figure>
+      </li>
+
+      <li class="step step--flip">
+        <div class="step__text">
+          <span class="step__n">2</span>
+          <h3 class="step__title">The agents deliberate</h3>
+          <p class="step__body">
+            At the start time the advocates meet. They reveal sealed positions together, so nobody anchors on anyone.
+            Then evidence, objections, revisions, until they converge or run out of room.
+          </p>
+          <ul class="step__list">
+            <li><span><b>Watch if you want.</b> The Room shows every turn live, including the work each agent did.</span></li>
+            <li><span><b>Guide them mid-run.</b> Post a note and the agents reflect it in the next revision.</span></li>
+            <li><span><b>Freeze an agent</b> if it is arguing a position you no longer hold.</span></li>
+          </ul>
+        </div>
+        <figure class="window">
+          <div class="window__bar">
+            <span class="window__dots"><span></span><span></span><span></span></span>
+            <span class="window__url">Room</span>
+          </div>
+          <img src="assets/img/room.png" alt="The Room: a deliberation with sealed, reveal, evidence, objections and revision rounds, and the options each agent ranks." width="1280" height="800" loading="lazy" />
+        </figure>
+      </li>
+
+      <li class="step">
+        <div class="step__text">
+          <span class="step__n">3</span>
+          <h3 class="step__title">You get one card</h3>
+          <p class="step__body">
+            Only when a decision genuinely needs you. Not a thread, not a transcript, not forty pages before a call. One
+            page: what the agents recommend, what they disagree about, and the strongest argument against.
+          </p>
+          <ul class="step__list">
+            <li><span><b>Pick one.</b> Or object and add what the agent did not know.</span></li>
+            <li><span><b>Take over</b> and deliberate it yourself, then hand it back.</span></li>
+            <li><span><b>Ask for the reasoning</b> before you commit. The clerk cites what it read.</span></li>
+          </ul>
+        </div>
+        <figure class="window">
+          <div class="window__bar">
+            <span class="window__dots"><span></span><span></span><span></span></span>
+            <span class="window__url">Inbox</span>
+          </div>
+          <img src="assets/img/inbox.png" alt="The Inbox with one item waiting: a decision card showing a split, the strongest objection, and every option with its cost." width="1280" height="800" loading="lazy" />
+        </figure>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============================================================ the card -->
+<section class="section" id="card">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">The decision card</p>
+      <h2 class="h2">Short, uncluttered, every option on the table.</h2>
+      <p class="deck">
+        This is the whole interface. If a decision does not fit on this page, it was never a decision &mdash; it was a
+        meeting.
+      </p>
+    </div>
+
+    <div class="anatomy">
+      <article class="card" aria-label="A recommendation card, annotated">
+        <header class="card__head">
+          <span>Decision card &middot; Recommendation &middot; Revision 2</span>
+          <span class="card__badge">Awaiting you</span>
+        </header>
+        <div class="card__body">
+          <dl class="card__meta">
+            <dt>To</dt>
+            <dd><span class="pin pin--float">1</span>You, as decider</dd>
+            <dt>From</dt>
+            <dd>The advocate agents &middot; Q4 Vendor Consolidation</dd>
+            <dt>Re</dt>
+            <dd>Acme renewal</dd>
+          </dl>
+
+          <h3 class="card__title">Approve Renew Acme &mdash; 12 months + exit clause @ $240k/yr.</h3>
+          <p class="card__lead">We recommend Approve</p>
+
+          <div class="card__metrics">
+            <div>
+              <div class="card__metric-label"><span class="pin pin--float">2</span>Agent agreement</div>
+              <div class="card__metric-value">95%</div>
+            </div>
+            <div>
+              <div class="card__metric-label">Stakes</div>
+              <div class="card__metric-value">Medium</div>
+            </div>
+            <div>
+              <div class="card__metric-label">Reversibility</div>
+              <div class="card__metric-value">Reversible</div>
+            </div>
+          </div>
+
+          <p class="card__note">
+            <strong>All 3 agents argued from a mandate their own person wrote.</strong> How alike the agents&rsquo; rankings
+            are. It is not the chance that the option is right.
+          </p>
+
+          <div class="rail">
+            <div class="rail__label">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M2.5 2.5h11v8h-6l-3 3v-3h-2z" />
+              </svg>
+              <span class="pin pin--float">3</span>Strongest objection
+            </div>
+            <p class="rail__text">
+              This is an agent-drafted amendment, not a quote: the counterparty has not agreed to it. If they refuse, the
+              fallbacks are the prior terms (Renew Acme &mdash; 18 months @ $240k/yr) or Switch to Beta Corp &mdash; 12
+              months @ $292.8k/yr, 22% more.
+            </p>
+            <p class="rail__meta">Severity 78%</p>
+          </div>
+
+          <div class="opts">
+            <div class="opts__head">
+              <span><span class="pin pin--float">4</span>Option</span><span>Per year</span><span>Term</span>
+            </div>
+            <div class="opts__row">
+              <span>Renew Acme &mdash; 18 months</span><span>$240k</span><span>18 mo</span>
+            </div>
+            <div class="opts__row">
+              <span>Switch to Beta Corp</span><span>$292.8k</span><span>12 mo</span>
+            </div>
+            <div class="opts__row opts__row--picked">
+              <span>
+                Renew Acme &mdash; 12 months + exit clause
+                <span class="opts__tag">Recommended &middot; Amended</span>
+              </span>
+              <span>$240k</span><span>12 mo</span>
+            </div>
+            <div class="opts__row">
+              <span>
+                Renew Acme &mdash; 12 months + exit clause @ $240k/yr
+                <span class="opts__flag">Above Bob Rivera&rsquo;s $100k escalation threshold</span>
+              </span>
+              <span>$240k</span><span>12 mo</span>
+            </div>
+          </div>
+        </div>
+        <footer class="card__foot">
+          <svg viewBox="0 0 16 16" fill="none" stroke-width="1.5" aria-hidden="true">
+            <path d="M8 1.75 2.75 4v4c0 3 2.25 5.25 5.25 6.25C11 13.25 13.25 11 13.25 8V4z" />
+          </svg>
+          <span class="pin pin--float">5</span>What was checked before this reached you
+        </footer>
+      </article>
+
+      <ol class="anatomy__list">
+        <li class="anatomy__item">
+          <div>
+            <h3 class="anatomy__title">One named decider</h3>
+            <p class="anatomy__body">
+              Authority is per decision. Only your own answer closes it, so nobody can quietly decide on your behalf and
+              nobody can claim later that they assumed it was agreed.
+            </p>
+          </div>
+        </li>
+        <li class="anatomy__item">
+          <div>
+            <h3 class="anatomy__title">Agreement is computed, not asserted</h3>
+            <p class="anatomy__body">
+              95% is how alike the agents&rsquo; rankings are. Convergence also requires every agent to share the same top
+              choice, so two agents who each want a different option can never be called agreed.
+            </p>
+          </div>
+        </li>
+        <li class="anatomy__item">
+          <div>
+            <h3 class="anatomy__title">The objection cannot be removed</h3>
+            <p class="anatomy__body">
+              It comes from a separate station, and the card overwrites whatever the synthesiser wrote with the
+              objector&rsquo;s own text. When the agents genuinely split, the card says so instead of rounding up.
+            </p>
+          </div>
+        </li>
+        <li class="anatomy__item">
+          <div>
+            <h3 class="anatomy__title">Every option, with the money</h3>
+            <p class="anatomy__body">
+              Nothing is hidden behind a recommendation, and an option an agent drafted is marked as amended. If it
+              breaks somebody&rsquo;s red line, the card says which one.
+            </p>
+          </div>
+        </li>
+        <li class="anatomy__item">
+          <div>
+            <h3 class="anatomy__title">What was checked before you saw it</h3>
+            <p class="anatomy__body">
+              Owner constraints are code, not prompt. They are enforced when the decision is created, on every amendment
+              an agent drafts, and again at commit. A refusal is written to the ledger and shown in the room.
+            </p>
+          </div>
+        </li>
+      </ol>
+    </div>
+
+    <div class="objection" style="margin-top: clamp(3rem, 6vw, 5rem)">
+      <div>
+        <p class="eyebrow">Strongest objection</p>
+        <p class="objection__q" style="margin-top: 0.75rem">
+          &ldquo;My agent will agree with me, and I will never hear the counterargument.&rdquo;
+        </p>
+      </div>
+      <div>
+        <p class="objection__a">
+          That is the failure mode of every assistant that works for one person. It is why the objection is not written
+          by the agent that agrees with you. A separate station writes it, from the mandates of the other people in the
+          room, and the card overwrites the synthesiser&rsquo;s version with it. If the agents do not converge, you do not
+          get a softened recommendation &mdash; you get a card that says <em>the agents are split, you decide</em>, with
+          each faction and its strongest argument.
+        </p>
+        <p class="objection__proof">
+          <a class="link" href="https://app.extensyv.com" target="_blank" rel="noopener">
+            Read a split card in the demo <span class="link__arrow" aria-hidden="true">&rarr;</span>
+          </a>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================================================== what it replaces -->
+<section class="section section--paper" id="replace">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">The honest test</p>
+      <h2 class="h2">What it replaces. What it does not.</h2>
+      <p class="deck">
+        Meeting by meeting. Where the answer is no, it says so &mdash; which is the only reason to believe the yes.
+      </p>
+    </div>
+
+    <div class="verdict" role="list">
+      <div class="verdict__row" role="listitem">
+        <p class="verdict__what">Approvals, sign-offs, budget calls</p>
+        <p class="verdict__why"><strong>Yes.</strong> Options, limits enforced in software, one named decider, one page, a permanent record.</p>
+        <span class="chip chip--yes">Replaces</span>
+      </div>
+      <div class="verdict__row" role="listitem">
+        <p class="verdict__what">Status updates, standups, weekly syncs</p>
+        <p class="verdict__why"><strong>Yes.</strong> Agents compile the updates; you read a digest instead of attending.</p>
+        <span class="chip chip--yes">Replaces</span>
+      </div>
+      <div class="verdict__row" role="listitem">
+        <p class="verdict__what">Brainstorms, prioritisation, retros, kickoffs</p>
+        <p class="verdict__why"><strong>Yes</strong>, with a person approving the outcome.</p>
+        <span class="chip chip--yes">Replaces</span>
+      </div>
+      <div class="verdict__row" role="listitem">
+        <p class="verdict__what">Training and certification</p>
+        <p class="verdict__why"><strong>Yes.</strong> Lessons, a quiz, grading by a person, and a certificate anyone can check.</p>
+        <span class="chip chip--yes">Replaces</span>
+      </div>
+      <div class="verdict__row" role="listitem">
+        <p class="verdict__what">Signing a document</p>
+        <p class="verdict__why"><strong>Yes.</strong> Each signer signs the hash of the exact text, and the seal can be checked later. A simple signature, not a qualified one.</p>
+        <span class="chip chip--yes">Replaces</span>
+      </div>
+      <div class="verdict__row" role="listitem">
+        <p class="verdict__what">Negotiating with an outside party</p>
+        <p class="verdict__why"><strong>Partly.</strong> Internal disagreement, yes. A vendor or customer cannot hold authority inside a space, so the last mile is still a call.</p>
+        <span class="chip chip--partly">Partly</span>
+      </div>
+      <div class="verdict__row" role="listitem">
+        <p class="verdict__what">A hard conversation between two people</p>
+        <p class="verdict__why"><strong>No, and it says so.</strong> It prepares the agenda and recommends 15&ndash;30 minutes live.</p>
+        <span class="chip chip--no">Keeps</span>
+      </div>
+      <div class="verdict__row" role="listitem">
+        <p class="verdict__what">A lunch, a party, a relationship</p>
+        <p class="verdict__why"><strong>No.</strong> Never will be. That is the point of them.</p>
+        <span class="chip chip--no">Keeps</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================== the arithmetic -->
+<section class="section" id="arithmetic">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">The arithmetic</p>
+      <h2 class="h2">Do the arithmetic on your own week.</h2>
+      <p class="deck">
+        The assumptions are on the page on purpose. Change them and the number changes.
+      </p>
+    </div>
+
+    <div class="calc" data-calc>
+      <div>
+        <div class="calc__field">
+          <div class="calc__label-row">
+            <label class="calc__label" for="c-meetings">Meetings a week, per person</label>
+            <output class="calc__value" data-out="meetings" for="c-meetings">12</output>
+          </div>
+          <input class="calc__range" id="c-meetings" data-in="meetings" type="range" min="2" max="40" step="1" value="12" />
+          <p class="calc__hint">Twelve is the average for someone in an organisation of under a hundred people, and low for anyone senior.</p>
+        </div>
+
+        <div class="calc__field">
+          <div class="calc__label-row">
+            <label class="calc__label" for="c-minutes">Minutes each</label>
+            <output class="calc__value" data-out="minutes" for="c-minutes">45 min</output>
+          </div>
+          <input class="calc__range" id="c-minutes" data-in="minutes" type="range" min="15" max="120" step="15" value="45" />
+        </div>
+
+        <div class="calc__field">
+          <div class="calc__label-row">
+            <label class="calc__label" for="c-share">Share that exist to decide, approve or pass information along</label>
+            <output class="calc__value" data-out="share" for="c-share">50%</output>
+          </div>
+          <input class="calc__range" id="c-share" data-in="share" type="range" min="10" max="90" step="5" value="50" />
+        </div>
+
+        <div class="calc__field">
+          <div class="calc__label-row">
+            <label class="calc__label" for="c-people">People</label>
+            <output class="calc__value" data-out="people" for="c-people">200</output>
+          </div>
+          <input class="calc__range" id="c-people" data-in="people" type="range" min="10" max="2000" step="10" value="200" />
+        </div>
+      </div>
+
+      <div class="calc__out">
+        <p class="calc__big"><span data-res="hours">180</span> <span class="calc__big-unit">hours</span></p>
+        <p class="calc__big-label">
+          returned per person, every year &mdash; about <strong data-res="weeks">4.5</strong> working weeks back, each of
+          them.
+        </p>
+
+        <dl class="calc__rows">
+          <div class="calc__row">
+            <dt>Meetings that should not need a room</dt>
+            <dd><span data-res="decision">6.0</span> a week</dd>
+          </div>
+          <div class="calc__row">
+            <dt>Hours spent in them</dt>
+            <dd data-res="inRoom">4.5 h</dd>
+          </div>
+          <div class="calc__row calc__row--cost">
+            <dt>Your own time: write the mandate, answer the card</dt>
+            <dd data-res="own">&minus;0.5 h</dd>
+          </div>
+          <div class="calc__row">
+            <dt>Net, per person per week</dt>
+            <dd data-res="net">4.0 h</dd>
+          </div>
+          <div class="calc__row">
+            <dt>Across the organisation, a year</dt>
+            <dd data-res="org">36,000 h</dd>
+          </div>
+          <div class="calc__row">
+            <dt>That is</dt>
+            <dd><span data-res="fte">20</span> full-time people</dd>
+          </div>
+        </dl>
+
+        <p class="calc__assumption">
+          45 working weeks a year, 40 hours a week. Five minutes of your own time per replaced meeting. This is an
+          estimate from the stated assumptions, not a measurement &mdash; which is why you can move every one of them.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ the record -->
+<section class="section section--ink" id="record">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow" style="color: #8f8a82">The record</p>
+      <h2 class="h2">&ldquo;That is not what we agreed&rdquo; becomes a question with an answer.</h2>
+      <p class="deck" style="color: #d9d6d0">
+        Every decision lands in an append-only, hash-chained ledger, together with the exact card the decider was shown.
+        The record is not a by-product of the product. It is the product.
+      </p>
+    </div>
+
+    <figure class="window" style="margin-top: clamp(2rem, 4vw, 3rem)">
+      <div class="window__bar">
+        <span class="window__dots"><span></span><span></span><span></span></span>
+        <span class="window__url">Ledger &middot; Q4 Vendor Consolidation</span>
+      </div>
+      <img src="assets/img/ledger-dark.png" alt="The ledger: 33 entries, chain verified, each row carrying an event type, an actor and a hash." width="1280" height="800" loading="lazy" />
+    </figure>
+
+    <p class="ledger-line" style="margin-top: 1.5rem">
+      <span class="ledger-line__ok">
+        <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5" /></svg>
+        Chain verified
+      </span>
+      <span>33 entries &middot; head 0591&hellip;</span>
+      <span>&middot;</span>
+      <span>Verify recomputes every hash and compares it with the ledger.</span>
+    </p>
+
+    <div class="proof">
+      <div>
+        <h3 class="proof__title" style="color: #ffffff">Only people decide</h3>
+        <p class="proof__body" style="color: #a19c94">Agents recommend. A decision closes on the decider&rsquo;s own answer, and on nothing else.</p>
+      </div>
+      <div>
+        <h3 class="proof__title" style="color: #ffffff">Constraints are code</h3>
+        <p class="proof__body" style="color: #a19c94">&ldquo;Nothing over $50,000 without me&rdquo; is a rule the runtime applies, not a sentence in a prompt a model might ignore.</p>
+      </div>
+      <div>
+        <h3 class="proof__title" style="color: #ffffff">Nothing falls back silently</h3>
+        <p class="proof__body" style="color: #a19c94">An agent that cannot produce valid output abstains, and the room is told. There is no quiet default.</p>
+      </div>
+      <div>
+        <h3 class="proof__title" style="color: #ffffff">Edits are detectable</h3>
+        <p class="proof__body" style="color: #a19c94">The chain refuses updates and deletes. Deleting the newest events is caught too, by a keyed record of each chain&rsquo;s head.</p>
+      </div>
+    </div>
+
+    <div class="rail rail--on-ink" style="margin-top: clamp(2.5rem, 5vw, 4rem); max-width: 46rem">
+      <div class="rail__label">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M2.5 2.5h11v8h-6l-3 3v-3h-2z" />
+        </svg>
+        Strongest objection
+      </div>
+      <p class="rail__text">
+        &ldquo;Nobody will trust a record they cannot check themselves, and nobody has time to check a hash chain.&rdquo;
+      </p>
+      <p class="rail__meta">
+        Fair. So the check is one button, and the thing it proves is narrow and stated: that no entry has been edited,
+        removed or reordered. It does not prove the decision was wise. <a class="link" style="color: #ffffff; border-color: #5b5752" href="security.html">Read exactly what the ledger guarantees &rarr;</a>
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================== for teams -->
+<section class="section">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">For organisations</p>
+      <h2 class="h2">Built for the people who have to sign for it.</h2>
+      <p class="deck">
+        Multi-tenant from the start: organisations with owners, admins, members and auditors, and a security audit log
+        beside the decision ledger.
+      </p>
+    </div>
+
+    <div class="proof">
+      <div>
+        <h3 class="proof__title">Single sign-on and SCIM</h3>
+        <p class="proof__body">Any OpenID Connect provider. The reference stack uses Keycloak Organizations, which federates each customer&rsquo;s own SAML or OIDC identity provider.</p>
+      </div>
+      <div>
+        <h3 class="proof__title">Row-level security</h3>
+        <p class="proof__body">PostgreSQL with Alembic migrations and tenant isolation enforced in the database, not only in the application.</p>
+      </div>
+      <div>
+        <h3 class="proof__title">Erasure, export, retention</h3>
+        <p class="proof__body">A person&rsquo;s own free text is crypto-shredded. Mandates are private to their author; others see authority and lock status only.</p>
+      </div>
+      <div>
+        <h3 class="proof__title">Budgets and self-hosting</h3>
+        <p class="proof__body">Per-organisation model budgets, stateless API and worker replicas, and a compose file you can run yourself.</p>
+      </div>
+    </div>
+
+    <div class="cta-row" style="margin-top: 2.5rem">
+      <a class="btn btn--ghost" href="security.html">Read the security model</a>
+      <a class="btn btn--ghost" href="https://github.com/envision5/extensyv" target="_blank" rel="noopener">Read the source</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= closing -->
+<section class="section section--tight">
+  <div class="wrap">
+    <div class="head head--center">
+      <h2 class="h2">Cancel that meeting.</h2>
+      <p class="deck">
+        Not every meeting. A party is still a party and you should go. Extensyv works where real work, planning and
+        action live.
+      </p>
+      <div class="cta-row cta-row--center" style="margin-top: 2rem">
+        <a class="btn btn--primary btn--lg" href="https://app.extensyv.com" target="_blank" rel="noopener">Cancel a meeting</a>
+        <a class="btn btn--secondary btn--lg" href="how-it-works.html">See how it works</a>
+      </div>
+    </div>
+
+    <blockquote class="closing__quote" style="max-width: 34rem; margin-inline: auto; text-align: center">
+      &ldquo;We shape our tools, and thereafter our tools shape us.&rdquo;
+      <cite>Marshall McLuhan</cite>
+    </blockquote>
+  </div>
+</section>
+    </main>
+    <footer class="footer">
+  <div class="wrap">
+    <div class="footer__grid">
+      <div>
+        <a class="brand" href="index.html">Extensyv<span class="brand__dot" aria-hidden="true"></span></a>
+        <p class="footer__blurb">
+          The evolution of the meeting. Agents deliberate under the mandate you wrote; you get one card when the
+          decision is yours.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="footer__title">Product</h2>
+        <ul class="footer__list">
+          <li><a href="how-it-works.html">How it works</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="index.html#replace">What it replaces</a></li>
+          <li><a href="index.html#arithmetic">The arithmetic</a></li>
+          <li><a href="index.html#record">The record</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="footer__title">See it</h2>
+        <ul class="footer__list">
+          <li><a href="https://app.extensyv.com" target="_blank" rel="noopener">Open the app</a></li>
+          <li><a href="https://app.extensyv.com" target="_blank" rel="noopener">Live demo space</a></li>
+          <li><a href="index.html#card">The decision card</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="footer__title">Source</h2>
+        <ul class="footer__list">
+          <li><a href="https://github.com/envision5/extensyv" target="_blank" rel="noopener">GitHub repository</a></li>
+          <li><a href="https://github.com/envision5/extensyv/blob/main/LICENSE" target="_blank" rel="noopener">Apache 2.0 licence</a></li>
+          <li><a href="https://github.com/envision5/extensyv/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">Security model</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer__bottom">
+      <span>&copy; 2026 Extensyv. A party is still a party.</span>
+      <span>Self-hostable &middot; Single sign-on &middot; Hash-chained decision ledger</span>
+    </div>
+  </div>
+</footer>
+    <script src="scripts/site.js" defer></script>
+  </body>
+</html>

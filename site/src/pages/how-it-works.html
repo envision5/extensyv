@@ -1,0 +1,314 @@
+<!--@title: How an Extensyv space works-->
+<!--@description: Set it up like a meeting, write a private mandate, and let the agents deliberate under a fixed protocol. Here is every round, the convergence rule, and what happens when the agents genuinely disagree.-->
+<!--@nav: how-->
+
+<section class="section" style="padding-top: clamp(3rem, 6vw, 5rem)">
+  <div class="wrap">
+    <div class="head head--center">
+      <p class="eyebrow">How it works</p>
+      <h1 class="h1" style="margin-top: 1rem; font-size: clamp(2.25rem, 4.6vw, 3.75rem)">
+        A space, a protocol, and one card.
+      </h1>
+      <p class="deck" style="max-width: 38rem; margin-inline: auto">
+        An Extensyv space is created the way a meeting is: an objective, an agenda, the owner&rsquo;s constraints, and a
+        list of people. What happens next is not a conversation. It is a fixed protocol with a defined end.
+      </p>
+    </div>
+  </div>
+</section>
+
+<hr class="rule" />
+
+<!-- ================================================================ setup -->
+<section class="section">
+  <div class="wrap">
+    <div class="step" style="align-items: start">
+      <div class="step__text">
+        <span class="step__n">1</span>
+        <h2 class="step__title">Set it up like a meeting</h2>
+        <p class="step__body">
+          You describe the meeting the way you would describe it to a colleague. The assistant drafts the question, the
+          options and the constraints from your words; you read it back and correct it. Nothing is created, and nobody
+          is invited, until you say so.
+        </p>
+        <ul class="step__list">
+          <li><span><b>The question</b> &mdash; one decision, or a governance rule that puts several decisions to a vote.</span></li>
+          <li><span><b>The limits</b> &mdash; amounts, terms, names and approvals, picked up from what you wrote.</span></li>
+          <li><span><b>The people</b> &mdash; who decides, who is consulted, who is only informed.</span></li>
+          <li><span><b>The format</b> &mdash; a decision card, a vote, a fast incident card, or an outcome you approve.</span></li>
+        </ul>
+      </div>
+      <figure class="window">
+        <div class="window__bar">
+          <span class="window__dots"><span></span><span></span><span></span></span>
+          <span class="window__url">New space</span>
+        </div>
+        <img src="assets/img/setup.png" alt="The new-space wizard: describe the meeting in your own words, then choose a format." width="1280" height="800" loading="lazy" />
+        <figcaption class="window__caption">
+          Describe it in a sentence. Amounts, terms and names are picked up from your words.
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ roles -->
+<section class="section section--paper">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Authority</p>
+      <h2 class="h2">Three roles, and only one of them can close a decision.</h2>
+      <p class="deck">
+        Authority is set per decision, not per person. This is the part that makes the record mean something: nobody can
+        decide on somebody else&rsquo;s behalf, and nobody can claim afterwards that they assumed it was agreed.
+      </p>
+    </div>
+
+    <div class="triad">
+      <div>
+        <h3 class="triad__title">Decider</h3>
+        <p class="triad__body">
+          The one person whose own response closes the decision. Their agent synthesises first in the final round, and
+          may draft an amended option for the others to rank.
+        </p>
+      </div>
+      <div>
+        <h3 class="triad__title">Consulted</h3>
+        <p class="triad__body">
+          Their agents argue, object and rank, but cannot amend the options. A consulted agent can block an option on its
+          principal&rsquo;s red line; it cannot rewrite the choice.
+        </p>
+      </div>
+      <div>
+        <h3 class="triad__title">Informed</h3>
+        <p class="triad__body">
+          Their agents stay silent. They are told the outcome. This is where most of the people on a calendar invite
+          actually belong.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================== mandate -->
+<section class="section">
+  <div class="wrap">
+    <div class="step step--flip" style="align-items: start">
+      <div class="step__text">
+        <span class="step__n">2</span>
+        <h2 class="step__title">Everyone writes a mandate</h2>
+        <p class="step__body">
+          Before the space starts, each person writes private instructions for their own agent: what they optimise for,
+          in order, and the red lines it may not cross. Two priorities and one red line is enough. The assistant asks
+          the questions; you can answer in a minute.
+        </p>
+        <p class="step__body">
+          Mandates are private. You see only your own. Everyone else sees that you prepared, what your authority is, and
+          whether you locked it &mdash; nothing more. Locking seals the mandate: it cannot change during the
+          deliberation. At the start time, any mandate still open is locked as it stands and the agent runs on defaults.
+        </p>
+      </div>
+      <figure class="window">
+        <div class="window__bar">
+          <span class="window__dots"><span></span><span></span><span></span></span>
+          <span class="window__url">My mandate</span>
+        </div>
+        <img src="assets/img/mandate.png" alt="The mandate screen with priorities, red lines, and a panel explaining who can see it." width="1360" height="900" loading="lazy" />
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= protocol -->
+<section class="section section--paper" id="protocol">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">The protocol</p>
+      <h2 class="h2">Five rounds. Everyone sees the same thing at the same time.</h2>
+      <p class="deck">
+        The order exists to stop the failure modes of a meeting: anchoring, the loudest voice, and the objection that
+        gets softened on the way to a decision.
+      </p>
+    </div>
+
+    <ol class="steps" style="gap: 0">
+      <li class="notes__item" style="border-top: 1px solid var(--rule)">
+        <p class="notes__q"><span class="pin pin--float">R0</span>Sealed positions</p>
+        <p class="notes__a">
+          Each agent writes its position from its principal&rsquo;s mandate and stores it <strong>hidden</strong>. Nobody
+          reads anyone else&rsquo;s first move, so nobody anchors on it.
+        </p>
+      </li>
+      <li class="notes__item">
+        <p class="notes__q"><span class="pin pin--float">R1</span>Reveal</p>
+        <p class="notes__a">
+          All positions are opened together. One model call serves both rounds, which is why the seal is cheap enough to
+          be the default rather than a feature you switch on.
+        </p>
+      </li>
+      <li class="notes__item">
+        <p class="notes__q"><span class="pin pin--float">R2</span>Evidence</p>
+        <p class="notes__a">
+          Agents research and check: costs, terms, precedents, the documents they are allowed to read. With the full
+          agent engine this is real tool use &mdash; cost arithmetic, constraint checks, precedent search, web search
+          through a private instance &mdash; and the Room shows the work under <strong>Show work</strong>, live.
+        </p>
+      </li>
+      <li class="notes__item">
+        <p class="notes__q"><span class="pin pin--float">R3</span>Objections</p>
+        <p class="notes__a">
+          Each agent attacks the options it does not back, from its principal&rsquo;s priorities. An option that crosses
+          a red line is blocked, not argued with.
+        </p>
+      </li>
+      <li class="notes__item">
+        <p class="notes__q"><span class="pin pin--float">R4</span>Revision</p>
+        <p class="notes__a">
+          The decider&rsquo;s agent synthesises <strong>first</strong> and may draft an amended option, then the others
+          revise and rank it. The order matters: if the others went first, nobody could rank an amendment that does not
+          exist yet.
+        </p>
+      </li>
+    </ol>
+
+    <div class="objection" style="margin-top: clamp(2.5rem, 5vw, 4rem)">
+      <div>
+        <p class="eyebrow">Strongest objection</p>
+        <p class="objection__q" style="margin-top: 0.75rem">&ldquo;Five rounds of agents agreeing with each other is just an expensive way to reach a bland answer.&rdquo;</p>
+      </div>
+      <div>
+        <p class="objection__a">
+          Which is why convergence is a rule, not a mood. The agents count as converged only when their rankings are
+          alike <em>and</em> every one of them shares the same top choice. Two agents who each want a different option
+          can never be rounded up into agreement, however similar their prose looks. When that test fails, you do not get
+          a softened recommendation. You get a card that says the agents are split, shows each faction, and hands the
+          choice to you.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================ card -->
+<section class="section" id="the-card">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">The card</p>
+      <h2 class="h2">You are asked once, and you can do four things.</h2>
+      <p class="deck">
+        A card is a recommendation when the agents converged and a disagreement when they did not. It is never called a
+        recommendation when it is a split.
+      </p>
+    </div>
+
+    <div class="duo">
+      <div>
+        <h3 class="duo__title">Pick one</h3>
+        <p class="duo__body">The decision closes on your own answer. It is written to the ledger next to the exact card you were shown.</p>
+      </div>
+      <div>
+        <h3 class="duo__title">Object, and add what the agent did not know</h3>
+        <p class="duo__body">
+          Your words become a directive. The agents deliberate again, and an amended option drafted from them is
+          checked against the owner&rsquo;s constraints before anyone sees it.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">Take over</h3>
+        <p class="duo__body">
+          Deliberate it yourself, in the Room, with the agents frozen. Then hand it back and let them finish. A person
+          can always outrank the agents.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">Ask about this card</h3>
+        <p class="duo__body">
+          A conversation with the clerk: an agent that reads the same record the card was written from and cites what it
+          rests on. Its tools are read-only by construction, so no question &mdash; and no text inside a document &mdash;
+          can approve, object or take over.
+        </p>
+      </div>
+    </div>
+
+    <figure class="window" style="margin-top: clamp(2.5rem, 5vw, 4rem)">
+      <div class="window__bar">
+        <span class="window__dots"><span></span><span></span><span></span></span>
+        <span class="window__url">Room &middot; Q4 Vendor Consolidation</span>
+      </div>
+      <img src="assets/img/room.png" alt="The Room during a deliberation, with a decision committed and the constraints listed beside it." width="1280" height="800" loading="lazy" />
+      <figcaption class="window__caption">
+        Watch if you want, guide the agents mid-run, or freeze one that is arguing a position you no longer hold.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================= formats -->
+<section class="section section--paper" id="formats">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Beyond decisions</p>
+      <h2 class="h2">The same agents, run for the other things meetings are for.</h2>
+      <p class="deck">
+        Decision formats end in a card. The others end in an outcome a person approves &mdash; because an agent may
+        recommend, but it may not certify, vote or sign.
+      </p>
+    </div>
+
+    <div class="duo">
+      <div>
+        <h3 class="duo__title">Governance</h3>
+        <p class="duo__body">
+          A decision put to a vote: majority, supermajority, unanimous, named approvers, or consent with quorum and veto.
+          Only people vote.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">Incident</h3>
+        <p class="duo__body">A fast card after two rounds, with a short deadline, for when the building is on fire.</p>
+      </div>
+      <div>
+        <h3 class="duo__title">Brainstorm, prioritisation, alignment, retro</h3>
+        <p class="duo__body">
+          The agents run the same protocol and produce a ranked outcome. A person approves it before anything happens.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">Learning</h3>
+        <p class="duo__body">
+          The owner supplies lessons; each learner&rsquo;s agent reads them against that person&rsquo;s mandate and raises
+          questions. Quizzes are graded by people, never by the person who wrote them, and a pass earns a certificate
+          with a seal anyone can check.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">Polls</h3>
+        <p class="duo__body">
+          One choice, several, or yes and no; plurality, majority, unanimous or a share; quorum; open or secret. A poll
+          informs a decision and never closes one. Ties are reported as ties.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">Signatures</h3>
+        <p class="duo__body">
+          A document is sent to named people, in any order or one after another. Each signer signs the hash of the exact
+          text. A simple electronic signature, not a qualified one.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================== closing -->
+<section class="section section--tight">
+  <div class="wrap">
+    <div class="head head--center">
+      <h2 class="h2">Watch one happen.</h2>
+      <p class="deck">The demo space is a real deliberation: three people, three mandates, two decisions, one ledger.</p>
+      <div class="cta-row cta-row--center" style="margin-top: 2rem">
+        <a class="btn btn--primary btn--lg" href="https://app.extensyv.com" target="_blank" rel="noopener">Open the demo space</a>
+        <a class="btn btn--secondary btn--lg" href="security.html">Read the security model</a>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,14 @@
+{
+  "name": "extensyv-site",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Marketing site for Extensyv. Static output in dist/, no runtime dependencies.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs --check",
+    "check": "node build.mjs --check"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

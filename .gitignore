@@ -9,6 +9,8 @@ __pycache__/
 .data/
 node_modules/
 dist/
+# ...except the marketing site's build output: the droplet has no Node, and Caddy serves site/dist as-is.
+!site/dist/
 frontend/test-results/
 frontend/playwright-report/
 *.egg-info/

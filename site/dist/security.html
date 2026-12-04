@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Security — what the Extensyv record guarantees, and what it does not</title>
+    <meta name="description" content="The decision ledger is append-only and hash-chained, with each chain head anchored by a keyed MAC. Here is exactly what that proves, how tenancy and identity work, and the limits of version 1.0, stated plainly." />
+    <link rel="canonical" href="https://extensyv.com/security" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Extensyv" />
+    <meta property="og:title" content="Security — what the Extensyv record guarantees, and what it does not" />
+    <meta property="og:description" content="The decision ledger is append-only and hash-chained, with each chain head anchored by a keyed MAC. Here is exactly what that proves, how tenancy and identity work, and the limits of version 1.0, stated plainly." />
+    <meta property="og:url" content="https://extensyv.com/security" />
+    <meta property="og:image" content="https://extensyv.com/assets/img/card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Security — what the Extensyv record guarantees, and what it does not" />
+    <meta name="twitter:description" content="The decision ledger is append-only and hash-chained, with each chain head anchored by a keyed MAC. Here is exactly what that proves, how tenancy and identity work, and the limits of version 1.0, stated plainly." />
+    <meta name="twitter:image" content="https://extensyv.com/assets/img/card.png" />
+
+    <!-- The app's mark, rebuilt with the right letter: ink tile, serif E, vermilion full stop. -->
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231A1918'/%3E%3Ctext x='14.5' y='23' font-size='21' text-anchor='middle' fill='%23F4F2EF' font-family='Georgia,serif'%3EE%3C/text%3E%3Ccircle cx='24.5' cy='22' r='2.2' fill='%23C8462B'/%3E%3C/svg%3E"
+    />
+
+    <link
+      rel="preload"
+      href="assets/fonts/schibsted-grotesk-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/components.css" />
+    <link rel="stylesheet" href="styles/sections.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="announce">
+  <span class="announce__tag">Live</span>
+  <span>The demo is live: an incident already decided, and a <strong>$1.1M renewal waiting for your approval</strong>. No signup.</span>
+  <a class="announce__link" href="https://app.extensyv.com" target="_blank" rel="noopener">Open it &rarr;</a>
+</div>
+    <header class="nav">
+  <div class="nav__inner">
+    <a class="brand" href="index.html" aria-label="Extensyv home">
+      Extensyv<span class="brand__dot" aria-hidden="true"></span>
+    </a>
+
+    <nav class="nav__group nav__group--links" aria-label="Primary">
+      <a class="nav__link" href="how-it-works.html">How it works</a>
+      <a class="nav__link" href="security.html" aria-current="page">Security</a>
+      <a class="nav__link" href="index.html#replace">What it replaces</a>
+      <a class="nav__link" href="index.html#arithmetic">The arithmetic</a>
+    </nav>
+
+    <div class="nav__group nav__group--end">
+      <a class="nav__link" href="https://app.extensyv.com" target="_blank" rel="noopener">Sign in</a>
+      <a class="btn btn--primary btn--sm" href="https://app.extensyv.com" target="_blank" rel="noopener">Cancel a meeting</a>
+      <button class="nav__burger" type="button" aria-expanded="false" aria-controls="nav-drawer" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="nav__drawer" id="nav-drawer" data-open="false">
+    <nav class="nav__drawer-list" aria-label="Mobile">
+      <a href="how-it-works.html">How it works</a>
+      <a href="security.html">Security</a>
+      <a href="index.html#replace">What it replaces</a>
+      <a href="index.html#arithmetic">The arithmetic</a>
+      <a href="https://app.extensyv.com" target="_blank" rel="noopener">Sign in</a>
+    </nav>
+    <div class="cta-row">
+      <a class="btn btn--primary" href="https://app.extensyv.com" target="_blank" rel="noopener">Cancel a meeting</a>
+    </div>
+  </div>
+</header>
+    <main id="main">
+      <section class="section" style="padding-top: clamp(3rem, 6vw, 5rem)">
+  <div class="wrap">
+    <div class="head head--center">
+      <p class="eyebrow">Security</p>
+      <h1 class="h1" style="margin-top: 1rem; font-size: clamp(2.25rem, 4.6vw, 3.75rem)">
+        What the record guarantees.<br />And what it does not.
+      </h1>
+      <p class="deck" style="max-width: 40rem; margin-inline: auto">
+        A decision record is only worth something if you can say precisely what it proves. So this page says precisely
+        that, including where the answer is &ldquo;less than you would like&rdquo;.
+      </p>
+    </div>
+  </div>
+</section>
+
+<hr class="rule" />
+
+<!-- ============================================================ promises -->
+<section class="section">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Five promises</p>
+      <h2 class="h2">Each one is enforced by something you can read.</h2>
+      <p class="deck">
+        Not by a prompt, and not by a policy document. Anything that would weaken one of these needs an explicit decision
+        from the project owner, not a quiet change.
+      </p>
+    </div>
+
+    <div class="notes">
+      <div class="notes__item">
+        <p class="notes__q">Owner constraints are enforced by code, not by prompt.</p>
+        <p class="notes__a">
+          <code>max_amount</code>, <code>max_term_months</code>, <code>approval_above</code> and
+          <code>required_signoff</code> are checked when a decision is created, on <strong>every amendment an agent
+          drafts</strong> before it is admitted, and again at commit. A rejection is written to the ledger and appears in
+          the room.
+        </p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">Only people decide. Agents recommend.</p>
+        <p class="notes__a">
+          Authority is per decision. Only the decider&rsquo;s own card response &mdash; or their direct decision after a
+          takeover &mdash; closes it. A consulted agent cannot amend the options, and an informed participant&rsquo;s
+          agent stays silent.
+        </p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">The strongest objection is always on the card, and the synthesiser cannot remove it.</p>
+        <p class="notes__a">
+          The card requires an objection from a <strong>separate station</strong>, and the card station overwrites
+          <code>strongest_objection</code> with the objector&rsquo;s text whatever the synthesiser wrote. When the agents
+          do not converge, the runtime sets &ldquo;no consensus&rdquo; regardless of what the model said.
+        </p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">The record cannot be edited, shortened or extended without verify saying so.</p>
+        <p class="notes__a">
+          See the ledger below. This is the one promise with a cryptographic mechanism behind it, so it is also the one
+          we describe most carefully.
+        </p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">When an agent cannot produce valid output, it abstains and the room is told.</p>
+        <p class="notes__a">
+          Each station asks the model for JSON matching a schema, validates it, and retries once with the error. If it
+          still fails, that agent abstains and the room is told. <strong>Nothing falls back to a mock silently.</strong>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================== ledger -->
+<section class="section section--ink" id="ledger">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow" style="color: #8f8a82">The decision ledger</p>
+      <h2 class="h2">Append-only, hash-chained, and anchored at the head.</h2>
+      <p class="deck" style="color: #d9d6d0">
+        Every decision lands in a ledger per space, next to the exact card the decider was shown. The chain is what
+        makes &ldquo;that is not what we agreed&rdquo; a question with an answer.
+      </p>
+    </div>
+
+    <figure class="window" style="margin-top: clamp(2rem, 4vw, 3rem)">
+      <div class="window__bar">
+        <span class="window__dots"><span></span><span></span><span></span></span>
+        <span class="window__url">Ledger</span>
+      </div>
+      <img src="assets/img/ledger-dark.png" alt="The ledger showing 33 entries, chain verified, each row with an event type, an actor, a summary and a hash." width="1280" height="800" loading="lazy" />
+    </figure>
+
+    <div class="duo" style="margin-top: clamp(2.5rem, 5vw, 4rem)">
+      <div>
+        <h3 class="duo__title" style="color: #ffffff">What stops an edit</h3>
+        <p class="duo__body" style="color: #a19c94">
+          Rows are hash-chained, and the ORM refuses updates and deletes. A raw SQL edit or a deleted row is caught by
+          <strong style="color: #d9d6d0">Verify</strong>, which recomputes every hash and compares it with the ledger.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title" style="color: #ffffff">What stops a truncation</h3>
+        <p class="duo__body" style="color: #a19c94">
+          Deleting the newest events leaves a chain that is still self-consistent, so a chain alone cannot catch it. Each
+          chain&rsquo;s length and head hash are therefore recorded with a keyed MAC in the same transaction as every
+          append. Deleting the head record along with them is caught too.
+        </p>
+      </div>
+    </div>
+
+    <div class="rail rail--on-ink" style="margin-top: clamp(2.5rem, 5vw, 4rem); max-width: 46rem">
+      <div class="rail__label">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <path d="M2.5 2.5h11v8h-6l-3 3v-3h-2z" />
+        </svg>
+        Strongest objection
+      </div>
+      <p class="rail__text">&ldquo;A hash chain proves the record was not changed. It does not prove the decision was good, or that the agents were right.&rdquo;</p>
+      <p class="rail__meta">
+        Correct, and worth saying out loud. The ledger proves integrity, not wisdom. Both gaps &mdash; truncation and
+        head deletion &mdash; were found by adversarial review of this project and closed under a written spec with
+        property-based tests: for any chain length and any number of removed events, tampering must be detected.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= tenancy -->
+<section class="section">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Tenancy and identity</p>
+      <h2 class="h2">Multi-tenant from the start, not bolted on.</h2>
+    </div>
+
+    <div class="proof">
+      <div>
+        <h3 class="proof__title">Row-level security</h3>
+        <p class="proof__body">
+          Every tenant table carries an <code>org_id</code> with an RLS policy and grants created in the same migration as
+          the table. On PostgreSQL, isolation is enforced by the database.
+        </p>
+      </div>
+      <div>
+        <h3 class="proof__title">Single sign-on</h3>
+        <p class="proof__body">
+          Any OpenID Connect provider. The reference stack uses Keycloak Organizations, which federates each
+          customer&rsquo;s own SAML or OIDC identity provider. Development sign-in is refused in production.
+        </p>
+      </div>
+      <div>
+        <h3 class="proof__title">SCIM 2.0 provisioning</h3>
+        <p class="proof__body">Joiners, leavers and role changes arrive from your directory rather than from a spreadsheet.</p>
+      </div>
+      <div>
+        <h3 class="proof__title">Two logs, not one</h3>
+        <p class="proof__body">
+          The decision ledger records what was decided. A separate hash-chained security audit log records who looked,
+          who changed what, and who was refused.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= privacy -->
+<section class="section section--paper">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Privacy</p>
+      <h2 class="h2">Your mandate is yours. The clerk&rsquo;s conversation is yours.</h2>
+      <p class="deck">
+        Two things in a space are private to one person, and the design keeps them that way rather than promising it in
+        a policy.
+      </p>
+    </div>
+
+    <div class="duo">
+      <div>
+        <h3 class="duo__title">Mandates</h3>
+        <p class="duo__body">
+          You see only your own mandate&rsquo;s content. Everyone else sees your authority and whether you locked it. An
+          unlocked mandate locks as it stands when the space starts.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">Ask about this card</h3>
+        <p class="duo__body">
+          The clerk&rsquo;s tools are read-only by construction, so no question &mdash; and no text inside a document or a
+          transcript &mdash; can approve, object or take over. The conversation is sealed with your key, invisible to the
+          space owner and to auditors, and deleted with you.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">Erasure, export, retention</h3>
+        <p class="duo__body">
+          A person&rsquo;s own free text is crypto-shredded on erasure. What they decided stays in the ledger, because a
+          decision record that can be rewritten is not a decision record.
+        </p>
+      </div>
+      <div>
+        <h3 class="duo__title">Guests</h3>
+        <p class="duo__body">
+          A guest is limited to the spaces they hold a live grant for, and can never be a decider, an approver or a veto
+          holder. An outside party cannot hold authority inside a space.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================== limits -->
+<section class="section" id="limits">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Limits of 1.0</p>
+      <h2 class="h2">What this version does not do.</h2>
+      <p class="deck">
+        Written down because a security page that only lists strengths is not a security page. Each of these is a
+        deliberate boundary, not an oversight.
+      </p>
+    </div>
+
+    <div class="notes">
+      <div class="notes__item">
+        <p class="notes__q">Isolation on SQLite is application-level only</p>
+        <p class="notes__a">Row-level security protects tenant data on PostgreSQL. On SQLite, which is used for development and tests, isolation is the application check alone.</p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">Key-encryption keys come from configuration</p>
+        <p class="notes__a">There is no cloud KMS integration in this release. Keys are supplied by configuration, so key management is your deployment&rsquo;s job.</p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">Erased people leave readable decisions behind</p>
+        <p class="notes__a">Decision content written by agents, and option details, stay readable in ledgers after a person is erased. Only that person&rsquo;s own free text is crypto-shredded.</p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">Nobody is certified by software alone</p>
+        <p class="notes__a">Written answers are graded by people; a model may only suggest points. A signature here is a simple electronic signature, not a qualified one. Courses are text lessons: no video or file hosting.</p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">Agents are not auto-calibrated from trust ratings</p>
+        <p class="notes__a">People rate how well their agent represented them, and agents read their own track record. There is no automatic adjustment of an agent from those ratings.</p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">Documents are searched by keyword, not embeddings</p>
+        <p class="notes__a">Uploaded documents are indexed by keyword. Agents can ask their person a question mid-run; a late answer arrives as a directive in the next round.</p>
+      </div>
+      <div class="notes__item">
+        <p class="notes__q">Integrations are tested against fakes, not live accounts</p>
+        <p class="notes__a">Calendar, chat, tracker and file integrations are implemented and tested against fake providers. They have not been exercised against live Google, Microsoft, Slack or tracker accounts.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================================================== disclosure -->
+<section class="section section--tight">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Third-party code</p>
+      <h2 class="h3">Disclosed, not buried.</h2>
+    </div>
+    <p class="lead" style="max-width: 46rem; margin-top: 1rem">
+      Extensyv is Apache 2.0 and builds on SwarmChat (MIT, a git submodule), a fork of the DeepSeek Harness (MIT, with
+      the patches kept as the source of truth) and SearXNG for private search. Optional Twilio, a speech provider and
+      read-only Gmail or Microsoft Graph mail are called over their APIs and are off until configured.
+    </p>
+    <div class="cta-row" style="margin-top: 2rem">
+      <a class="btn btn--ghost" href="https://github.com/envision5/extensyv" target="_blank" rel="noopener">Read the source</a>
+      <a class="btn btn--ghost" href="https://github.com/envision5/extensyv/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">Full security document</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================= closing -->
+<section class="section section--tight">
+  <div class="wrap">
+    <div class="head head--center">
+      <h2 class="h2">Check it yourself.</h2>
+      <p class="deck">Run a deliberation, make a decision, then press Verify chain. Or run the whole thing on your own infrastructure.</p>
+      <div class="cta-row cta-row--center" style="margin-top: 2rem">
+        <a class="btn btn--primary btn--lg" href="https://app.extensyv.com" target="_blank" rel="noopener">Open the demo space</a>
+        <a class="btn btn--secondary btn--lg" href="how-it-works.html">See how a space works</a>
+      </div>
+    </div>
+  </div>
+</section>
+    </main>
+    <footer class="footer">
+  <div class="wrap">
+    <div class="footer__grid">
+      <div>
+        <a class="brand" href="index.html">Extensyv<span class="brand__dot" aria-hidden="true"></span></a>
+        <p class="footer__blurb">
+          The evolution of the meeting. Agents deliberate under the mandate you wrote; you get one card when the
+          decision is yours.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="footer__title">Product</h2>
+        <ul class="footer__list">
+          <li><a href="how-it-works.html">How it works</a></li>
+          <li><a href="security.html">Security</a></li>
+          <li><a href="index.html#replace">What it replaces</a></li>
+          <li><a href="index.html#arithmetic">The arithmetic</a></li>
+          <li><a href="index.html#record">The record</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="footer__title">See it</h2>
+        <ul class="footer__list">
+          <li><a href="https://app.extensyv.com" target="_blank" rel="noopener">Open the app</a></li>
+          <li><a href="https://app.extensyv.com" target="_blank" rel="noopener">Live demo space</a></li>
+          <li><a href="index.html#card">The decision card</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="footer__title">Source</h2>
+        <ul class="footer__list">
+          <li><a href="https://github.com/envision5/extensyv" target="_blank" rel="noopener">GitHub repository</a></li>
+          <li><a href="https://github.com/envision5/extensyv/blob/main/LICENSE" target="_blank" rel="noopener">Apache 2.0 licence</a></li>
+          <li><a href="https://github.com/envision5/extensyv/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">Security model</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer__bottom">
+      <span>&copy; 2026 Extensyv. A party is still a party.</span>
+      <span>Self-hostable &middot; Single sign-on &middot; Hash-chained decision ledger</span>
+    </div>
+  </div>
+</footer>
+    <script src="scripts/site.js" defer></script>
+  </body>
+</html>

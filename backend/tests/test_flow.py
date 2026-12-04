@@ -79,7 +79,12 @@ def test_takeover_directive_handback_then_object_then_approve(client, demo):
     assert rec["amended"] is True and rec["term_months"] == 12 and rec["exit_clause"] is True  # reflects the directive
     assert "amendment" in p["strongest_objection"].lower()  # adversarial: names what is NOT yet true
     assert p["escalations"] and p["escalations"][0]["user_id"] == "bob"
-    assert [a["id"] for a in p["options"]] == ["approve", "object", "takeover"]
+    # The recommended option leads, every option is approvable (the decider may overrule the room), and the two
+    # non-approval actions close the list.
+    kinds = [a["id"] for a in p["options"]]
+    assert kinds == ["approve"] * (len(kinds) - 2) + ["object", "takeover"]
+    assert p["options"][0]["option_id"] == p["recommended_option_id"]
+    assert {a["option_id"] for a in p["options"] if a["id"] == "approve"} == {o["id"] for o in p["options_shown"]}
 
     # Alice cannot approve yet: legal sign-off is a constraint, enforced by the runtime.
     blocked = client.post(f"/api/cards/{second['id']}/respond", headers=h("alice"), json={"response": "approve"})

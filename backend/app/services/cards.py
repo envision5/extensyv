@@ -58,8 +58,11 @@ async def create_card(rt: "Runtime", decision_id: str, conv: ConvergenceOutput) 
 
     options_shown = [o.model_dump(exclude_none=True) for o in ctx.options]
     if kind == "recommendation":
-        actions = [{"id": "approve", "label": f"Approve {leader.label}", "option_id": leader_id},
-                   OBJECT_ACTION, TAKEOVER_ACTION]
+        # The agents converged on one option, but the decider may disagree. They get every option, recommended
+        # first, so "no, do the other thing" is a click and not a dead end.
+        actions = [{"id": "approve", "label": f"Approve {leader.label}", "option_id": leader_id}]
+        actions += [{"id": "approve", "label": o.label, "option_id": o.id} for o in ctx.options if o.id != leader_id]
+        actions += [OBJECT_ACTION, TAKEOVER_ACTION]
     else:
         actions = [{"id": "approve", "label": f"Go with {ctx.label(f.option_id)}", "option_id": f.option_id}
                    for f in conv.factions] or [{"id": "approve", "label": f"Go with {leader.label}", "option_id": leader_id}]

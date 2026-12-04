@@ -474,3 +474,42 @@ def test_the_demo_payloads_constraints_are_satisfiable(client, demo):
     """Regression: approval_above -> the owner, and required_signoff -> legal (Carol) must both still lock."""
     r = client.post(f"/api/extensyvs/{demo['id']}/lock", headers=h("alice"))
     assert r.status_code == 200, r.text
+
+
+def test_a_signoff_blocker_names_the_person_who_can_clear_it(client, demo):
+    """'Waiting for legal sign-off' leaves the decider with nothing to do. It has to name Carol."""
+    from app.db import session_scope
+    from app.models import Decision, Extensyv
+    from app.services import decisions as decisions_svc
+
+    lock_everyone_and_start(client, demo["id"])
+    did = demo["decisions"]["Acme renewal"]["id"]
+    with session_scope() as s:
+        d = s.get(Decision, did)
+        option = d.options[0]
+        violations = decisions_svc.commit_blockers(s, d, option, "alice")
+    reasons = [v.reason for v in violations if v.kind == "required_signoff"]
+    assert reasons and "legal" in reasons[0] and "Carol Okafor" in reasons[0]
+
+
+def test_a_recommendation_lets_the_decider_approve_any_option(client, people):
+    """The agents converge on one option; the decider may still disagree. Every option has to be approvable."""
+    # Identical mandates, so the room genuinely converges and the card is a recommendation rather than a split.
+    same = {"preferences": {"priorities": ["cost", "speed"], "red_lines": [], "notes": "Cheapest that ships."},
+            "rules": [], "escalation_thresholds": {}}
+    when = datetime.now(timezone.utc) + timedelta(hours=1)
+    payload = extensyv_payload(when, with_decisions=False)
+    mid = client.post("/api/extensyvs", json=payload, headers=h("alice")).json()["id"]
+    for uid in VOTERS:
+        assert client.put(f"/api/extensyvs/{mid}/mandates/me", json=same, headers=h(uid)).status_code == 200
+    options = OPTIONS + [{"id": "c", "label": "Plan C", "detail": "Renegotiate in place.", "amount": 50000,
+                          "term_months": 24, "exit_clause": False}]
+    body = {"title": "Vendor choice", "decision_type": "approval", "decider_id": "alice", "options": options}
+    did = client.post(f"/api/extensyvs/{mid}/decisions", json=body, headers=h("alice")).json()["id"]
+    lock_everyone_and_start(client, mid)
+    card = wait_card(client, "alice", did)
+    assert card["card_type"] == "recommendation"
+    offered = [o["option_id"] for o in card["payload"]["options"] if o["id"] == "approve"]
+    assert set(offered) == {"a", "b", "c"}, f"only {offered} approvable"
+    # and the room's answer still leads, so the recommendation does not lose its place
+    assert offered[0] == card["payload"]["recommended_option_id"]

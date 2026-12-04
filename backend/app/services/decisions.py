@@ -152,11 +152,17 @@ async def judge_option(rt: "Runtime", decision_id: str, option: dict) -> list[co
 
 def commit_blockers(s: Session, decision: Decision, option: dict, actor_id: str,
                     endorsed_by: set[str] | None = None) -> list[constraints.Violation]:
+    from . import orgs
+
     extensyv = s.get(Extensyv, decision.extensyv_id)
+    cons = constraints.parse(extensyv.constraints)
+    # Who could still sign, so the blocker says "from Carol Okafor" and not just "legal".
+    holders = {c.params["role"]: [u.name for u in orgs.role_holders(s, extensyv.org_id, c.params["role"])]
+               for c in cons if c.kind == "required_signoff"}
     return constraints.check_commit(
-        constraints.parse(extensyv.constraints), decision_type=decision.decision_type, option=option,
+        cons, decision_type=decision.decision_type, option=option,
         actor_id=actor_id, owner_id=extensyv.owner_id, signoff_roles=signoff_roles(s, decision.id),
-        endorsed_by=endorsed_by) + cached_rule_violations(s, decision, option)
+        endorsed_by=endorsed_by, role_holders=holders) + cached_rule_violations(s, decision, option)
 
 
 async def commit(rt: "Runtime", *, decision_id: str, user_id: str, option_id: str, note: str | None = None,

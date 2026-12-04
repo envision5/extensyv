@@ -173,10 +173,13 @@ def check_commit(
     owner_id: str,
     signoff_roles: set[str],
     endorsed_by: set[str] | None = None,
+    role_holders: dict[str, list[str]] | None = None,
 ) -> list[Violation]:
     """Commit time: caps, approval rights and required sign-offs. Empty list means the commit may proceed.
     `endorsed_by`: for decisions closed by a vote, the people who voted for `option`; an approver among them
-    satisfies `approval_above`. Qualitative `rule` constraints are judged separately (`judge_rules`)."""
+    satisfies `approval_above`. `role_holders` maps a functional role to the people who hold it, so a sign-off
+    blocker can name who has to act instead of only the role. Qualitative `rule` constraints are judged
+    separately (`judge_rules`)."""
     out = check_option(constraints, option)
     amount = _num(option, "amount")
     for c in constraints:
@@ -188,8 +191,12 @@ def check_commit(
         if c.kind == "required_signoff":
             applies = c.params.get("applies_to")
             if (not applies or decision_type in applies) and c.params["role"] not in signoff_roles:
+                role = c.params["role"]
+                who = (role_holders or {}).get(role) or []
+                # "Waiting for legal sign-off" tells the decider nothing they can act on. Name the person.
+                by = f" from {' or '.join(who)}" if who else ""
                 out.append(Violation(constraint_id=c.id, kind=c.kind, label=c.label,
-                                     reason=f"Waiting for {c.params['role']} sign-off"))
+                                     reason=f"Waiting for {role} sign-off{by}"))
     return out
 
 

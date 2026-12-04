@@ -130,6 +130,13 @@ def functional_roles(s: Session, org_id: str, user_id: str) -> list[str]:
     return list(m.functional_roles) if m and m.status == "active" else []
 
 
+def role_holders(s: Session, org_id: str, role: str) -> list[User]:
+    """The active members who hold a functional role. Used to name a sign-off blocker's owner."""
+    rows = s.exec(select(Membership, User).where(Membership.org_id == org_id, Membership.status == "active",
+                                                 Membership.user_id == User.id)).all()
+    return [u for m, u in rows if role in (m.functional_roles or [])]
+
+
 def active_memberships(s: Session, user_id: str) -> list[tuple[Membership, Organization]]:
     rows = s.exec(select(Membership, Organization).where(
         Membership.user_id == user_id, Membership.status == "active", Membership.org_id == Organization.id,

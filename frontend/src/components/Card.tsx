@@ -84,7 +84,10 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
   const approveActions = p.options.filter((o) => o.id === 'approve')
     .sort((a, b) => Number(!isSplit && b.option_id === p.recommended_option_id) - Number(!isSplit && a.option_id === p.recommended_option_id))
   const many = approveActions.length > 2
-  const shownActions = many ? approveActions.slice(0, 2) : approveActions
+  // A recommendation leads with one button -- the option the agents converged on -- and keeps the alternatives in
+  // the drop-down, so disagreeing with the room costs one click without the room's answer losing its place. A
+  // split has no answer to protect, so its factions sit side by side.
+  const shownActions = isSplit ? (many ? approveActions.slice(0, 2) : approveActions) : approveActions.slice(0, 1)
   const multi = shownActions.length > 1
   const approveLabel = (a: { label: string }) => (isSplit ? a.label : t('card.approve', { label: a.label.replace(/^Approve /, '') }))
   const blockersFor = (optionId?: string) => (optionId ? card.blockers[optionId] ?? [] : [])
@@ -277,7 +280,7 @@ export default function Card({ card, onRespond, busy, readOnly, shortcuts, to, a
                   )
                 })}
                 </div>
-                {many && (
+                {approveActions.length > shownActions.length && (
                   <OptionsMenu
                     disabled={busy} onPick={(id) => onRespond!('approve', id)}
                     options={approveActions.map((a) => ({

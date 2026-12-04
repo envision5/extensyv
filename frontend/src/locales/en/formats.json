@@ -294,5 +294,16 @@
     "results": "Results",
     "summary": "{{passed}} passed · {{failed}} not passed · {{expired}} ran out of time · {{awaiting}} waiting for a grade",
     "noQuestions": "The agents had no questions about the lessons."
+  },
+  "record": {
+    "title": "What this space produced",
+    "decided": "Decided",
+    "pending": "Not decided yet",
+    "pendingBody": "The agents are still working, or the decision is waiting on someone.",
+    "signoffs": "Signed off by",
+    "minutes": "Minutes",
+    "document": "Written resolution",
+    "noDecisions": "This space has no decisions",
+    "noDecisionsBody": "It was created without a decision to make."
   }
 }

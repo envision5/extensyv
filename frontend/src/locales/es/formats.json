@@ -294,5 +294,16 @@
     "results": "Resultados",
     "summary": "{{passed}} aprobaron · {{failed}} no aprobaron · {{expired}} se quedaron sin tiempo · {{awaiting}} esperan calificación",
     "noQuestions": "Los agentes no tuvieron preguntas sobre las lecciones."
+  },
+  "record": {
+    "title": "Lo que produjo este espacio",
+    "decided": "Decidido",
+    "pending": "Aún sin decidir",
+    "pendingBody": "Los agentes siguen trabajando, o la decisión espera a alguien.",
+    "signoffs": "Firmado por",
+    "minutes": "Acta",
+    "document": "Resolución escrita",
+    "noDecisions": "Este espacio no tiene decisiones",
+    "noDecisionsBody": "Se creó sin ninguna decisión que tomar."
   }
 }

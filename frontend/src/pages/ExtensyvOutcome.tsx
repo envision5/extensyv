@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
-import { CircleCheck, CircleX, Hourglass, LoaderCircle, RotateCcw } from 'lucide-react'
+import { CircleCheck, CircleX, FileText, Hourglass, LoaderCircle, RotateCcw } from 'lucide-react'
 import { api, useMyId } from '../api/client'
 import { usePollWhenOffline } from '../api/live'
 import { ActionItemsTable } from '../components/actions/ActionItems'
 import FormatStateChip from '../components/formats/FormatStateChip'
 import { OutcomeBody, type OutcomeCtx } from '../components/formats/Outcome'
 import UpdateComposer from '../components/formats/UpdateComposer'
+import ExportPreview from '../components/governance/ExportPreview'
+import type { Decision } from '../types'
 import {
   Button, ButtonLink, Dialog, EmptyState, ErrorNote, ErrorState, Field, Panel, PanelHeader, RelTime, Skeleton, SkeletonGroup, Textarea,
   useToast,
@@ -43,6 +45,69 @@ function ApproveButton({ extensyvId }: { extensyvId: string }) {
   )
 }
 
+/** What a decision-format space produced, for the people who took part.
+ *
+ * A decision, governance or incident space has no format outcome: its artifact is the decision itself. The tab used
+ * to say only "each decision gets its own card in the Inbox", which told a participant nothing once the space closed
+ * and the card was gone. This is the record instead: what was decided, on what tally, who signed it off, and the two
+ * documents a person needs afterwards -- the minutes and, once it is decided, the written resolution.
+ */
+export function DecisionRecord({ extensyvId }: { extensyvId: string }) {
+  const { t } = useTranslation()
+  const q = useQuery({ queryKey: ['decisions', extensyvId], queryFn: () => api.decisions(extensyvId) })
+  const [preview, setPreview] = useState<{ title: string; htmlUrl: string; pdfUrl: string } | null>(null)
+
+  if (q.isPending) {
+    return <SkeletonGroup className="space-y-3"><Skeleton className="h-6 w-56" /><Skeleton className="h-32 w-full rounded-lg" /></SkeletonGroup>
+  }
+  if (q.error) return <Panel><ErrorState error={q.error} onRetry={() => q.refetch()} /></Panel>
+  const decisions: Decision[] = q.data ?? []
+  if (decisions.length === 0) {
+    return <Panel><EmptyState title={t('formats.record.noDecisions')}>{t('formats.record.noDecisionsBody')}</EmptyState></Panel>
+  }
+  const optionLabel = (d: Decision, id: string | null) =>
+    (id && d.options.find((o) => o.id === id)?.label) || id || ''
+
+  return (
+    <div className="space-y-6" data-testid="decision-record">
+      {decisions.map((d) => {
+        const decided = d.status === 'decided' && !!d.chosen_option_id
+        const reason = d.tally?.reason || ''
+        return (
+          <Panel key={d.id}>
+            <PanelHeader title={d.title} />
+            <div className="space-y-4 px-4 py-4 sm:px-5">
+              <div>
+                <p className="text-xs uppercase tracking-wide text-muted">{decided ? t('formats.record.decided') : t('formats.record.pending')}</p>
+                <p className="mt-1 text-lg font-semibold text-fg" data-testid="record-outcome">
+                  {decided ? optionLabel(d, d.chosen_option_id) : t('formats.record.pendingBody')}
+                </p>
+                {reason && <p className="mt-1 text-sm text-muted">{reason}</p>}
+              </div>
+              {d.signoffs.length > 0 && (
+                <p className="text-sm text-muted">
+                  {t('formats.record.signoffs')}: <span className="text-fg">{d.signoffs.join(', ')}</span>
+                </p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => setPreview({ title: t('extensyv.minutesTitle', { title: d.title }), htmlUrl: api.minutesUrl(extensyvId, 'html'), pdfUrl: api.minutesUrl(extensyvId, 'pdf') })} data-testid="record-minutes">
+                  <FileText aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('formats.record.minutes')}
+                </Button>
+                {decided && (
+                  <Button onClick={() => setPreview({ title: t('governance.resolutionTitle', { title: d.title }), htmlUrl: api.resolutionUrl(d.id, 'html'), pdfUrl: api.resolutionUrl(d.id, 'pdf') })} data-testid="record-resolution">
+                    <FileText aria-hidden className="h-4 w-4" strokeWidth={1.5} />{t('formats.record.document')}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </Panel>
+        )
+      })}
+      {preview && <ExportPreview open onClose={() => setPreview(null)} title={preview.title} htmlUrl={preview.htmlUrl} pdfUrl={preview.pdfUrl} />}
+    </div>
+  )
+}
+
 /** The artifact a non-decision format produces, rendered by kind, with approve, run again and the action items. */
 export default function ExtensyvOutcome() {
   const { t } = useTranslation()
@@ -64,7 +129,10 @@ export default function ExtensyvOutcome() {
   }
   // The format view is disabled for a decision format, and a disabled query reports isPending forever — so the
   // format has to be checked before the pending flag, or this tab shows skeletons that never resolve.
-  if (isDecisionFormat(m) || f.missing) {
+  if (isDecisionFormat(m)) {
+    return <DecisionRecord extensyvId={id} />
+  }
+  if (f.missing) {
     return <Panel><EmptyState title={t('formats.noOutcomeForDecision')}>{t('formats.noOutcomeForDecisionBody')}</EmptyState></Panel>
   }
   if (f.isPending) {

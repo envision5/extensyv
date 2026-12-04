@@ -13,7 +13,9 @@ RUN python -m venv /opt/venv && /opt/venv/bin/pip install .
 FROM python:3.12-slim
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     ENV=production RUN_WORKER=false
-RUN groupadd --system --gid 10001 extensyv && useradd --system --uid 10001 --gid extensyv --no-create-home extensyv
+RUN groupadd --system --gid 10001 extensyv && useradd --system --uid 10001 --gid extensyv --no-create-home extensyv \
+    # where uploaded documents are sealed; a named volume mounts over it in production
+    && mkdir -p /var/lib/extensyv/documents && chown 10001:10001 /var/lib/extensyv/documents
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
 COPY --chown=root:root app ./app

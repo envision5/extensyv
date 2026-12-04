@@ -51,6 +51,8 @@ x-backend: &backend
     SEARXNG_URL: http://searxng:8080
     MCP_INTERNAL_URL: http://api:8000/mcp/
     HARNESS_MAX_PARALLEL: ${HARNESS_MAX_PARALLEL:-2}
+    # uploaded documents are sealed to disk: the root filesystem is read-only, so they live on a volume
+    KNOWLEDGE_STORAGE_DIR: /var/lib/extensyv/documents
   read_only: true
   tmpfs: [/tmp]
   security_opt: ["no-new-privileges:true"]
@@ -130,6 +132,8 @@ services:
     environment:
       <<: *backend-env
       RUN_WORKER: "false"
+    volumes:
+      - documents:/var/lib/extensyv/documents
     deploy:
       replicas: ${API_REPLICAS:-2}
     depends_on:
@@ -153,6 +157,7 @@ services:
       NARB_DISABLE_NATIVE_CACHE: "1"
     volumes:
       - agent-homes:/agents   # each advocate's persisted sessions (memory across rounds)
+      - documents:/var/lib/extensyv/documents
     deploy:
       replicas: ${WORKER_REPLICAS:-1}
     healthcheck:
@@ -191,6 +196,7 @@ services:
 volumes:
   postgres-data:
   agent-homes:
+  documents:
 
 networks:
   backend:

@@ -157,7 +157,10 @@ class Settings(BaseSettings):
     llm_model: str = "gpt-4o-mini"
     llm_timeout: float = 90.0
     llm_temperature: float = 0.3
-    llm_max_attempts: int = 2  # tries for a valid structured answer (invalid JSON / schema mismatch)
+    llm_max_attempts: int = 3  # tries for a valid structured answer (invalid JSON / schema mismatch)
+    # Completion budget. The advocate prompts ask for a real argument, so replies are long; a provider
+    # default that is too low truncates the JSON mid-object and the agent silently abstains.
+    llm_max_tokens: int = 4096
     llm_http_retries: int = 6  # extra tries for 429 / 5xx / network errors, with backoff
     llm_retry_base_seconds: float = 1.5
     llm_max_concurrency: int = 2  # simultaneous requests to the provider (agents in a round call in parallel)

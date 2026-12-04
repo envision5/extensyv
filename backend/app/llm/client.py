@@ -109,7 +109,10 @@ class _ChatClient(LLMClient):
         schema_json = json.dumps(schema.model_json_schema())
         messages = [
             {"role": "system", "content": f"{system}\n\nReply with ONE JSON object and nothing else. It must "
-                                          f"validate against this JSON Schema:\n{schema_json}"},
+                                          f"validate against this JSON Schema:\n{schema_json}\n\n"
+                                          "Write every human-readable value in the language the meeting is "
+                                          "conducted in. Keep each string under 900 characters so the object "
+                                          "closes inside the token budget."},
             {"role": "user", "content": user},
         ]
         last_error = "unknown error"
@@ -127,10 +130,17 @@ class _ChatClient(LLMClient):
                     last_error = f"invalid structured output: {e}"
                     if invalid >= max(1, self.settings.llm_max_attempts):
                         break
+                    # A reply that stops mid-object was cut off by the token budget: telling the model to
+                    # "correct" it just makes it try again at the same length. Ask for a shorter answer.
+                    cut_off = raw.strip() and not raw.strip().endswith("}")
+                    if cut_off:
+                        nudge = ("That reply was cut off before the JSON closed. Reply again with the same "
+                                 "object, but keep every string much shorter so it fits.")
+                    else:
+                        nudge = f"That was not valid ({str(e)[:400]}). Reply again with only the corrected JSON object."
                     messages = messages + [
                         {"role": "assistant", "content": raw},
-                        {"role": "user", "content": f"That was not valid ({str(e)[:400]}). "
-                                                     "Reply again with only the corrected JSON object."},
+                        {"role": "user", "content": nudge},
                     ]
                 except httpx.HTTPError as e:  # 429, 5xx, timeouts, connection errors
                     transport += 1
@@ -167,6 +177,7 @@ class OpenAICompatClient(_ChatClient):
         if self.settings.llm_api_key:
             headers["Authorization"] = f"Bearer {self.settings.llm_api_key}"
         body = {"model": model, "messages": messages, "temperature": self.settings.llm_temperature,
+                "max_tokens": self.settings.llm_max_tokens,
                 "response_format": {"type": "json_object"}}
         r = await http.post(url, json=body, headers=headers)
         if r.status_code == 400 and "response_format" in r.text:  # endpoint without JSON mode: ask in prose only
@@ -191,7 +202,8 @@ class OllamaClient(_ChatClient):
         r = await http.post(
             self.settings.ollama_host.rstrip("/") + "/api/chat",
             json={"model": model, "messages": messages, "stream": False, "format": schema.model_json_schema(),
-                  "options": {"temperature": self.settings.llm_temperature}},
+                  "options": {"temperature": self.settings.llm_temperature,
+                              "num_predict": self.settings.llm_max_tokens}},
         )
         if r.status_code >= 400:
             raise LLMError(f"Ollama returned {r.status_code}: {r.text[:300]}")

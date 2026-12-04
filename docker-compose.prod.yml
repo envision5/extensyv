@@ -39,6 +39,8 @@ x-backend: &backend
     LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
     LLM_API_KEY: ${LLM_API_KEY:-}
     LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+    LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-4096}
+    LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
     BUS: ${BUS:-local}
     STEP_DELAY_SECONDS: ${STEP_DELAY_SECONDS:-0.8}
     # Deliberation passes: the ceiling, and whether a split room that is still moving earns another pass.

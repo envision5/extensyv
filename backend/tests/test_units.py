@@ -219,6 +219,48 @@ def test_openai_adapter_drops_json_mode_for_endpoints_that_reject_it():
     assert calls == [True, False]
 
 
+def test_adapter_sends_an_explicit_completion_budget():
+    """A provider default that is too low truncates the JSON mid-object and the agent abstains."""
+    seen = {}
+
+    def handler(req: httpx.Request):
+        seen["body"] = json.loads(req.content)
+        return chat_reply('{"objection": "x", "severity": 0.5}')
+
+    asyncio.run(openai_client(handler, llm_max_tokens=1234).structured(
+        station="objection", system="s", user="u", schema=ObjectionOutput, offline=lambda: None))
+    assert seen["body"]["max_tokens"] == 1234
+
+
+def test_system_prompt_pins_language_and_length():
+    seen = {}
+
+    def handler(req: httpx.Request):
+        seen["system"] = json.loads(req.content)["messages"][0]["content"]
+        return chat_reply('{"objection": "x", "severity": 0.5}')
+
+    asyncio.run(openai_client(handler).structured(
+        station="objection", system="s", user="u", schema=ObjectionOutput, offline=lambda: None))
+    assert "language the meeting is conducted in" in seen["system"]
+
+
+def test_cut_off_reply_is_retried_with_a_shorten_nudge():
+    """Retrying a truncated object with 'that was not valid' just truncates it again."""
+    nudges, replies = [], iter(['{"objection": "a very long argument that never clo',
+                               '{"objection": "short", "severity": 0.4}'])
+
+    def handler(req: httpx.Request):
+        msgs = json.loads(req.content)["messages"]
+        if len(msgs) > 2:
+            nudges.append(msgs[-1]["content"])
+        return chat_reply(next(replies))
+
+    out = asyncio.run(openai_client(handler).structured(
+        station="objection", system="s", user="u", schema=ObjectionOutput, offline=lambda: None))
+    assert out.objection == "short"
+    assert nudges and "cut off" in nudges[0] and "not valid" not in nudges[0]
+
+
 def test_ollama_adapter_uses_schema_format():
     seen = {}
 

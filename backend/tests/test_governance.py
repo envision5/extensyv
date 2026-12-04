@@ -409,3 +409,68 @@ def test_minutes_omit_dissent_of_erased_authors(client, people):
     crypto.forget_user("carol")
     page = client.get(f"/api/extensyvs/{mid}/minutes", params={"format": "html"}, headers=h("alice")).text
     assert "secret reason" not in page and "Carol Okafor" in page  # the vote stays, the note is gone
+
+
+# ------------------------------------------ constraints no participant could ever satisfy: the un-approvable dead end
+def _space(client, constraints, invitees=("bob", "carol")):
+    """A space in setup: the given owner constraints, everyone's mandate written, one decision, nothing locked."""
+    when = datetime.now(timezone.utc) + timedelta(hours=1)
+    payload = extensyv_payload(when, with_decisions=False)
+    payload["constraints"] = constraints
+    payload["invitees"] = [{"user_id": u, "authority_level": "consulted"} for u in invitees]
+    r = client.post("/api/extensyvs", json=payload, headers=h("alice"))
+    assert r.status_code == 201, r.text
+    mid = r.json()["id"]
+    for uid in ("alice", *invitees):
+        assert client.put(f"/api/extensyvs/{mid}/mandates/me", json=MANDATES[uid], headers=h(uid)).status_code == 200
+    body = {"title": "Vendor choice", "decision_type": "approval", "options": OPTIONS}
+    assert client.post(f"/api/extensyvs/{mid}/decisions", json=body, headers=h("alice")).status_code == 201
+    return mid
+
+
+def test_lock_refuses_signoff_for_a_role_nobody_holds(client, people):
+    """`required_signoff` is only satisfied by a human holding the role, so a role no participant holds blocks every
+    commit for good: constraints are immutable after creation and nothing overrides a sign-off, not even a takeover."""
+    mid = _space(client, [{"kind": "required_signoff", "params": {"role": "finance"}}])
+    r = client.post(f"/api/extensyvs/{mid}/lock", headers=h("alice"))
+    assert r.status_code == 409, r.text
+    detail = r.json()["detail"]
+    assert "finance" in detail and "Invite someone who holds the role" in detail
+    assert client.get(f"/api/extensyvs/{mid}", headers=h("alice")).json()["status"] == "setup"  # still fixable
+
+
+def test_lock_refuses_an_approver_who_is_not_a_participant(client, people):
+    """`approval_above` only lets the named approver commit, so an approver outside the space is the same dead end."""
+    mid = _space(client, [{"kind": "approval_above", "params": {"amount": 50000, "approver_id": "dana"}}])
+    r = client.post(f"/api/extensyvs/{mid}/lock", headers=h("alice"))
+    assert r.status_code == 409, r.text
+    assert "dana" in r.json()["detail"] and "not a participant" in r.json()["detail"]
+
+
+def test_lock_accepts_a_signoff_whose_role_a_participant_holds(client, people):
+    """The guard asks whether the constraint can be met, not whether a sign-off exists: Carol is here and is legal."""
+    mid = _space(client, [{"kind": "required_signoff", "params": {"role": "legal"}}])
+    r = client.post(f"/api/extensyvs/{mid}/lock", headers=h("alice"))
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "locked"
+
+
+def test_inviting_the_role_holder_clears_the_refusal(client, people):
+    """Lock time, not creation time, is the gate that matters: while the space is in setup the owner can still invite
+    the person the constraint names, which is exactly what the error message tells them to do."""
+    mid = _space(client, [{"kind": "required_signoff", "params": {"role": "legal"}}], invitees=("bob",))
+    r = client.post(f"/api/extensyvs/{mid}/lock", headers=h("alice"))
+    assert r.status_code == 409 and "legal" in r.json()["detail"]
+    r = client.post(f"/api/extensyvs/{mid}/invite", json={"user_id": "carol", "authority_level": "consulted"},
+                    headers=h("alice"))
+    assert r.status_code in (200, 201), r.text
+    assert client.put(f"/api/extensyvs/{mid}/mandates/me", json=MANDATES["carol"], headers=h("carol")).status_code == 200
+    r = client.post(f"/api/extensyvs/{mid}/lock", headers=h("alice"))
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "locked"
+
+
+def test_the_demo_payloads_constraints_are_satisfiable(client, demo):
+    """Regression: approval_above -> the owner, and required_signoff -> legal (Carol) must both still lock."""
+    r = client.post(f"/api/extensyvs/{demo['id']}/lock", headers=h("alice"))
+    assert r.status_code == 200, r.text

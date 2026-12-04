@@ -319,6 +319,42 @@ def require_agenda(s: Session, extensyv: Extensyv) -> None:
                        "could not be started or edited afterwards.")
 
 
+def require_satisfiable_constraints(s: Session, extensyv: Extensyv) -> None:
+    """Refuse constraints that no participant could ever satisfy.
+
+    Two kinds block a decision permanently: `required_signoff` naming a functional role nobody in the space holds
+    (`authority.check_signoff` only lets the holder sign), and `approval_above` naming an approver who is not a
+    participant (only that person may commit). `decisions.commit_blockers` then fails every attempt, there is no
+    override — not even taking over the deliberation — and constraints cannot be edited after creation. So the space
+    becomes undecidable with no way back.
+
+    Checked at lock time, not at creation, for the same reason as `require_agenda`: participants can still be invited
+    while the space is in `setup`, and only locking freezes the participant list.
+    """
+    cons = constraints.parse(extensyv.constraints)
+    if not cons:
+        return
+    from .orgs import functional_roles
+
+    participants = {m.user_id for m in s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv.id)).all()}
+    held: set[str] = set()
+    for uid in participants:
+        held |= set(functional_roles(s, extensyv.org_id, uid))
+    problems: list[str] = []
+    for c in cons:
+        if c.kind == "required_signoff" and c.params["role"] not in held:
+            problems.append(f"“{c.label or 'a sign-off'}” needs someone with the “{c.params['role']}” role and no "
+                            f"participant has it (roles held: {', '.join(sorted(held)) or 'none'})")
+        elif c.kind == "approval_above":
+            approver = constraints.approver_for(c, extensyv.owner_id)
+            if approver not in participants:
+                problems.append(f"“{c.label or 'an approval threshold'}” names “{approver}” as approver, who is not "
+                                "a participant of this space")
+    if problems:
+        raise Conflict("These constraints could never be satisfied, so the decision could never be approved: "
+                       + "; ".join(problems) + ". Invite someone who holds the role, or remove the constraint.")
+
+
 async def _lock_extensyv(rt: "Runtime", extensyv_id: str, actor_id: str, autostart: bool = True) -> None:
     newly: list[str] = []
     basis: dict[str, dict[str, bool]] = {}  # what each newly locked mandate was, recorded with its lock
@@ -327,6 +363,8 @@ async def _lock_extensyv(rt: "Runtime", extensyv_id: str, actor_id: str, autosta
         if extensyv.status != "setup":
             return
         require_agenda(s, extensyv)
+        if actor_id != "system":  # the scheduler cannot fix a bad constraint, and raising would strand the space
+            require_satisfiable_constraints(s, extensyv)
         for m in s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id)).all():
             if not m.locked:
                 m.locked, m.locked_at = True, utcnow()

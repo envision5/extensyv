@@ -38,6 +38,15 @@ fi
 
 gen() { python3 -c 'import secrets; print(secrets.token_urlsafe(32))'; }
 
+# DATA_ENCRYPTION_KEYS is not an opaque secret: crypto.Keyring parses it as comma-separated `kid:base64(32 bytes)`
+# and rejects anything else, so it needs the same shape `python -m app.cli new-key` prints.
+gen_key() {
+  python3 - <<'PY'
+import base64, os, time
+print(f"k{time.strftime('%Y%m%d')}:{base64.b64encode(os.urandom(32)).decode()}")
+PY
+}
+
 if [ -z "$LLM_API_KEY" ]; then
   echo "warning: no LLM key given. Agents will fall back to LLM_PROVIDER=mock (canned turns)." >&2
   echo "         edit LLM_API_KEY in deploy/.env before the demo." >&2
@@ -53,7 +62,7 @@ APP_DB_PASSWORD=$(gen)
 REDIS_PASSWORD=$(gen)
 SEARXNG_SECRET=$(gen)
 METRICS_TOKEN=$(gen)
-DATA_ENCRYPTION_KEYS=$(gen)
+DATA_ENCRYPTION_KEYS=$(gen_key)
 
 # Demo mode: the production guard in app/config.py is skipped, so no OIDC and no Keycloak.
 # Sign-in is the seeded Acme Corp people (Alice owner, Bob, Carol legal, Dana auditor).

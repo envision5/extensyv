@@ -714,4 +714,47 @@ def test_a_person_sees_their_own_pings_and_how_they_were_delivered(client, demo,
     assert client.get("/api/pings").status_code == 401
 def test_guests_cannot_reach_the_notification_settings(client, people):
     assert client.get("/api/notifications").status_code == 401
+
+
+def test_a_closed_space_tells_everyone_what_it_produced(client, demo, manual):
+    """A decision nobody hears about is not a decision. Closing the space pings every participant."""
+    from app.models import Decision
+    from app.services import decisions as decisions_svc
+
+    lock_everyone_and_start(client, demo["id"])
+    did = demo["decisions"]["Acme renewal"]["id"]
+    with session_scope() as s:
+        for d in s.exec(select(Decision).where(Decision.extensyv_id == demo["id"])).all():
+            d.status, d.chosen_option_id = "decided", d.options[0]["id"]
+            s.add(d)
+        s.commit()
+        chosen = s.get(Decision, did).options[0]
+        label = chosen["label"]
+    asyncio.run(decisions_svc.maybe_close(None, demo["id"]))
+
+    with session_scope() as s:
+        ps = s.exec(select(Ping).where(Ping.ref_id == demo["id"], Ping.kind == "outcome_ready")).all()
+    assert {p.user_id for p in ps} == {"alice", "bob", "carol"}
+    for p in ps:
+        assert p.urgency == "low" and p.respond_by is None  # a notice, not a request: it never climbs the ladder
+        assert p.path == f"/extensyvs/{demo['id']}/outcome"
+        assert label in p.title and "Acme renewal" in p.title  # it says what was settled, not just that something closed
+
+
+def test_the_close_notice_does_not_ask_again_for_a_space_with_no_decisions(client, demo, manual):
+    from app.models import Decision
+    from app.services import decisions as decisions_svc
+
+    lock_everyone_and_start(client, demo["id"])
+    with session_scope() as s:
+        for d in s.exec(select(Decision).where(Decision.extensyv_id == demo["id"])).all():
+            d.status = "failed"
+            s.add(d)
+        s.commit()
+    asyncio.run(decisions_svc.maybe_close(None, demo["id"]))
+    with session_scope() as s:
+        ps = s.exec(select(Ping).where(Ping.ref_id == demo["id"], Ping.kind == "outcome_ready")).all()
+    assert len(ps) == 3 and all("Nothing was settled" in p.title for p in ps)
+
+
 _ = (base64, lock_everyone_and_start, wait_for)

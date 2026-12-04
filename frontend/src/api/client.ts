@@ -11,7 +11,7 @@ import type {
   TrustSuggestions, IntegrationsView, IntegrationSettings, IntegrationSettingsInput, IntegrationJob, ProviderConnection, ProviderId,
   CalendarEvent, CalendarDraft, DriveFile, ImportResult, ReservedEntry, ReservedView,
   Flow, FlowInsights, FlowsWaiting, LadderMap, LadderPreviewStep, NotificationChannel, NotificationChannelKind,
-  NotificationPrefs, NotificationsOverview, PrepChatResult, PrepMode, PrepReadback, PrepSession, VoiceTurn,
+  NotificationPrefs, NotificationsOverview, Ping, PrepChatResult, PrepMode, PrepReadback, PrepSession, VoiceTurn,
   RecurrencePreview, RecurrenceRule, SeriesRow, SetupDraft, TemplateRow, ShadowComparison, ShadowView, TypeInsights,
   AiCheck, AiSettings, AiSettingsInput, AppSettingRow,
   Certificate, Course, CourseInput, ExtensyvFollowups, MyFollowups, Poll, PollInput, QuestionInput, SignatureCheck, SignatureInput,
@@ -324,6 +324,7 @@ export const api = {
     patch<NotificationChannel>(`/api/notifications/channels/${id}`, b),
   removeChannel: (id: string) => del<NotificationChannel>(`/api/notifications/channels/${id}`),
   ackPing: (ref_type: string, ref_id: string) => post<{ acknowledged: number }>('/api/pings/ack', { ref_type, ref_id }),
+  pings: () => get<Ping[]>('/api/pings'),
   // flows: the follow-through after an Extensyv
   extensyvFlows: (id: string) => get<Flow[]>(`/api/extensyvs/${id}/flows`),
   flowsWaiting: () => get<FlowsWaiting>('/api/flows/waiting'),

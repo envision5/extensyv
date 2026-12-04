@@ -117,6 +117,40 @@ def on_live_meeting_requested(extensyv_id: str, attendee_ids: list[str] | None =
         engine.create(uid, "live_session", "extensyv", extensyv_id, org_id=org_id, extensyv_id=extensyv_id,
                       path=f"/extensyvs/{extensyv_id}", respond_by=utcnow() + timedelta(days=7),
                       title=f"A short live conversation is recommended: {title}")
+def on_extensyv_closed(extensyv_id: str, **_: Any) -> None:
+    """A closed space has to tell its people what it produced. Otherwise the decision exists and nobody knows.
+
+    Everyone who took part gets one digest-level notice naming what was settled and linking to the record. It is a
+    notice, not a request: low urgency, no deadline, so it never climbs the ladder at anybody.
+    """
+    with session_scope() as s:
+        m = s.get(Extensyv, extensyv_id)
+        if m is None:
+            return
+        people = {x.user_id for x in s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id)).all()}
+        people.add(m.owner_id)
+        decided = [d for d in s.exec(select(Decision).where(Decision.extensyv_id == extensyv_id)).all()
+                   if d.status == "decided"]
+        title, org_id = m.title, m.org_id
+        # One line per settled decision: the question, then what it settled on.
+        lines = []
+        for d in decided:
+            label = next((o.get("label", "") for o in (d.options or []) if o.get("id") == d.chosen_option_id), "")
+            lines.append(f"{d.title} — {label}" if label else d.title)
+        pending = [d.title for d in s.exec(select(Decision).where(Decision.extensyv_id == extensyv_id)).all()
+                   if d.status in ("escalated", "open", "converging")]
+    if not lines:
+        summary = f"Nothing was settled in \u201c{title}\u201d. The record says what each agent argued."
+    elif len(lines) == 1:
+        summary = lines[0]
+    else:
+        summary = f"{len(lines)} decisions settled in \u201c{title}\u201d: " + "; ".join(lines[:3])
+    for uid in sorted(people):
+        engine.create(uid, "outcome_ready", "extensyv", extensyv_id, org_id=org_id, extensyv_id=extensyv_id,
+                      path=f"/extensyvs/{extensyv_id}/outcome", title=summary,
+                      meta={"decisions": lines, "unsettled": pending})
+
+
 def subscribe() -> None:
     hooks.subscribe("card_created", on_card_created)
     hooks.subscribe("checkin_created", on_checkin_created)
@@ -126,4 +160,5 @@ def subscribe() -> None:
     hooks.subscribe("flow_blocked", on_flow_blocked)
     hooks.subscribe("flow_step_overdue", on_flow_step_overdue)
     hooks.subscribe("extensyv_created", on_extensyv_created)
+    hooks.subscribe("extensyv_closed", on_extensyv_closed)
     hooks.subscribe("live_meeting_requested", on_live_meeting_requested)

@@ -21,6 +21,7 @@
   "noAnsweredBody": "Cards you approve, object to or take over are kept here.",
   "selected": "Selected item",
   "readDeliberation": "Read the deliberation",
+  "readRecord": "See what it produced",
   "gone": "This item is no longer here",
   "goneBody": "It may have been answered or superseded by a revised card.",
   "select": "Select an item",

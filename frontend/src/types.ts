@@ -943,6 +943,13 @@ export interface FlowInsights {
 
 /** Pings and channels: how a person is reached (backend app/pings). */
 export type NotificationChannelKind = 'in_app' | 'email' | 'slack' | 'teams' | 'push' | 'whatsapp' | 'sms' | 'voice'
+/** One request for a person's attention. `outcome_ready` is a notice, not a request: it says what a closed space produced. */
+export interface Ping {
+  id: string; kind: string; title: string; path: string; urgency: 'low' | 'normal' | 'high'
+  status: string; respond_by: string | null; created_at: string; ref_type: string; ref_id: string
+  extensyv_id: string | null; rung: number; digest: boolean
+  acknowledged_at: string | null; escalated_at: string | null
+}
 export interface LadderRung { channels: NotificationChannelKind[]; wait: number }
 export type LadderMap = Record<string, Partial<Record<'low' | 'normal' | 'high', LadderRung[]>>>
 export interface NotificationPrefs {

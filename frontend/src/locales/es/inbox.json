@@ -21,6 +21,7 @@
   "noAnsweredBody": "Aquí se guardan las tarjetas que apruebas, objetas o tomas.",
   "selected": "Elemento seleccionado",
   "readDeliberation": "Leer la deliberación",
+  "readRecord": "Ver lo que produjo",
   "gone": "Este elemento ya no está aquí",
   "goneBody": "Puede que se haya respondido o que una tarjeta revisada lo haya sustituido.",
   "select": "Elige un elemento",

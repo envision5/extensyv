@@ -24,7 +24,8 @@ from . import prefs as prefs_svc
 if TYPE_CHECKING:  # pragma: no cover
     from ..runtime import Runtime
 log = logging.getLogger("extensyv.pings")
-BASE_URGENCY = {"flow_proposal": ladder.LOW, "live_session": ladder.LOW}  # when there is no deadline; others are normal
+BASE_URGENCY = {"flow_proposal": ladder.LOW, "live_session": ladder.LOW,
+                "outcome_ready": ladder.LOW}  # a record is a notice, not a request: digest only, never escalates
 OPEN = ("pending", "acknowledged")
 BATCH = 300
 def needed(s: Session, org_id: str, user_id: str, kind: str) -> bool:

@@ -8,7 +8,7 @@ from sqlmodel import Field, SQLModel
 from ..util import new_id
 from .base import created_field, json_field, optional_dt
 PING_KINDS = ("decision_card", "vote", "checkin", "input_request", "reserved_approval", "flow_step", "flow_proposal",
-              "mandate_needed", "live_session", "escalation")
+              "mandate_needed", "live_session", "escalation", "outcome_ready")
 PING_STATUSES = ("pending", "acknowledged", "answered", "expired", "escalated_to_owner")
 URGENCIES = ("low", "normal", "high")
 CHANNEL_KINDS = ("in_app", "email", "slack", "teams", "push", "whatsapp", "sms", "voice")

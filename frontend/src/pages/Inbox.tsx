@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, FileSignature, Inbox as InboxIcon, MessageCircleQuestionMark, PanelTopClose, PanelTopOpen } from 'lucide-react'
+import { ArrowLeft, ArrowRight, FileSignature, FileText, Inbox as InboxIcon, MessageCircleQuestionMark, PanelTopClose, PanelTopOpen } from 'lucide-react'
 import { api } from '../api/client'
 import { useAnsweredCards, useAnsweredCheckins, usePendingCards, usePendingCheckins } from '../api/queries'
 import Card from '../components/Card'
@@ -120,6 +120,9 @@ export default function Inbox() {
   const answered = useAnsweredCards()
   const checkins = usePendingCheckins()
   const oldCheckins = useAnsweredCheckins(filter === 'answered')
+  // A space that closed tells its people what it produced. These are notices, not asks: they never block the list.
+  const pings = useQuery({ queryKey: ['pings'], queryFn: api.pings })
+  const outcomes = useMemo(() => (pings.data ?? []).filter((p) => p.kind === 'outcome_ready'), [pings.data])
   const detail = useRef<HTMLDivElement>(null)
   const heading = useInboxHeading()
   const [errorFor, setErrorFor] = useState<{ id: string; error: unknown } | null>(null)
@@ -227,6 +230,24 @@ export default function Inbox() {
         <h1 className="shrink-0 text-lg font-semibold text-fg">{n === 0 ? t('nav.inbox') : t('inbox.waiting', { count: n })}</h1>
         <p className="min-w-0 text-sm text-muted lg:truncate" title={t('inbox.lead')}>{t('inbox.lead')}</p>
       </header>
+      {outcomes.length > 0 && (
+        <div className="mb-3 shrink-0 space-y-1.5" data-testid="outcome-notices">
+          {outcomes.slice(0, 3).map((p) => (
+            <div key={p.id} className="flex items-start gap-2 rounded-md border border-border bg-subtle px-3 py-2">
+              <FileText aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-muted" strokeWidth={1.5} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-fg">{p.title}</p>
+                <Link
+                  to={p.path} className="text-xs font-medium text-accent hover:underline"
+                  onClick={() => void api.ackPing('extensyv', p.ref_id).catch(() => undefined)}
+                >
+                  {t('inbox.readRecord')}
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="grid gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[22rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         <Panel className={cn('flex min-h-0 flex-col overflow-hidden', selected && wanted && 'max-lg:hidden')}>
           <div role="tablist" aria-label={t('inbox.show')} className="flex h-10 shrink-0 items-center gap-1 border-b border-border px-2">

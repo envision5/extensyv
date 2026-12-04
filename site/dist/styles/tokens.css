@@ -84,8 +84,12 @@
   --track-h3: -0.016em;
 
   /* ---- layout -------------------------------------------------------- */
-  --gutter: clamp(1.25rem, 6.5vw, 5.875rem);         /* 94px @1440 */
-  --maxw: 78.25rem;                                  /* 1252px */
+  --gutter: clamp(1.25rem, 4vw, 3rem);               /* 48px @1440 */
+  --maxw: 80rem;                                     /* content width, 1280px */
+  /* The wrap's outer width: content plus the gutter on both sides. Before this
+     the gutter was carved out of --maxw, so a 1440px window left 188px of
+     empty margin each side. Now it leaves 80px. */
+  --wrap-max: calc(var(--maxw) + 2 * var(--gutter));
   --nav-h: 4rem;
   --section-y: clamp(4.5rem, 9vw, 8.5rem);
 

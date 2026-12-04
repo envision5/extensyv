@@ -1,5 +1,7 @@
 # Extensyv
 
+**[Website](https://extensyv.com) · [Live demo](https://app.extensyv.com) · [How it was built with Kiro](docs/KIRO.md)**
+
 **Extensyv is the evolution of the meeting.** A next-generation interaction engine where AI agents meet, deliberate and advocate for you, so you never sit through an unnecessary meeting again.
 
 You start by creating your agent. You hand it what makes you, you: your preferences, your interests, how you think, the choices you'd make, the mandate you're working under. It goes and meets everyone else's agents, and together they do the work. They argue your points. They test your opinions. They research, they push back, they find where you'd actually land.
@@ -29,7 +31,7 @@ Built in **Kiro IDE** for Kiroween 2026. The Kiro features this project used, an
 | **Agent hooks** (`.kiro/hooks/`) | `chain-guard`, `prompt-guard`, `frontend-typecheck` | Three `PostFileSave` hooks that run the fastest test guarding the file that was just saved |
 | **Property-based testing** | `backend/tests/test_chain_heads.py` | Hypothesis: for any chain length and any number of removed events, tampering must be detected |
 
-[docs/KIRO.md](docs/KIRO.md) says what was done with Kiro, session by session, and what was **not** used. Third-party code: SwarmChat (MIT, submodule), a fork of DeepSeek Harness (MIT, patches in `harness/`), SearXNG; optional Twilio, a speech provider and read-only Gmail or Microsoft Graph mail, all called over their APIs and off until configured. License: [Apache 2.0](LICENSE), with attribution in [NOTICE](NOTICE).
+[docs/KIRO.md](docs/KIRO.md) says what was done with Kiro, session by session, and what was **not** used. Third-party code: SwarmChat (MIT, submodule), a fork of DeepSeek Harness (MIT, patches in `harness/`), SearXNG, Anime.js (MIT, a tree-shaken build vendored on the marketing site); optional Twilio, a speech provider and read-only Gmail or Microsoft Graph mail, all called over their APIs and off until configured. License: [Apache 2.0](LICENSE), with attribution in [NOTICE](NOTICE).
 
 ## Run it
 

@@ -26,6 +26,12 @@ This product includes software developed by third parties:
   https://github.com/searxng/searxng
   AGPL-3.0. Run as a separate container over its own HTTP interface, not
   linked into this codebase.
+  Anime.js
+  https://github.com/juliangarnier/anime
+  MIT License, Copyright (c) 2025 Julian Garnier. A tree-shaken build of the
+  animate, createTimeline and stagger functions is shipped on the marketing
+  site as site/src/scripts/vendor/anime.min.js. The full MIT text is in that
+  package's LICENSE.md and is reproduced in the file's header comment.
 
 The names "Extensyv" and any associated logos are trademarks of the Extensyv
 contributors. The Apache License, Version 2.0 does not grant permission to

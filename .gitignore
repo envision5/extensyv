@@ -29,3 +29,17 @@ backend/pip/
 # Local notes of another coding assistant; not part of the project
 /.workbuddy-ai/
 backend/.pytest-tmp/
+
+# Pytest scratch dirs from local runs (.pt2, .pt3, ...)
+/backend/.pt*/
+
+# Demo video takes and frame dumps: 6.9 GB. The final cut lives on YouTube;
+# only the shot sheet and the build script are source.
+/video/raw/
+/video/upload/
+/video/*.mp4
+/video/*.png
+/video/*.jpg
+
+# Packaging leftover: an unreferenced snapshot of site/dist
+/site/dist/Extensyv.zip

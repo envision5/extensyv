@@ -159,7 +159,7 @@ button {
 
 .wrap {
   width: 100%;
-  max-width: var(--maxw);
+  max-width: var(--wrap-max);
   margin-inline: auto;
   padding-inline: var(--gutter);
 }

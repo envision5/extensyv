@@ -1,6 +1,7 @@
 // Extensyv marketing — behaviour.
-// Three things only: the hero's single orchestrated moment, the mobile
-// drawer, and the arithmetic calculator. Nothing else moves.
+// Four things only: the hero's orchestrated moment, the entrance of the
+// "what it replaces" cards, the mobile drawer, and the time-back calculator.
+// Nothing else moves.
 
 (function () {
   'use strict';
@@ -32,6 +33,235 @@
     );
   }
 
+  /* ------------------------------------------------------ what it replaces
+     A showcase of the meetings Extensyv replaces, as an ARIA tablist.
+
+     The tabs work with no animation at all: click, arrow keys, Home and End
+     switch the panel, and that is also how it behaves under reduced motion.
+     Anime.js (a tree-shaken, same-origin build in scripts/vendor) is fetched
+     only when this section exists and motion is allowed. It adds three
+     things: the struck meeting and the replacement assembling, a progress
+     line that autoplays through the list until the visitor takes over, and
+     two tickers. The hiding class (.js-swap) is added after the library has
+     loaded, so a failed load can never leave the section empty. */
+
+  var swap = document.querySelector('[data-swap]');
+  var A = null; // the animation library, once loaded
+
+  function initSwap() {
+    var tabs = Array.prototype.slice.call(swap.querySelectorAll('[role="tab"]'));
+    var panels = tabs.map(function (t) {
+      return document.getElementById(t.getAttribute('aria-controls'));
+    });
+    var current = 0;
+    var autoplay = false;
+    var inView = false;
+    var hovering = false;
+    var prog = null;
+    var DWELL = 7000;
+
+    swap.classList.add('is-live');
+
+    function clearProgress() {
+      if (prog) {
+        prog.pause();
+        prog = null;
+      }
+      tabs.forEach(function (t) {
+        t.querySelector('.swap__prog').style.transform = '';
+      });
+    }
+
+    function startProgress() {
+      clearProgress();
+      if (!A || !autoplay) return;
+      var bar = tabs[current].querySelector('.swap__prog');
+      prog = A.animate(bar, {
+        scaleX: [0, 1],
+        duration: DWELL,
+        ease: 'linear',
+        onComplete: function () {
+          choose((current + 1) % tabs.length, false);
+        },
+      });
+      if (!inView || hovering) prog.pause();
+    }
+
+    function playPanel(panel, tab) {
+      var strike = panel.querySelector('.swap__strike');
+      var steps = panel.querySelectorAll('[data-step]');
+      var meters = panel.querySelectorAll('.art__meter i');
+      var count = panel.querySelector('[data-count]');
+      var target = parseFloat(count.getAttribute('data-count'));
+      var tally = { v: 0 };
+
+      A.animate(panel.querySelector('.swap__was'), { opacity: [0, 1], translateY: [-8, 0], duration: 380, ease: 'outQuad' });
+      A.animate(strike, { scaleX: [0, 1], duration: 520, delay: 380, ease: 'inOutQuad' });
+      A.animate(panel.querySelector('.swap__what'), { opacity: [1, 0.45], duration: 400, delay: 520 });
+      A.animate(tally, {
+        v: target,
+        duration: 900,
+        delay: 380,
+        ease: 'outQuad',
+        onUpdate: function () {
+          count.textContent = String(Math.round(tally.v));
+        },
+      });
+      A.animate(steps, {
+        opacity: [0, 1],
+        translateY: [14, 0],
+        duration: 650,
+        ease: 'outExpo',
+        delay: A.stagger(85, { start: 760 }),
+      });
+      if (meters.length) {
+        A.animate(meters, {
+          scaleX: [0, 1],
+          duration: 800,
+          ease: 'outExpo',
+          delay: A.stagger(85, { start: 900 }),
+        });
+      }
+      A.animate(tab.querySelector('.swap__d'), { opacity: [0, 1], translateY: [6, 0], duration: 500, ease: 'outQuad' });
+    }
+
+    function choose(i, byUser) {
+      if (byUser) autoplay = false; // the visitor is in charge from here on
+      var changed = i !== current;
+      current = i;
+      tabs.forEach(function (t, k) {
+        var on = k === i;
+        t.setAttribute('aria-selected', String(on));
+        t.setAttribute('tabindex', on ? '0' : '-1');
+        panels[k].hidden = !on;
+      });
+      // When the list is a swipeable row of pills, keep the active one in view.
+      // Scroll the row itself so the page never jumps.
+      var row = tabs[i].parentNode;
+      if (row.scrollWidth > row.clientWidth) {
+        row.scrollTo({ left: tabs[i].offsetLeft - (row.clientWidth - tabs[i].offsetWidth) / 2, behavior: 'smooth' });
+      }
+      if (A && (changed || byUser)) playPanel(panels[i], tabs[i]);
+      startProgress();
+    }
+
+    tabs.forEach(function (tab, i) {
+      tab.addEventListener('click', function () {
+        choose(i, true);
+      });
+      tab.addEventListener('keydown', function (e) {
+        var k = e.key;
+        var next = null;
+        if (k === 'ArrowDown' || k === 'ArrowRight') next = (i + 1) % tabs.length;
+        else if (k === 'ArrowUp' || k === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+        else if (k === 'Home') next = 0;
+        else if (k === 'End') next = tabs.length - 1;
+        if (next === null) return;
+        e.preventDefault();
+        choose(next, true);
+        tabs[next].focus();
+      });
+    });
+
+    // Pause the autoplay while the pointer or focus is inside, and whenever
+    // the section is off screen. Resuming never restarts the line.
+    function sync() {
+      if (!prog) return;
+      if (inView && !hovering) prog.resume();
+      else prog.pause();
+    }
+    swap.addEventListener('mouseenter', function () {
+      hovering = true;
+      sync();
+    });
+    swap.addEventListener('mouseleave', function () {
+      hovering = false;
+      sync();
+    });
+    swap.addEventListener('focusin', function () {
+      hovering = true;
+      sync();
+    });
+    swap.addEventListener('focusout', function () {
+      hovering = false;
+      sync();
+    });
+
+    return {
+      enhance: function () {
+        root.classList.add('js-swap');
+        var started = false;
+        new IntersectionObserver(
+          function (entries) {
+            inView = entries[0].isIntersecting;
+            if (inView && !started) {
+              started = true;
+              autoplay = true;
+              playPanel(panels[current], tabs[current]);
+              startProgress();
+            }
+            sync();
+          },
+          { threshold: 0.4 }
+        ).observe(swap);
+      },
+    };
+  }
+
+  function initTickers() {
+    var more = document.querySelector('[data-more]');
+    if (!more) return;
+    var top = more.querySelector('.rmore__top');
+
+    new IntersectionObserver(
+      function (entries, io) {
+        if (!entries[0].isIntersecting) return;
+        io.disconnect();
+        A.animate(top, { opacity: [0, 1], translateY: [16, 0], duration: 800, ease: 'outExpo' });
+      },
+      { threshold: 0.25 }
+    ).observe(more);
+
+    Array.prototype.forEach.call(more.querySelectorAll('[data-track]'), function (track) {
+      var n = track.children.length;
+      for (var i = 0; i < n; i++) {
+        var copy = track.children[i].cloneNode(true);
+        copy.setAttribute('aria-hidden', 'true');
+        track.appendChild(copy);
+      }
+      track.classList.add('is-ticker');
+      // One loop is the distance from the first pill to its own copy.
+      var dist = track.children[n].offsetLeft - track.children[0].offsetLeft;
+      var left = track.getAttribute('data-track') === 'left';
+      var run = A.animate(track, {
+        translateX: left ? [0, -dist] : [-dist, 0],
+        duration: dist * 38,
+        ease: 'linear',
+        loop: true,
+      });
+      track.parentNode.addEventListener('mouseenter', function () {
+        run.pause();
+      });
+      track.parentNode.addEventListener('mouseleave', function () {
+        run.resume();
+      });
+    });
+  }
+
+  var swapApi = swap ? initSwap() : null;
+
+  if (document.querySelector('[data-replace]') && !reduced && 'IntersectionObserver' in window) {
+    var lib = document.createElement('script');
+    lib.src = 'scripts/vendor/anime.min.js';
+    lib.onload = function () {
+      if (!(window.anime && window.anime.createTimeline)) return;
+      A = window.anime;
+      if (swapApi) swapApi.enhance();
+      initTickers();
+    };
+    document.head.appendChild(lib);
+  }
+
   /* --------------------------------------------------------------- drawer */
 
   var burger = document.querySelector('.nav__burger');
@@ -61,7 +291,7 @@
   }
 
   /* ---------------------------------------------------------- calculator
-     The assumptions are on the page on purpose. Change them and the number
+     Every assumption is on the page and can be changed, and the number
      changes. Model, per person per week:
 
        decision meetings  = meetings x share

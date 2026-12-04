@@ -55,7 +55,7 @@
       <a class="nav__link" href="how-it-works.html">How it works</a>
       <a class="nav__link" href="security.html">Security</a>
       <a class="nav__link" href="index.html#replace">What it replaces</a>
-      <a class="nav__link" href="index.html#arithmetic">The arithmetic</a>
+      <a class="nav__link" href="index.html#time-back">Time back</a>
     </nav>
 
     <div class="nav__group nav__group--end">
@@ -74,7 +74,7 @@
       <a href="how-it-works.html">How it works</a>
       <a href="security.html">Security</a>
       <a href="index.html#replace">What it replaces</a>
-      <a href="index.html#arithmetic">The arithmetic</a>
+      <a href="index.html#time-back">Time back</a>
       <a href="https://app.extensyv.com" target="_blank" rel="noopener">Sign in</a>
     </nav>
     <div class="cta-row">
@@ -240,9 +240,9 @@
       <p class="eyebrow">The problem</p>
       <h2 class="h2">More than half of all meetings end with no decision and no owner.</h2>
       <p class="deck">
-        That is not a scheduling problem wearing a scheduling costume. It is a decision problem. And the cost is not the
-        hour in the room: it is the hour before it, the hour after it, and the hour three weeks later when it happens
-        again.
+        Better calendars will not fix that, because the calendar was never the problem. Nobody was asked to decide, so
+        nobody did. The hour in the room is the smallest part of the cost. The larger part is the hour of preparation
+        before it, the hour of follow-up after it, and the repeat meeting three weeks later.
       </p>
     </div>
 
@@ -272,11 +272,11 @@
 <section class="section">
   <div class="wrap">
     <div class="head">
-      <p class="eyebrow">Four years of AI</p>
-      <h2 class="h2">Four years of AI made the meeting cheaper. It did not remove it.</h2>
+      <p class="eyebrow">Why AI has not fixed it</p>
+      <h2 class="h2">AI made the meeting cheaper to run. People now hold more of them.</h2>
       <p class="deck">
-        The last four years produced more work software than the previous twenty, and the number of meetings went up.
-        Four plain reasons.
+        Notetakers, schedulers and assistants all make the meeting easier to hold. None of them asks whether it needed
+        to happen. Here is why that keeps failing.
       </p>
     </div>
 
@@ -400,10 +400,10 @@
   <div class="wrap">
     <div class="head">
       <p class="eyebrow">The decision card</p>
-      <h2 class="h2">Short, uncluttered, every option on the table.</h2>
+      <h2 class="h2">One page holds the whole decision.</h2>
       <p class="deck">
-        This is the whole interface. If a decision does not fit on this page, it was never a decision &mdash; it was a
-        meeting.
+        Every option, its cost, the agents&rsquo; recommendation and the strongest argument against it. If a decision
+        will not fit on this page, it needs people in a room, and Extensyv will tell you so.
       </p>
     </div>
 
@@ -570,69 +570,273 @@
 </section>
 
 <!-- ==================================================== what it replaces -->
-<section class="section section--paper" id="replace">
+<section class="section section--paper replace" id="replace" data-replace>
   <div class="wrap">
-    <div class="head">
-      <p class="eyebrow">The honest test</p>
-      <h2 class="h2">What it replaces. What it does not.</h2>
+    <div class="replace__head">
+      <div>
+        <p class="eyebrow">What it replaces</p>
+        <h2 class="h2">Clear your calendar, not your social life.</h2>
+      </div>
       <p class="deck">
-        Meeting by meeting. Where the answer is no, it says so &mdash; which is the only reason to believe the yes.
+        Extensyv lives where the work happens. It replaces meetings like the ones below, and many more. Your lunch and
+        your party are not on the list. Keep going to those.
       </p>
     </div>
 
-    <div class="verdict" role="list">
-      <div class="verdict__row" role="listitem">
-        <p class="verdict__what">Approvals, sign-offs, budget calls</p>
-        <p class="verdict__why"><strong>Yes.</strong> Options, limits enforced in software, one named decider, one page, a permanent record.</p>
-        <span class="chip chip--yes">Replaces</span>
+    <div class="swap" data-swap>
+      <div class="swap__list" role="tablist" aria-orientation="vertical" aria-label="Meetings Extensyv replaces">
+        <button class="swap__tab" type="button" role="tab" id="swap-tab-1" aria-controls="swap-panel-1" aria-selected="true">
+          <i class="swap__prog"></i>
+          <span class="swap__n">01</span>
+          <span class="swap__t">Approvals, <span class="nowrap">sign-offs</span> and budget calls</span>
+          <span class="swap__d">
+            Every option with its cost, your limits enforced in code, and one named decider. The answer goes into the
+            ledger.
+          </span>
+        </button>
+        <button class="swap__tab" type="button" role="tab" id="swap-tab-2" aria-controls="swap-panel-2" aria-selected="false" tabindex="-1">
+          <i class="swap__prog"></i>
+          <span class="swap__n">02</span>
+          <span class="swap__t">Status updates and standups</span>
+          <span class="swap__d">
+            The agents collect the updates. You read the digest when it suits you, and nobody sits through the call.
+          </span>
+        </button>
+        <button class="swap__tab" type="button" role="tab" id="swap-tab-3" aria-controls="swap-panel-3" aria-selected="false" tabindex="-1">
+          <i class="swap__prog"></i>
+          <span class="swap__n">03</span>
+          <span class="swap__t">Brainstorms and prioritisation</span>
+          <span class="swap__d">
+            The agents generate the options and rank them against each person&rsquo;s priorities. A person approves the
+            outcome.
+          </span>
+        </button>
+        <button class="swap__tab" type="button" role="tab" id="swap-tab-4" aria-controls="swap-panel-4" aria-selected="false" tabindex="-1">
+          <i class="swap__prog"></i>
+          <span class="swap__n">04</span>
+          <span class="swap__t">Retros and kickoffs</span>
+          <span class="swap__d">
+            Each agent brings its person&rsquo;s view. What comes out is a short list of next steps, each with one owner.
+          </span>
+        </button>
+        <button class="swap__tab" type="button" role="tab" id="swap-tab-5" aria-controls="swap-panel-5" aria-selected="false" tabindex="-1">
+          <i class="swap__prog"></i>
+          <span class="swap__n">05</span>
+          <span class="swap__t">Training and certification</span>
+          <span class="swap__d">
+            Lessons, a quiz, grading by a person, and a certificate that anyone can check.
+          </span>
+        </button>
+        <button class="swap__tab" type="button" role="tab" id="swap-tab-6" aria-controls="swap-panel-6" aria-selected="false" tabindex="-1">
+          <i class="swap__prog"></i>
+          <span class="swap__n">06</span>
+          <span class="swap__t">Signing a document</span>
+          <span class="swap__d">
+            Each signer signs the hash of the exact text, and anyone can check the seal later. A simple electronic
+            signature, not a qualified one.
+          </span>
+        </button>
       </div>
-      <div class="verdict__row" role="listitem">
-        <p class="verdict__what">Status updates, standups, weekly syncs</p>
-        <p class="verdict__why"><strong>Yes.</strong> Agents compile the updates; you read a digest instead of attending.</p>
-        <span class="chip chip--yes">Replaces</span>
+
+      <div class="swap__stage">
+        <!-- 01 approvals -->
+        <div class="swap__panel" role="tabpanel" id="swap-panel-1" aria-labelledby="swap-tab-1">
+          <p class="swap__cap">Every option with its cost, your limits enforced in code, and one named decider. The answer goes into the ledger.</p>
+          <div class="swap__was" aria-hidden="true">
+            <p class="swap__block"><span class="swap__when">Thu 10:00</span><span class="swap__what">Budget call<i class="swap__strike"></i></span></p>
+            <p class="swap__saved">&minus;<b data-count="45">45</b> min in a room</p>
+          </div>
+          <article class="card art" aria-label="Example: a decision card">
+            <header class="card__head"><span>Decision card &middot; Recommendation</span><span class="card__badge">Awaiting you</span></header>
+            <div class="card__body">
+              <p class="card__title" data-step>Approve Renew Acme, 12 months with an exit clause, $240k a year.</p>
+              <div class="card__metrics" data-step>
+                <div><div class="card__metric-label">Agent agreement</div><div class="card__metric-value">95%</div></div>
+                <div><div class="card__metric-label">Stakes</div><div class="card__metric-value">Medium</div></div>
+                <div><div class="card__metric-label">Reversibility</div><div class="card__metric-value">Reversible</div></div>
+              </div>
+              <div class="rail" data-step>
+                <div class="rail__label">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 2.5h11v8h-6l-3 3v-3h-2z" /></svg>
+                  Strongest objection
+                </div>
+                <p class="rail__text">The exit clause is an amendment the other side has not agreed to.</p>
+                <p class="rail__meta">Severity 78%</p>
+              </div>
+              <div class="art__actions" data-step>
+                <span class="art__btn art__btn--primary">Approve</span>
+                <span class="art__btn">Object</span>
+                <span class="art__btn">Take over</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- 02 status -->
+        <div class="swap__panel" role="tabpanel" id="swap-panel-2" aria-labelledby="swap-tab-2" hidden>
+          <p class="swap__cap">The agents collect the updates. You read the digest when it suits you, and nobody sits through the call.</p>
+          <div class="swap__was" aria-hidden="true">
+            <p class="swap__block"><span class="swap__when">Mon 09:30</span><span class="swap__what">Weekly sync<i class="swap__strike"></i></span></p>
+            <p class="swap__saved">&minus;<b data-count="30">30</b> min in a room</p>
+          </div>
+          <article class="card art" aria-label="Example: a weekly digest">
+            <header class="card__head"><span>Weekly digest &middot; Product team</span><span class="art__tag">3 min read</span></header>
+            <div class="card__body">
+              <ul class="art__rows">
+                <li class="art__row" data-step><span class="art__who">Alice</span><span class="art__say">Vendor shortlist is done and shared.</span><span class="art__state">Done</span></li>
+                <li class="art__row" data-step><span class="art__who">Bob</span><span class="art__say">Pricing sheet went to all three carriers.</span><span class="art__state">On track</span></li>
+                <li class="art__row" data-step><span class="art__who">Carol</span><span class="art__say">Contract review is waiting on your answer about the exit clause.</span><span class="art__state art__state--flag">Needs you</span></li>
+                <li class="art__row" data-step><span class="art__who">Dev</span><span class="art__say">Onboarding flow shipped to ten customers.</span><span class="art__state">Done</span></li>
+                <li class="art__row" data-step><span class="art__who">Mia</span><span class="art__say">Support backlog is down to nine tickets.</span><span class="art__state">On track</span></li>
+              </ul>
+              <p class="art__foot" data-step>Five updates, one needs you. Nobody joined a call.</p>
+            </div>
+          </article>
+        </div>
+
+        <!-- 03 ideas -->
+        <div class="swap__panel" role="tabpanel" id="swap-panel-3" aria-labelledby="swap-tab-3" hidden>
+          <p class="swap__cap">The agents generate the options and rank them against each person&rsquo;s priorities. A person approves the outcome.</p>
+          <div class="swap__was" aria-hidden="true">
+            <p class="swap__block"><span class="swap__when">Wed 14:00</span><span class="swap__what">Brainstorm<i class="swap__strike"></i></span></p>
+            <p class="swap__saved">&minus;<b data-count="60">60</b> min in a room</p>
+          </div>
+          <article class="card art" aria-label="Example: ranked ideas">
+            <header class="card__head"><span>Ranked options &middot; Q3 growth ideas</span><span class="card__badge">Awaiting you</span></header>
+            <div class="card__body">
+              <ol class="art__ranks">
+                <li class="art__rank art__rank--top" data-step><span class="art__pos">1</span><span class="art__label">Onboarding checklist<em class="art__top">Top pick</em></span><span class="art__score">92</span><span class="art__meter"><i style="--v: 92"></i></span></li>
+                <li class="art__rank" data-step><span class="art__pos">2</span><span class="art__label">Weekly office hours</span><span class="art__score">81</span><span class="art__meter"><i style="--v: 81"></i></span></li>
+                <li class="art__rank" data-step><span class="art__pos">3</span><span class="art__label">Referral credit</span><span class="art__score">64</span><span class="art__meter"><i style="--v: 64"></i></span></li>
+                <li class="art__rank" data-step><span class="art__pos">4</span><span class="art__label">Partner webinar</span><span class="art__score">52</span><span class="art__meter"><i style="--v: 52"></i></span></li>
+                <li class="art__rank" data-step><span class="art__pos">5</span><span class="art__label">Rewrite the docs</span><span class="art__score">31</span><span class="art__meter"><i style="--v: 31"></i></span></li>
+              </ol>
+              <p class="art__foot" data-step>Ranked against each person&rsquo;s priorities. You approve the outcome.</p>
+            </div>
+          </article>
+        </div>
+
+        <!-- 04 retro -->
+        <div class="swap__panel" role="tabpanel" id="swap-panel-4" aria-labelledby="swap-tab-4" hidden>
+          <p class="swap__cap">Each agent brings its person&rsquo;s view. What comes out is a short list of next steps, each with one owner.</p>
+          <div class="swap__was" aria-hidden="true">
+            <p class="swap__block"><span class="swap__when">Fri 15:00</span><span class="swap__what">Sprint retro<i class="swap__strike"></i></span></p>
+            <p class="swap__saved">&minus;<b data-count="45">45</b> min in a room</p>
+          </div>
+          <article class="card art" aria-label="Example: retro actions">
+            <header class="card__head"><span>Retro &middot; Sprint 14</span><span class="art__tag">4 actions</span></header>
+            <div class="card__body">
+              <ul class="art__rows">
+                <li class="art__action" data-step><span class="art__check"></span><span class="art__say">Fix the flaky deploy check</span><span class="art__owner"><span class="art__avatar">B</span>Bob</span><span class="art__due">Fri</span></li>
+                <li class="art__action" data-step><span class="art__check"></span><span class="art__say">Write the onboarding runbook</span><span class="art__owner"><span class="art__avatar">A</span>Alice</span><span class="art__due">Tue</span></li>
+                <li class="art__action" data-step><span class="art__check"></span><span class="art__say">Drop the second status meeting</span><span class="art__owner"><span class="art__avatar">C</span>Carol</span><span class="art__due">Mon</span></li>
+                <li class="art__action" data-step><span class="art__check"></span><span class="art__say">Re-run the pricing test</span><span class="art__owner"><span class="art__avatar">D</span>Dev</span><span class="art__due">Fri</span></li>
+              </ul>
+              <p class="art__foot" data-step>Every action has one owner and a date.</p>
+            </div>
+          </article>
+        </div>
+
+        <!-- 05 training -->
+        <div class="swap__panel" role="tabpanel" id="swap-panel-5" aria-labelledby="swap-tab-5" hidden>
+          <p class="swap__cap">Lessons, a quiz, grading by a person, and a certificate that anyone can check.</p>
+          <div class="swap__was" aria-hidden="true">
+            <p class="swap__block"><span class="swap__when">Tue 13:00</span><span class="swap__what">Data handling training<i class="swap__strike"></i></span></p>
+            <p class="swap__saved">&minus;<b data-count="90">90</b> min in a room</p>
+          </div>
+          <article class="card art" aria-label="Example: a certificate">
+            <header class="card__head"><span>Certificate &middot; Data handling</span><span class="art__tag">Verifiable</span></header>
+            <div class="card__body art__cert">
+              <span class="art__seal" data-step>E<i></i></span>
+              <p class="art__cert-kicker" data-step>Certificate of completion</p>
+              <p class="art__cert-name" data-step>Mia Okafor</p>
+              <p class="art__cert-line" data-step>Passed Data handling, 18 of 20. Quiz graded by Alice.</p>
+              <p class="art__hash" data-step>sha256 3f9a1c07&hellip;c21e</p>
+              <p class="art__foot" data-step>Anyone with the link can check it.</p>
+            </div>
+          </article>
+        </div>
+
+        <!-- 06 signing -->
+        <div class="swap__panel" role="tabpanel" id="swap-panel-6" aria-labelledby="swap-tab-6" hidden>
+          <p class="swap__cap">Each signer signs the hash of the exact text, and anyone can check the seal later. A simple electronic signature, not a qualified one.</p>
+          <div class="swap__was" aria-hidden="true">
+            <p class="swap__block"><span class="swap__when">Thu 16:00</span><span class="swap__what">Contract signing<i class="swap__strike"></i></span></p>
+            <p class="swap__saved">&minus;<b data-count="30">30</b> min in a room</p>
+          </div>
+          <article class="card art" aria-label="Example: a signed document">
+            <header class="card__head"><span>Mutual NDA &middot; Version 3</span><span class="art__tag">Sealed</span></header>
+            <div class="card__body">
+              <div class="art__doc" data-step>
+                <i class="art__line" style="--w: 92%"></i>
+                <i class="art__line" style="--w: 100%"></i>
+                <i class="art__line" style="--w: 78%"></i>
+                <i class="art__line" style="--w: 96%"></i>
+              </div>
+              <ul class="art__sigs">
+                <li class="art__sig" data-step><span class="art__ink">Alice</span><span class="art__time">Signed 09:14</span></li>
+                <li class="art__sig" data-step><span class="art__ink">Bob Rivera</span><span class="art__time">Signed 09:31</span></li>
+                <li class="art__sig" data-step><span class="art__ink">Carol</span><span class="art__time">Signed 10:02</span></li>
+              </ul>
+              <p class="art__seal-line" data-step>
+                <svg viewBox="0 0 16 16" fill="none" stroke-width="1.6" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 5" /></svg>
+                Seal 0591&hellip;e7a2 &middot; every signature covers the exact text
+              </p>
+            </div>
+          </article>
+        </div>
       </div>
-      <div class="verdict__row" role="listitem">
-        <p class="verdict__what">Brainstorms, prioritisation, retros, kickoffs</p>
-        <p class="verdict__why"><strong>Yes</strong>, with a person approving the outcome.</p>
-        <span class="chip chip--yes">Replaces</span>
+    </div>
+
+    <div class="rmore" data-more>
+      <div class="rmore__top">
+        <h3 class="rmore__title">&hellip;and much more.</h3>
+        <div class="rmore__side">
+          <p class="rmore__body">
+            If a meeting exists to decide something, approve something or pass something along, it can run as a space.
+          </p>
+          <a class="link" href="#time-back">
+            See how many hours that adds up to <span class="link__arrow" aria-hidden="true">&rarr;</span>
+          </a>
+        </div>
       </div>
-      <div class="verdict__row" role="listitem">
-        <p class="verdict__what">Training and certification</p>
-        <p class="verdict__why"><strong>Yes.</strong> Lessons, a quiz, grading by a person, and a certificate anyone can check.</p>
-        <span class="chip chip--yes">Replaces</span>
+      <div class="rmore__ticker">
+        <ul class="rmore__track" data-track="left">
+          <li>Vendor reviews</li>
+          <li>Hiring decisions</li>
+          <li>Roadmap calls</li>
+          <li>Renewals</li>
+          <li>Policy changes</li>
+          <li>Quarterly planning</li>
+          <li>Launch go or no-go</li>
+          <li>Budget reviews</li>
+        </ul>
       </div>
-      <div class="verdict__row" role="listitem">
-        <p class="verdict__what">Signing a document</p>
-        <p class="verdict__why"><strong>Yes.</strong> Each signer signs the hash of the exact text, and the seal can be checked later. A simple signature, not a qualified one.</p>
-        <span class="chip chip--yes">Replaces</span>
-      </div>
-      <div class="verdict__row" role="listitem">
-        <p class="verdict__what">Negotiating with an outside party</p>
-        <p class="verdict__why"><strong>Partly.</strong> Internal disagreement, yes. A vendor or customer cannot hold authority inside a space, so the last mile is still a call.</p>
-        <span class="chip chip--partly">Partly</span>
-      </div>
-      <div class="verdict__row" role="listitem">
-        <p class="verdict__what">A hard conversation between two people</p>
-        <p class="verdict__why"><strong>No, and it says so.</strong> It prepares the agenda and recommends 15&ndash;30 minutes live.</p>
-        <span class="chip chip--no">Keeps</span>
-      </div>
-      <div class="verdict__row" role="listitem">
-        <p class="verdict__what">A lunch, a party, a relationship</p>
-        <p class="verdict__why"><strong>No.</strong> Never will be. That is the point of them.</p>
-        <span class="chip chip--no">Keeps</span>
+      <div class="rmore__ticker">
+        <ul class="rmore__track" data-track="right">
+          <li>Procurement sign-off</li>
+          <li>Expense approvals</li>
+          <li>Content approvals</li>
+          <li>Access requests</li>
+          <li>Pricing changes</li>
+          <li>Incident follow-ups</li>
+          <li>Handover notes</li>
+          <li>Onboarding check-ins</li>
+        </ul>
       </div>
     </div>
   </div>
 </section>
 
-<!-- ======================================================== the arithmetic -->
-<section class="section" id="arithmetic">
+<!-- ======================================================== time back -->
+<section class="section" id="time-back">
   <div class="wrap">
     <div class="head">
-      <p class="eyebrow">The arithmetic</p>
-      <h2 class="h2">Do the arithmetic on your own week.</h2>
+      <p class="eyebrow">Time back</p>
+      <h2 class="h2">Measure the time you win back by replacing your meetings.</h2>
       <p class="deck">
-        The assumptions are on the page on purpose. Change them and the number changes.
+        Set the sliders to your own week. Each input is shown, and each one can be changed, so the total is based on
+        your calendar and not on ours.
       </p>
     </div>
 
@@ -657,7 +861,7 @@
 
         <div class="calc__field">
           <div class="calc__label-row">
-            <label class="calc__label" for="c-share">Share that exist to decide, approve or pass information along</label>
+            <label class="calc__label" for="c-share">Share that only decide, approve or pass information along</label>
             <output class="calc__value" data-out="share" for="c-share">50%</output>
           </div>
           <input class="calc__range" id="c-share" data-in="share" type="range" min="10" max="90" step="5" value="50" />
@@ -675,40 +879,39 @@
       <div class="calc__out">
         <p class="calc__big"><span data-res="hours">180</span> <span class="calc__big-unit">hours</span></p>
         <p class="calc__big-label">
-          returned per person, every year &mdash; about <strong data-res="weeks">4.5</strong> working weeks back, each of
-          them.
+          back per person, per year. That is about <strong data-res="weeks">4.5</strong> working weeks.
         </p>
 
         <dl class="calc__rows">
           <div class="calc__row">
-            <dt>Meetings that should not need a room</dt>
+            <dt>Meetings Extensyv can replace</dt>
             <dd><span data-res="decision">6.0</span> a week</dd>
           </div>
           <div class="calc__row">
-            <dt>Hours spent in them</dt>
+            <dt>Hours those meetings take</dt>
             <dd data-res="inRoom">4.5 h</dd>
           </div>
           <div class="calc__row calc__row--cost">
-            <dt>Your own time: write the mandate, answer the card</dt>
+            <dt>Your time in Extensyv: write the mandate, answer the card</dt>
             <dd data-res="own">&minus;0.5 h</dd>
           </div>
           <div class="calc__row">
-            <dt>Net, per person per week</dt>
+            <dt>Hours back per person, per week</dt>
             <dd data-res="net">4.0 h</dd>
           </div>
           <div class="calc__row">
-            <dt>Across the organisation, a year</dt>
+            <dt>Hours back across everyone, per year</dt>
             <dd data-res="org">36,000 h</dd>
           </div>
           <div class="calc__row">
-            <dt>That is</dt>
+            <dt>Equal to</dt>
             <dd><span data-res="fte">20</span> full-time people</dd>
           </div>
         </dl>
 
         <p class="calc__assumption">
-          45 working weeks a year, 40 hours a week. Five minutes of your own time per replaced meeting. This is an
-          estimate from the stated assumptions, not a measurement &mdash; which is why you can move every one of them.
+          Assumes 45 working weeks a year, 40 hours a week, and five minutes of your own time per replaced meeting. The
+          result is an estimate from those inputs, not a measurement.
         </p>
       </div>
     </div>
@@ -723,7 +926,7 @@
       <h2 class="h2">&ldquo;That is not what we agreed&rdquo; becomes a question with an answer.</h2>
       <p class="deck" style="color: #d9d6d0">
         Every decision lands in an append-only, hash-chained ledger, together with the exact card the decider was shown.
-        The record is not a by-product of the product. It is the product.
+        When someone asks what was decided, who decided it and what they were shown, you open the ledger.
       </p>
     </div>
 
@@ -824,10 +1027,10 @@
 <section class="section section--tight">
   <div class="wrap">
     <div class="head head--center">
-      <h2 class="h2">Cancel that meeting.</h2>
+      <h2 class="h2">Start with one meeting.</h2>
       <p class="deck">
-        Not every meeting. A party is still a party and you should go. Extensyv works where real work, planning and
-        action live.
+        Pick the recurring meeting that mostly exists to get a decision or a sign-off. Set it up as a space, write your
+        mandate, and see what is waiting for you when it would have started.
       </p>
       <div class="cta-row cta-row--center" style="margin-top: 2rem">
         <a class="btn btn--primary btn--lg" href="https://app.extensyv.com" target="_blank" rel="noopener">Cancel a meeting</a>
@@ -859,7 +1062,7 @@
           <li><a href="how-it-works.html">How it works</a></li>
           <li><a href="security.html">Security</a></li>
           <li><a href="index.html#replace">What it replaces</a></li>
-          <li><a href="index.html#arithmetic">The arithmetic</a></li>
+          <li><a href="index.html#time-back">Time back</a></li>
           <li><a href="index.html#record">The record</a></li>
         </ul>
       </div>

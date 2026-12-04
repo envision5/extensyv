@@ -232,6 +232,172 @@ CAP = {
 }
 
 
+COLO = {
+    "title": "Renew the Frankfurt colo at +22%, or migrate to Dublin?",
+    "objective": ("The Frankfurt lease expires in March. The renewal offer is +22% on a three-year term with no break "
+                  "clause; Dublin is cheaper from year two but needs a data-transfer review and nine months of "
+                  "dual-running. Running cloud-only is the cheapest on paper and has no plan behind it."),
+    "agenda": ["What the +22% actually buys, and what the market says",
+               "Renew, migrate, or let the lease lapse",
+               "Who owns the fallback if the chosen path slips"],
+    "format": "decision",
+    "duration_minutes": 45,
+    "constraints": [
+        {"kind": "required_signoff", "label": "A facility commitment needs legal sign-off",
+         "params": {"role": "legal", "applies_to": ["approval"]}},
+        {"kind": "approval_above", "label": "Anything above $1.5M a year needs Alice", "params": {"amount": 1500000}},
+    ],
+    "decisions": [{
+        "title": "Where does the primary data centre run from April?",
+        "description": ("Frankfurt's operator has offered a three-year renewal at +22%, take it or leave it by "
+                        "January. Dublin quotes 1.35M a year from year two with a 600k migration and nine months of "
+                        "dual-running. Letting the lease lapse and running cloud-only is cheapest on paper and has "
+                        "no funded plan, no schedule and no rollback."),
+        "decision_type": "approval",
+        "decider_id": "alice",
+        "options": [
+            {"id": "renew", "label": "Renew Frankfurt for three years",
+             "detail": ("1.9M a year, +22%, three-year term, no break clause in their standard terms. No migration, "
+                        "no downtime, no data-transfer review. Locks the increase in for three years and commits us "
+                        "to a facility we have already outgrown."),
+             "amount": 1900000, "term_months": 36, "exit_clause": False},
+            {"id": "migrate", "label": "Migrate to Dublin over nine months",
+             "detail": ("1.35M a year from year two, plus 600k to migrate and nine months of dual-running. Needs a "
+                        "DPIA before any customer data crosses the border. Cheaper than renewing by year three, but "
+                        "the execution risk lands squarely in Q1."),
+             "amount": 1350000, "term_months": 60, "exit_clause": True},
+            {"id": "cloud", "label": "Let the lease lapse and run cloud-only",
+             "detail": ("1.1M a year at current volumes and no facility to manage. The cloud migration is unfunded "
+                        "and unscheduled, and would have to complete before the lease ends in March. Nothing about "
+                        "that plan exists yet beyond the intention."),
+             "amount": 1100000, "exit_clause": True},
+        ],
+    }],
+    "invitees": [("bob", "consulted"), ("carol", "consulted"), ("dana", "consulted")],
+    "mandates": {
+        "alice": {
+            "preferences": {"priorities": ["execution risk", "cost", "speed"],
+                            "red_lines": ["No unfunded dependency on a migration that has no plan"],
+                            "notes": ("I own the Q1 close. Anything that lands between January and March lands on my "
+                                      "team, and we do not have the people to absorb it.")},
+            "rules": ["Escalate any commitment above $1.5M a year"],
+            "escalation_thresholds": {"stakes_above": 1500000},
+        },
+        "bob": {
+            "preferences": {"priorities": ["cost", "leverage"],
+                            "red_lines": ["No renewal longer than 12 months without a break clause"],
+                            "notes": ("22% is the number they chose because we did not push back last time. Signing "
+                                      "three years at that number tells them it worked.")},
+            "rules": ["Never accept a headline increase without a comparable market quote"],
+            "escalation_thresholds": {"stakes_above": 500000},
+        },
+        "carol": {
+            "preferences": {"priorities": ["regulatory risk", "contract risk"],
+                            "red_lines": ["No customer data leaves the EU without a completed DPIA"],
+                            "notes": ("Dublin is still inside the EU, but the transfer review is not optional and it "
+                                      "is not quick. A nine-month move that assumes it will be signed off is a plan "
+                                      "that assumes my team away.")},
+            "rules": ["Any data-residency change needs a completed DPIA before it starts"],
+            "escalation_thresholds": {"stakes_above": 250000},
+        },
+        "dana": {
+            "preferences": {"priorities": ["auditability", "evidence"],
+                            "red_lines": [],
+                            "notes": ("I can audit any of the three as long as the fallback is written down and "
+                                      "someone owns it. What I cannot audit is a move with no rollback, and the "
+                                      "cloud option currently has neither a schedule nor an owner.")},
+            "rules": ["Record who owns the fallback for every infrastructure commitment"],
+            "escalation_thresholds": {"stakes_above": 250000},
+        },
+    },
+}
+
+
+BUILD = {
+    "title": "Do we build the usage-metering service or buy one?",
+    "objective": ("Finance reconciles customer usage from a spreadsheet and a cron job that has broken twice this "
+                  "quarter. Building it ourselves is 180k and five months; buying is 165k a year and six weeks, but "
+                  "the per-seat price climbs and the data leaves our environment. Shipping the current thing is free "
+                  "and already costing us nine days a month."),
+    "agenda": ["What the two failures last quarter actually cost",
+               "Build, buy, or keep the current thing for one more quarter",
+               "What has to be true before we can turn the old path off"],
+    "format": "decision",
+    "duration_minutes": 40,
+    "constraints": [
+        {"kind": "required_signoff", "label": "A vendor contract needs legal sign-off",
+         "params": {"role": "legal", "applies_to": ["approval"]}},
+        {"kind": "approval_above", "label": "Anything above $150k needs Alice", "params": {"amount": 150000}},
+    ],
+    "decisions": [{
+        "title": "How do we meter customer usage from Q1?",
+        "description": ("The spreadsheet and cron job behind usage billing broke twice last quarter and finance no "
+                        "longer trusts the number. A build is 180k and five months of two engineers. The vendor "
+                        "quotes 165k a year with six weeks to live, priced per seat, and usage data leaves our "
+                        "environment. Keeping the current path costs nothing and is already costing nine days a "
+                        "month of reconciliation."),
+        "decision_type": "approval",
+        "decider_id": "alice",
+        "options": [
+            {"id": "build", "label": "Build it in-house",
+             "detail": ("180k fully loaded for two engineers over five months. We own it, it runs inside our own "
+                        "environment, and the schema is ours to change. It lands after the board date I already "
+                        "committed to, and the two people who would build it are the two who currently keep the "
+                        "spreadsheet alive."),
+             "amount": 180000, "term_months": 5, "exit_clause": True},
+            {"id": "buy", "label": "Buy the vendor's metering service",
+             "detail": ("165k a year, six weeks to live, priced per seat so the bill grows with headcount. Usage "
+                        "data leaves our environment and lands in theirs. Twelve-month term, no break clause, and "
+                        "their procurement review alone takes six weeks."),
+             "amount": 165000, "term_months": 12, "exit_clause": False},
+            {"id": "keep", "label": "Keep the spreadsheet for one more quarter",
+             "detail": ("No spend, no migration, no decision this quarter. The cron job has broken twice in three "
+                        "months and reconciliation took nine days last close. Nobody owns it, and nothing about it "
+                        "is documented."),
+             "amount": 0, "exit_clause": True},
+        ],
+    }],
+    "invitees": [("bob", "consulted"), ("carol", "consulted"), ("dana", "consulted")],
+    "mandates": {
+        "alice": {
+            "preferences": {"priorities": ["launch date", "control"],
+                            "red_lines": ["No dependency I cannot cancel inside a quarter"],
+                            "notes": ("I have already given the board a date for usage billing. A five-month build "
+                                      "misses it, and a twelve-month licence with no break clause outlives the "
+                                      "date I am being held to.")},
+            "rules": ["Escalate any commitment above $150k"],
+            "escalation_thresholds": {"stakes_above": 150000},
+        },
+        "bob": {
+            "preferences": {"priorities": ["cost", "predictability"],
+                            "red_lines": ["No annual licence above $150k without a break clause"],
+                            "notes": ("Per-seat pricing is exactly how we got burned on the last three contracts. "
+                                      "The headline is 165k and the bill is whatever headcount does next year.")},
+            "rules": ["Never sign a per-seat contract without a cap"],
+            "escalation_thresholds": {"stakes_above": 100000},
+        },
+        "carol": {
+            "preferences": {"priorities": ["data residency", "contract risk"],
+                            "red_lines": ["No customer usage data leaves our environment"],
+                            "notes": ("The vendor's whole model is that the data sits with them. Their DPA is a "
+                                      "standard one and our procurement review takes six weeks before I can even "
+                                      "read it.")},
+            "rules": ["Any processor holding customer data needs a completed review first"],
+            "escalation_thresholds": {"stakes_above": 100000},
+        },
+        "dana": {
+            "preferences": {"priorities": ["auditability", "single source of truth"],
+                            "red_lines": ["No meter nobody can reconcile to the invoice"],
+                            "notes": ("I reconcile revenue every month. Last quarter it took nine days because the "
+                                      "cron job silently dropped a day of events and nobody noticed until the "
+                                      "invoice did not match.")},
+            "rules": ["Every number in a bill must trace to a record someone owns"],
+            "escalation_thresholds": {"stakes_above": 100000},
+        },
+    },
+}
+
+
 class Client:
     def __init__(self, base: str):
         self.base = base.rstrip("/")
@@ -293,7 +459,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--app", required=True)
     ap.add_argument("--start", action="store_true", help="start the deliberation after creating")
-    ap.add_argument("--only", choices=("incident", "northwind", "cap"), default=None,
+    ap.add_argument("--only", choices=("incident", "northwind", "cap", "colo", "build"), default=None,
                     help="create just one space instead of all three")
     a = ap.parse_args()
 
@@ -303,7 +469,8 @@ def main() -> int:
         sessions[who] = Client(base).login(f"{who}@acme.example")
         print(f"signed in as {who}")
 
-    plans = (("incident", INCIDENT, 90), ("northwind", EXCEPTION, 150), ("cap", CAP, 120))
+    plans = (("incident", INCIDENT, 90), ("northwind", EXCEPTION, 150), ("cap", CAP, 120),
+             ("colo", COLO, 120), ("build", BUILD, 120))
     ids = []
     for key, spec, offset in plans:
         if a.only and key != a.only:

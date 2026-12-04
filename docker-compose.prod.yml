@@ -143,10 +143,14 @@ services:
       dockerfile: harness/Dockerfile.worker
     image: extensyv-worker:${EXTENSYV_VERSION:-latest}
     command: ["python", "-m", "app.worker"]
+    # The harness loads a native addon. Its loader copies the binary into /tmp and dlopens it there, but the
+    # backend's /tmp is a noexec tmpfs, so that dlopen fails and every agent falls back to a single model call.
+    # Loading the binary straight from the image keeps /tmp noexec and the root filesystem read-only.
     environment:
       <<: *backend-env
       RUN_WORKER: "true"
       AGENT_ENGINE: ${AGENT_ENGINE:-harness}
+      NARB_DISABLE_NATIVE_CACHE: "1"
     volumes:
       - agent-homes:/agents   # each advocate's persisted sessions (memory across rounds)
     deploy:

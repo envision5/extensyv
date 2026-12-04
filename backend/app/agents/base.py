@@ -162,5 +162,14 @@ def load_prompt(name: str, **values: str) -> str:
     return Template(text).safe_substitute(**values)
 
 
+def advocate_prompt(station: str) -> str:
+    """The shared advocate discipline, then the station's own job.
+
+    One copy of "the mandate is the lens, agreement is not the goal" for every station: when it lived in each file
+    the three drifted, and the evidence and objection rounds stopped enforcing it at all.
+    """
+    return f"{load_prompt('advocate')}\n\n---\n\n{load_prompt(station)}"
+
+
 def dumps(payload: Any) -> str:
     return json.dumps(payload, indent=2, default=str)

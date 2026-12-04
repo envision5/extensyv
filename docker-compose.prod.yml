@@ -41,6 +41,10 @@ x-backend: &backend
     LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
     BUS: ${BUS:-local}
     STEP_DELAY_SECONDS: ${STEP_DELAY_SECONDS:-0.8}
+    # Deliberation passes: the ceiling, and whether a split room that is still moving earns another pass.
+    # Set MAX_ITERATIONS=1 and AUTO_REDELIBERATE=false to make every space a single pass.
+    MAX_ITERATIONS: ${MAX_ITERATIONS:-6}
+    AUTO_REDELIBERATE: ${AUTO_REDELIBERATE:-true}
     # Full-agent advocates run in the worker (harness/Dockerfile.worker); the api serves their tools at /mcp.
     SEARXNG_URL: http://searxng:8080
     MCP_INTERNAL_URL: http://api:8000/mcp/

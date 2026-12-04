@@ -205,7 +205,8 @@ class Settings(BaseSettings):
     scheduler_interval_seconds: float = 1.0
     objection_threshold: float = 0.3  # objections below this severity are not posted
     convergence_threshold: float = 0.85
-    max_iterations: int = 4  # object -> re-deliberate loops before a decision is marked failed
+    max_iterations: int = 6  # ceiling on deliberation passes before the room is asked to decide as it stands
+    auto_redeliberate: bool = True  # run another pass while the room is split and still moving (see runner)
     # --- knowledge: company documents and agent check-ins
     knowledge_storage_dir: str = ""  # encrypted originals (default ../.data/documents/<org>/<id>)
     knowledge_max_bytes: int = 15_000_000

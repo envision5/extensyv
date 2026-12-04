@@ -2,7 +2,7 @@
 synthesizes (decider's agent only). Output is validated and normalised before the orchestrator sees it."""
 from __future__ import annotations
 
-from .base import DeliberationContext, dumps, load_prompt
+from .base import DeliberationContext, advocate_prompt, dumps
 from .offline import offline_proposal
 from .schemas import ProposalInput, ProposalOutput
 
@@ -24,7 +24,7 @@ class ProposalStation:
     async def run(self, inp: ProposalInput, ctx: DeliberationContext) -> ProposalOutput:
         user = dumps({"task": TASKS[inp.mode], "mode": inp.mode, "context": ctx.brief(inp.user_id)})
         out = await ctx.agent_llm(inp.user_id).structured(
-            station=self.name, system=load_prompt("proposal"), user=user, schema=ProposalOutput,
+            station=self.name, system=advocate_prompt("proposal"), user=user, schema=ProposalOutput,
             offline=lambda: offline_proposal(inp, ctx),
         )
         return normalise(out, ctx)

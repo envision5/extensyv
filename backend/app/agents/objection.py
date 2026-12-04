@@ -3,7 +3,7 @@ computed against one principal's mandate and the owner's constraints. The card s
 this text: the runtime copies whatever this station returns."""
 from __future__ import annotations
 
-from .base import DeliberationContext, dumps, load_prompt
+from .base import DeliberationContext, advocate_prompt, dumps
 from .offline import offline_objection
 from .schemas import ObjectionInput, ObjectionOutput
 
@@ -27,7 +27,7 @@ class ObjectionStation:
             "context": ctx.brief(inp.user_id),
         })
         out = await ctx.agent_llm(inp.user_id).structured(
-            station=self.name, system=load_prompt("objection"), user=user, schema=ObjectionOutput,
+            station=self.name, system=advocate_prompt("objection"), user=user, schema=ObjectionOutput,
             offline=lambda: offline_objection(inp, ctx),
         )
         out.option_id = target.id

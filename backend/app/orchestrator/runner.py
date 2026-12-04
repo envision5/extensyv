@@ -76,6 +76,7 @@ class Orchestrator:
         self.worker_id = jobs.worker_id()
         self.tasks: dict[str, asyncio.Task] = {}
         self._job_of: dict[str, str] = {}  # decision id -> job id, for jobs this process runs
+        self._more_iteration: set[str] = set()  # decisions whose next pass is queued once this job is released
         self._background: list[asyncio.Task] = []
         self._wake = asyncio.Event()
         self._last_hourly = 0.0
@@ -222,6 +223,14 @@ class Orchestrator:
             self.tasks.pop(decision_id, None)  # from here spawn_format queues normally instead of returning early
             jobs.finish(job_id, ok, err)
             metrics.jobs_total.labels(kind if kind == "format" else "iteration", "ok" if ok else "error").inc()
+            if kind == "iteration" and ok and decision_id in self._more_iteration:
+                # A pass asked for another one. Queued here, after the job is finished and this task is out of the
+                # way: enqueue_iteration refuses while an active job exists, and the one we just ran was active.
+                self._more_iteration.discard(decision_id)
+                jobs.enqueue_iteration(decision_id)
+                self._wake.set()
+            else:
+                self._more_iteration.discard(decision_id)
             if kind == "format" and ok and _human_input_since(decision_id, started):
                 # Someone posted while the pass was running, so the artifact that just went out does not contain
                 # it. One more pass folds it in. Checked here, after the job is finished and this task is out of
@@ -574,10 +583,41 @@ class Orchestrator:
                                        content=out.position, meta=_with_trace(out, ctx, "proposal", u))
             await self._pause()
 
-        # ---- final convergence check, then the card
+        # ---- final convergence check, then either another pass or the card
         await self._checkpoint(decision_id)
         conv = await self._converge(decision_id, int(rnd), "final")
+        if self._should_redeliberate(decision_id, conv, iteration):
+            await messages.post_system(
+                rt, decision_id,
+                f"The room is still split (similarity {conv.score:.2f}) and positions moved this pass, so another "
+                "pass runs before anyone is asked to decide.",
+                {"redeliberate": True, "iteration": iteration, "score": conv.score}, kind="convergence", round=int(rnd))
+            ledger.record(extensyv_id, "iteration_reopened", "system",
+                          {"iteration": iteration, "score": conv.score, "reason": "split and still moving"}, decision_id)
+            self._more_iteration.add(decision_id)
+            hub.publish({"type": "decision_updated", "decision_id": decision_id}, extensyv_id)
+            return
         await self._finish(decision_id, extensyv_id, iteration, conv)
+
+    def _should_redeliberate(self, decision_id: str, conv: ConvergenceOutput, iteration: int) -> bool:
+        """Whether another pass could change anything.
+
+        Three conditions, all necessary: the room is split; the last pass actually moved somebody's ranking; and
+        the iteration ceiling has room. The middle one is what keeps this from burning passes on a room that has
+        settled into a stable disagreement -- repeating an iteration whose rankings did not budge tells the decider
+        nothing new, and the honest answer there is the split card, not another round.
+        """
+        st = self.rt.settings
+        if conv.converged or not st.auto_redeliberate or iteration >= st.max_iterations:
+            return False
+        ctx = self._ctx(decision_id)
+        checks = [m for m in ctx.messages if m.kind == "convergence" and m.iteration == ctx.iteration]
+        if len(checks) < 2:
+            return False  # only the check just posted: nothing earlier in this pass to compare against
+        before = (checks[-2].meta.get("convergence") or {}).get("top_choices") or {}
+        after = conv.top_choices or {}
+        return any(before.get(u) != after.get(u) for u in set(before) | set(after))
+
 
     async def _finish(self, decision_id: str, extensyv_id: str, iteration: int, conv: ConvergenceOutput) -> None:
         """End of an iteration: recommend a live conversation when the room needs one, then the card."""

@@ -12,6 +12,9 @@ x-backend: &backend
   restart: unless-stopped
   environment: &backend-env
     ENV: ${EXTENSYV_ENV:-production}
+    # Demo mode: one-click sign-in as the seeded people instead of SSO. The app refuses it when ENV=production,
+    # so this cannot leak into a real deployment.
+    DEV_LOGIN_ENABLED: ${DEV_LOGIN_ENABLED:-false}
     PUBLIC_URL: ${PUBLIC_URL}
     # API and workers connect as extensyv_app: not the owner, so row-level security applies (migrate uses the owner)
     DB_URL: postgresql://extensyv_app:${APP_DB_PASSWORD}@postgres:5432/extensyv
@@ -20,7 +23,7 @@ x-backend: &backend
     REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
     OIDC_ISSUER: ${AUTH_URL}/realms/extensyv
     OIDC_DISCOVERY_URL: http://keycloak:8080/realms/extensyv
-    OIDC_CLIENT_ID: extensyv-web
+    OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-extensyv-web}
     OIDC_SCOPES: openid email profile organization
     OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET}
     COOKIE_SECURE: ${COOKIE_SECURE:-true}

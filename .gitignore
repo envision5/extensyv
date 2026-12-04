@@ -28,3 +28,4 @@ backend/pip/
 
 # Local notes of another coding assistant; not part of the project
 /.workbuddy-ai/
+backend/.pytest-tmp/

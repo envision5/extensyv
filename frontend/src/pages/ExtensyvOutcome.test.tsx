@@ -45,7 +45,7 @@ describe('what a closed decision space produced', () => {
 
   it('does not offer a resolution for a decision that is still open', async () => {
     vi.spyOn(api, 'decisions').mockResolvedValue([
-      decision({ status: 'voting', chosen_option_id: null, signoffs: [], tally: null }),
+      decision({ status: 'converging', chosen_option_id: null, signoffs: [], tally: null }),
     ])
     show()
     await waitFor(() => expect(screen.getByTestId('record-outcome')).toBeInTheDocument())

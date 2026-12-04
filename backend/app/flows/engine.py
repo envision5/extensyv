@@ -183,7 +183,14 @@ def _apply_change(steps: list[dict], change: stations.FlowChange, allowed: set[s
             raise ValueError(f"unknown step kind {a.kind!r}")
         if a.key in {s["key"] for s in result}:
             raise ValueError(f"step key {a.key!r} already exists")
-        result.append({"key": a.key, "kind": a.kind, "title": a.title, "params": dict(a.params),
+        params = dict(a.params)
+        if kinds.KINDS[a.kind].human and params.get("reserved_class") is not None:
+            c = registry.get(params["reserved_class"])
+            if c is None or c.floor:
+                # The proposer named a reserved action that does not exist. The step stays as plain human work:
+                # an invented class never reaches the gate, and one wrong word should not cost the whole plan.
+                params.pop("reserved_class")
+        result.append({"key": a.key, "kind": a.kind, "title": a.title, "params": params,
                        "depends_on": list(a.depends_on), "owner": a.owner, "due_days": a.due_days, "locked": False})
     if len(result) > MAX_STEPS:
         raise ValueError("too many steps")
@@ -224,6 +231,9 @@ async def build_proposal(rt: "Runtime", flow_id: str) -> str | None:
                      {k: v for k, v in st.items() if k in ("key", "kind", "title", "params", "depends_on", "owner",
                                                            "due_days", "locked")} for st in steps]},
                  "decision": scope["decision"], "extensyv": scope["extensyv"], "allowed_kinds": sorted(kinds.KINDS),
+                 # The classes a human step may carry. Without the list the proposer invents a name, and one
+                 # invented name used to cost the whole plan.
+                 "allowed_reserved_classes": sorted(c.id for c in registry.REGISTRY.values() if not c.floor),
                  "people": people}
     proposer: dict[str, Any] = {"status": "ok", "note": ""}
     from ..llm import metering

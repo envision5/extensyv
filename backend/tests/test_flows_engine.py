@@ -505,3 +505,22 @@ def test_only_the_decision_service_closes_decisions_even_with_flows():
     from pathlib import Path
     src = Path(engine.__file__).read_text(encoding="utf-8-sig")
     assert not _closes_decisions(ast.parse(src))
+
+
+def test_an_invented_reserved_class_costs_the_step_its_class_not_the_plan():
+    """Live: the proposer wrote reserved_class "approve_commitment", which does not exist, and the whole
+    tailored plan was thrown away for it. The step stays as plain human work instead."""
+    from app.flows import stations
+
+    steps = [step("summary", "draft_document")]
+    change = stations.FlowChange(add=[stations.StepSpec(
+        key="alice_approve", kind="approval", title="Alice approves the commitment",
+        params={"reserved_class": "approve_commitment", "question": "Sign it?"})])
+    out = engine._apply_change(steps, change, set(kinds.KINDS))
+    added = next(s for s in out if s["key"] == "alice_approve")
+    assert added["params"] == {"question": "Sign it?"}  # still her approval, no invented class
+    kinds.validate_step(added, {"summary", "alice_approve"})  # and the plan now validates
+    # a class that does exist is kept
+    kept = engine._apply_change(steps, stations.FlowChange(add=[stations.StepSpec(
+        key="sign", kind="approval", title="Sign", params={"reserved_class": "sign_document"})]), set(kinds.KINDS))
+    assert next(s for s in kept if s["key"] == "sign")["params"]["reserved_class"] == "sign_document"

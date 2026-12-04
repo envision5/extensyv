@@ -1,6 +1,7 @@
-"""Create two showcase spaces on a running demo deployment, with per-person mandates.
+"""Create the showcase spaces on a running demo deployment, with per-person mandates.
 
     python scripts/seed_demo_spaces.py --app https://app.extensyv.com
+    python scripts/seed_demo_spaces.py --app https://app.extensyv.com --only cap --start
 
 Demo mode only: it signs in through /auth/dev-login, which the app refuses when ENV=production.
 Idempotent in the sense that it will create duplicates if run twice; it does not delete anything.
@@ -153,6 +154,84 @@ EXCEPTION = {
 }
 
 
+CAP = {
+    "title": "Cap every vendor term at 12 months?",
+    "objective": ("The Q3 consolidation took us from 31 vendors to 9. Procurement wants a standing rule for contract "
+                  "terms so the Q1 renewal cycle starts from a policy instead of nine separate negotiations, and "
+                  "legal wants the exit-clause language settled before anything is adopted."),
+    "agenda": ["What nine Q1 renewals exposed about auto-renewal exposure",
+               "A hard 12-month cap, 24 months with an exit, or case-by-case",
+               "Adopt as policy, with legal's exit-clause language attached"],
+    "format": "governance",
+    "duration_minutes": 30,
+    "constraints": [
+        {"kind": "required_signoff", "label": "A policy vote needs legal sign-off",
+         "params": {"role": "legal", "applies_to": ["vote"]}},
+        {"kind": "max_term_months", "label": "No term longer than 24 months", "params": {"max": 24}},
+    ],
+    "decisions": [{
+        "title": "Adopt a standing cap on vendor contract terms",
+        "description": ("All nine remaining vendors renew in Q1 on the terms we inherited from the consolidation. "
+                        "Six of them auto-renew for a further term if nobody gives notice, and nobody owns that "
+                        "calendar. This decides the rule every renewal is measured against."),
+        "decision_type": "vote",
+        "decider_id": "alice",
+        "rule": "supermajority", "threshold": 0.75, "quorum": 3,
+        "voters": ["alice", "bob", "carol", "dana"],
+        "veto_ids": ["carol"],
+        "options": [
+            {"id": "cap12", "label": "Cap every term at 12 months",
+             "detail": ("Every renewal goes back to market annually. We keep maximum leverage and no auto-renewal "
+                        "survives past twelve months. Nine renegotiations a year instead of nine every three, and "
+                        "legal's exit language stops mattering because nothing runs long enough to need it."),
+             "term_months": 12},
+            {"id": "cap24", "label": "24 months with a 90-day exit clause",
+             "detail": ("Locks pricing across two cycles while keeping a documented way out. Depends on the exit "
+                        "clause legal has drafted but not signed off, and puts a notice calendar on six vendors."),
+             "term_months": 24, "exit_clause": True},
+            {"id": "case", "label": "Case-by-case, with a recorded rationale",
+             "detail": ("No standing rule. Each renewal records why the term was chosen and who chose it. Keeps "
+                        "procurement flexible and leaves the auto-renewal exposure exactly where it is today.")},
+        ],
+    }],
+    "invitees": [("bob", "consulted"), ("carol", "consulted"), ("dana", "consulted")],
+    "mandates": {
+        "alice": {
+            "preferences": {"priorities": ["optionality", "cost", "speed"],
+                            "red_lines": ["No rule that makes every renewal a fresh negotiation"],
+                            "notes": ("We reorganise in Q3. A two-year lock on nine vendors is a bet that the org "
+                                      "chart does not move, and it will.")},
+            "rules": ["Escalate any term commitment beyond 24 months"],
+            "escalation_thresholds": {"stakes_above": 250000},
+        },
+        "bob": {
+            "preferences": {"priorities": ["leverage", "cost"],
+                            "red_lines": ["No auto-renewal without a notice calendar and an owner"],
+                            "notes": ("Annual renegotiation is the only leverage we have left after consolidating. "
+                                      "Nine renewals a year is work, but it is work we control.")},
+            "rules": ["Every renewal must name the person who owns the notice date"],
+            "escalation_thresholds": {"stakes_above": 100000},
+        },
+        "carol": {
+            "preferences": {"priorities": ["contract risk", "auditability"],
+                            "red_lines": ["No term adopted before the exit-clause language is signed off"],
+                            "notes": ("The cap itself is fine. What I will not do is bless a term structure while "
+                                      "the exit language is still a draft, because the draft is where the risk is.")},
+            "rules": ["No policy adopted ahead of its supporting contract language"],
+            "escalation_thresholds": {"stakes_above": 100000},
+        },
+        "dana": {
+            "preferences": {"priorities": ["auditability", "evidence"],
+                            "red_lines": ["No policy without a recorded rationale per renewal"],
+                            "notes": ("Internal audit cannot test a rule nobody recorded a decision against. "
+                                      "Whatever is adopted needs a written basis attached to each renewal.")},
+            "rules": ["Record the basis for every term exception"],
+            "escalation_thresholds": {"stakes_above": 50000},
+        },
+    },
+}
+
+
 class Client:
     def __init__(self, base: str):
         self.base = base.rstrip("/")
@@ -200,8 +279,8 @@ def create(client: Client, spec: dict, start_in_minutes: int) -> str:
         "constraints": spec["constraints"],
         "start_time": (datetime.now(timezone.utc) + timedelta(minutes=start_in_minutes)).isoformat(),
         "duration_minutes": spec["duration_minutes"],
-        "invitees": [{"user_id": "bob", "authority_level": "consulted"},
-                     {"user_id": "carol", "authority_level": "consulted"}],
+        "invitees": [{"user_id": uid, "authority_level": level}
+                     for uid, level in spec.get("invitees", (("bob", "consulted"), ("carol", "consulted")))],
         "decisions": spec["decisions"],
         "format": spec["format"],
     }
@@ -214,16 +293,21 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--app", required=True)
     ap.add_argument("--start", action="store_true", help="start the deliberation after creating")
+    ap.add_argument("--only", choices=("incident", "northwind", "cap"), default=None,
+                    help="create just one space instead of all three")
     a = ap.parse_args()
 
     base = a.app
     sessions: dict[str, Client] = {}
-    for who in ("alice", "bob", "carol"):
+    for who in ("alice", "bob", "carol", "dana"):
         sessions[who] = Client(base).login(f"{who}@acme.example")
         print(f"signed in as {who}")
 
+    plans = (("incident", INCIDENT, 90), ("northwind", EXCEPTION, 150), ("cap", CAP, 120))
     ids = []
-    for spec, offset in ((INCIDENT, 90), (EXCEPTION, 150)):
+    for key, spec, offset in plans:
+        if a.only and key != a.only:
+            continue
         print(f"\n{spec['title']}")
         sid = create(sessions["alice"], spec, offset)
         ids.append(sid)

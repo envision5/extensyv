@@ -59,11 +59,16 @@ export default function ExtensyvOutcome() {
     mutationFn: () => api.runFormat(id),
     onSettled: () => { qc.invalidateQueries({ queryKey: ['format', id] }); qc.invalidateQueries({ queryKey: ['outcome', id] }) },
   })
-  if (!m || f.isPending) {
+  if (!m) {
     return <SkeletonGroup className="space-y-3"><Skeleton className="h-6 w-56" /><Skeleton className="h-40 w-full rounded-lg" /></SkeletonGroup>
   }
+  // The format view is disabled for a decision format, and a disabled query reports isPending forever — so the
+  // format has to be checked before the pending flag, or this tab shows skeletons that never resolve.
   if (isDecisionFormat(m) || f.missing) {
     return <Panel><EmptyState title={t('formats.noOutcomeForDecision')}>{t('formats.noOutcomeForDecisionBody')}</EmptyState></Panel>
+  }
+  if (f.isPending) {
+    return <SkeletonGroup className="space-y-3"><Skeleton className="h-6 w-56" /><Skeleton className="h-40 w-full rounded-lg" /></SkeletonGroup>
   }
   if (f.error) return <Panel><ErrorState error={f.error} onRetry={() => f.refetch()} /></Panel>
   const v = f.data!

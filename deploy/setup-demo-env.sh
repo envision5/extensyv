@@ -60,6 +60,9 @@ DATA_ENCRYPTION_KEYS=$(gen)
 # EXTENSYV_ENV is what docker-compose.prod.yml reads; a bare ENV is ignored by the container.
 EXTENSYV_ENV=development
 DEV_LOGIN_ENABLED=true
+# sso is bool(OIDC_ISSUER and OIDC_CLIENT_ID) and OIDC_ISSUER derives from AUTH_URL, so blank the client id:
+# otherwise the login page offers "Sign in with SSO" pointing at a Keycloak this stack does not run.
+OIDC_CLIENT_ID=
 # true over https, false over http: a Secure cookie is never sent on a plain-http origin.
 COOKIE_SECURE=$COOKIE_SECURE
 

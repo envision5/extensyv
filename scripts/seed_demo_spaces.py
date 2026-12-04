@@ -313,6 +313,82 @@ COLO = {
 }
 
 
+PRICE = {
+    "title": "Price the Team plan at $19 or hold at $29?",
+    "objective": ("Sales says the $29 list price is losing every deal against a competitor at $19. Finance says "
+                  "the margin at $19 does not cover support. The board wants a number by Friday, and the annual "
+                  "discount on the table needs legal review before anyone signs it."),
+    "agenda": ["What the last two quarters of lost deals actually say",
+               "Hold at $29, drop to $19, or introduce a $24 tier",
+               "Who owns the pricing page change and the migration of existing accounts"],
+    "format": "decision",
+    "duration_minutes": 40,
+    "constraints": [
+        {"kind": "required_signoff", "label": "Any annual discount needs legal review",
+         "params": {"role": "legal", "applies_to": ["approval"]}},
+    ],
+    "decisions": [{
+        "title": "What does the Team plan cost from January?",
+        "description": ("Sales has lost nine of the last fourteen deals to a competitor priced at $19 and wants to "
+                        "match. Finance says support cost per seat is $11 and a $19 price leaves too little. A "
+                        "middle tier at $24 keeps the list price intact but adds a plan to maintain."),
+        "decision_type": "approval",
+        "decider_id": "alice",
+        "options": [
+            {"id": "hold", "label": "Hold the Team plan at $29",
+             "detail": ("No change, no migration, no new plan. Sales keeps losing deals at the current rate and has "
+                        "no counter to the $19 competitor. Margin stays at 62%."),
+             "amount": 0, "exit_clause": True},
+            {"id": "drop", "label": "Drop the Team plan to $19",
+             "detail": ("Matches the competitor. Support cost is $11 per seat, so margin falls to 42%. Needs every "
+                        "existing account migrated to the new price, and a 20% annual discount is being offered to "
+                        "close Q1 which legal has not reviewed."),
+             "amount": 190000, "term_months": 12, "exit_clause": True},
+            {"id": "tier", "label": "Introduce a $24 tier alongside $29",
+             "detail": ("Keeps the $29 list price for accounts that already pay it and gives sales a $24 answer. "
+                        "Costs an engineering quarter to build plan gating, and the pricing page has to explain two "
+                        "tiers to a buyer who currently sees one."),
+             "amount": 240000, "term_months": 12, "exit_clause": True},
+        ],
+    }],
+    "invitees": [("bob", "consulted"), ("carol", "consulted"), ("dana", "consulted")],
+    "mandates": {
+        "alice": {
+            "preferences": {"priorities": ["win rate", "speed"],
+                            "red_lines": ["No price change that leaves existing accounts on a worse deal"],
+                            "notes": ("I have to give the board a number on Friday. Nine of fourteen is not a "
+                                      "coincidence, but I am not repricing the book twice in one year.")},
+            "rules": ["Escalate any pricing change that touches existing contracts"],
+            "escalation_thresholds": {"stakes_above": 150000},
+        },
+        "bob": {
+            "preferences": {"priorities": ["margin", "predictability"],
+                            "red_lines": ["No price below $22 without a support-cost model"],
+                            "notes": ("Support is $11 a seat. At $19 we are running a charity with a login page, and "
+                                      "the annual discount makes it worse in the only quarter that matters.")},
+            "rules": ["Never approve a price without the margin it implies"],
+            "escalation_thresholds": {"stakes_above": 100000},
+        },
+        "carol": {
+            "preferences": {"priorities": ["contract risk", "regulatory risk"],
+                            "red_lines": ["No annual discount offered before I have reviewed the terms"],
+                            "notes": ("Sales is already quoting a 20% annual discount to close Q1 and nobody has sent "
+                                      "me the terms. If that lands in a signed contract I own the fallout.")},
+            "rules": ["Any discount that changes renewal terms needs review first"],
+            "escalation_thresholds": {"stakes_above": 100000},
+        },
+        "dana": {
+            "preferences": {"priorities": ["measurability", "single source of truth"],
+                            "red_lines": ["No price change we cannot measure the win rate against"],
+                            "notes": ("Last time we changed pricing nobody defined what winning looked like, so we "
+                                      "argued about it for a quarter. I want the metric and the owner before we ship.")},
+            "rules": ["Every pricing change ships with the number that proves it worked"],
+            "escalation_thresholds": {"stakes_above": 100000},
+        },
+    },
+}
+
+
 BUILD = {
     "title": "Do we build the usage-metering service or buy one?",
     "objective": ("Finance reconciles customer usage from a spreadsheet and a cron job that has broken twice this "
@@ -459,7 +535,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--app", required=True)
     ap.add_argument("--start", action="store_true", help="start the deliberation after creating")
-    ap.add_argument("--only", choices=("incident", "northwind", "cap", "colo", "build"), default=None,
+    ap.add_argument("--only", choices=("incident", "northwind", "cap", "colo", "build", "price"), default=None,
                     help="create just one space instead of all three")
     a = ap.parse_args()
 
@@ -470,7 +546,7 @@ def main() -> int:
         print(f"signed in as {who}")
 
     plans = (("incident", INCIDENT, 90), ("northwind", EXCEPTION, 150), ("cap", CAP, 120),
-             ("colo", COLO, 120), ("build", BUILD, 120))
+             ("colo", COLO, 120), ("build", BUILD, 120), ("price", PRICE, 120))
     ids = []
     for key, spec, offset in plans:
         if a.only and key != a.only:

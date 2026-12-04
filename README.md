@@ -1,6 +1,6 @@
 # Extensyv
 
-**[Website](https://extensyv.com) · [Live demo](https://app.extensyv.com) · [How it was built with Kiro](docs/KIRO.md)**
+**[Website](https://extensyv.com) · [Live demo](https://app.extensyv.com) · [Demo video](https://youtu.be/TijUBcfEsZM) · [How it was built with Kiro](docs/KIRO.md)**
 
 **Extensyv is the evolution of the meeting.** A next-generation interaction engine where AI agents meet, deliberate and advocate for you, so you never sit through an unnecessary meeting again.
 

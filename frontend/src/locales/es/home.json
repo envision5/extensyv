@@ -10,15 +10,15 @@
   "clearBody": "Tus agentes se encargan de todo; solo se te pregunta cuando una decisión te necesita.",
   "browse": "Ver los espacios de Extensyv",
   "thisMonth": "Este mes",
-  "active": "espacios de Extensyv activos",
-  "all": "Todos los espacios de Extensyv",
+  "active": "Espacios activos",
+  "all": "Todos los espacios",
   "calendar": {
     "title": "De tu calendario",
-    "count_one": "{{count}} podría ser un espacio de Extensyv",
-    "count_other": "{{count}} podrían ser espacios de Extensyv",
+    "count_one": "{{count}} podría ser un espacio",
+    "count_other": "{{count}} podrían ser espacios",
     "recurring": "periódica",
     "score": "encaje {{score}}/100",
-    "scoreHint": "Lo bien que encaja la reunión en un espacio de Extensyv asíncrono",
+    "scoreHint": "Lo bien que encaja la reunión en un espacio asíncrono",
     "why": "Por qué:",
     "convert": "Convertir"
   },
@@ -57,7 +57,7 @@
     "writeMandateBtn": "Escribir el mandato"
   },
   "col": {
-    "extensyv": "Extensyv",
+    "extensyv": "Espacio",
     "status": "Estado",
     "decisions": "Decisiones",
     "next": "Tu siguiente paso",
@@ -69,16 +69,16 @@
     "hoursDelta": "h frente al mes pasado",
     "notReported": "Este servidor no lo informa",
     "decided": "Decisiones cerradas",
-    "across_one": "en {{count}} Extensyv",
-    "across_other": "en {{count}} espacios de Extensyv",
+    "across_one": "en {{count}} espacio",
+    "across_other": "en {{count}} espacios",
     "trust": "Cómo te representa tu agente",
     "ratings_one": "{{count}} calificación",
     "ratings_other": "{{count}} calificaciones",
     "aligned": "{{pct}} alineado",
     "noRatings": "Aún no hay calificaciones",
-    "active": "espacios de Extensyv activos",
+    "active": "Espacios activos",
     "running": "{{count}} en curso ahora"
   },
-  "noActive": "No hay espacios de Extensyv activos",
+  "noActive": "No hay espacios activos",
   "noActiveBody": "Crea uno para una decisión por la que, si no, convocarías una reunión."
 }

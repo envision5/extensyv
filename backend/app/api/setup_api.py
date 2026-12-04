@@ -96,7 +96,7 @@ def list_series(auth: Auth = Depends(auth_context), s: Session = Depends(get_ses
 def create_series(body: SeriesIn, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     _can_create(auth)
     if (body.draft is None) == (body.extensyv_id is None):
-        raise Invalid("Give either a draft or the id of one of your Extensyvs")
+        raise Invalid("Give either a draft or the id of one of your spaces")
     if body.extensyv_id:
         return series.create_from_extensyv(s, auth.org.id, auth.user.id, body.extensyv_id, rule=body.rule, lead_hours=body.lead_hours)
     return series.create(s, auth.org.id, auth.user.id, draft=body.draft or {}, rule=body.rule, lead_hours=body.lead_hours)

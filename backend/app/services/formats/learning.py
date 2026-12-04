@@ -47,7 +47,7 @@ async def _ensure_course(eng: Engine) -> str | None:
         if known and s.get(Course, known) is not None:
             return known
         if m.shadow:
-            eng.system("This is a shadow Extensyv, which takes no follow-ups, so no course was created.")
+            eng.system("This is a shadow space, which takes no follow-ups, so no course was created.")
             return None
         cfg = m.format_config or {}
         due = None

@@ -29,7 +29,7 @@ def get(s: Session, extensyv_id: str) -> FormatOutcome | None:
 def require(s: Session, extensyv_id: str) -> FormatOutcome:
     o = get(s, extensyv_id)
     if o is None:
-        raise NotFound("This Extensyv has no outcome yet")
+        raise NotFound("This space has no outcome yet")
     return o
 
 

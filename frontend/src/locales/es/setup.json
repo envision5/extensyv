@@ -1,12 +1,12 @@
 {
-  "title": "Nuevo espacio de Extensyv",
+  "title": "Nuevo espacio",
   "lead": "Prepáralo como una reunión. Los invitados escriben los mandatos de sus agentes antes de empezar.",
   "fromCalendar": "Rellenado desde tu calendario: {{title}}.",
   "formatReason": "Se sugiere {{format}}: {{reason}}.",
   "formatsMissing": "Este servidor solo ofrece el formato de decisión.",
   "section": {
     "format": "Formato",
-    "formatHint": "Qué produce el espacio de Extensyv. Los formatos de decisión acaban en una tarjeta; los demás, en un resultado que apruebas.",
+    "formatHint": "Qué produce el espacio. Los formatos de decisión acaban en una tarjeta; los demás, en un resultado que apruebas.",
     "basics": "Lo básico",
     "basicsHint": "Cómo se habría llamado la reunión y para qué es.",
     "inputs": "Datos de {{format}}",
@@ -15,12 +15,12 @@
     "people": "Personas",
     "peopleHint": "Tú eres el propietario. Cada invitado tiene un agente que lo defiende y escribe su mandato antes del inicio.",
     "decisions": "Decisiones",
-    "decisionsHint": "Lo que el espacio de Extensyv debe decidir. Cada decisión tiene su propia deliberación y su propia tarjeta.",
+    "decisionsHint": "Lo que el espacio debe decidir. Cada decisión tiene su propia deliberación y su propia tarjeta.",
     "decisionsHintGov": "Cada decisión se somete a votación según su regla después de que deliberen los agentes.",
     "options": "Opciones",
-    "optionsHint": "Todo lo de aquí es opcional. Los valores por defecto sirven para la mayoría de los espacios de Extensyv.",
+    "optionsHint": "Todo lo de aquí es opcional. Los valores por defecto sirven para la mayoría de los espacios.",
     "review": "Revisar y crear",
-    "reviewHint": "Revisa el resumen y crea el espacio de Extensyv."
+    "reviewHint": "Revisa el resumen y crea el espacio."
   },
   "inputsHint": {
     "brainstorm": "El problema sobre el que los agentes generan ideas.",
@@ -134,7 +134,7 @@
   "notInvited": "Sin invitar",
   "informedOnly": "Solo informado",
   "unmatched": "Asistentes de fuera de la organización",
-  "unmatchedHint": "Las direcciones marcadas se invitan como invitados (consultados) justo después de crear el espacio de Extensyv.",
+  "unmatchedHint": "Las direcciones marcadas se invitan como invitados (consultados) justo después de crear el espacio.",
   "summary": "Resumen",
   "sectionsNav": "Secciones",
   "done": "Hecho",
@@ -143,17 +143,17 @@
   "guestsN_one": "{{count}} invitado",
   "guestsN_other": "{{count}} invitados",
   "noneYet": "Aún ninguna",
-  "create": "Crear Extensyv",
+  "create": "Crear espacio",
   "guestsFailed": "Creado, pero no se pudo invitar a: {{emails}}",
   "describe": {
     "title": "Describe la reunión",
-    "lead": "Escríbela como se la contarías a un compañero. Recibes un borrador para leer. No se crea nada ni se invita a nadie hasta que crees el espacio de Extensyv.",
+    "lead": "Escríbela como se la contarías a un compañero. Recibes un borrador para leer. No se crea nada ni se invita a nadie hasta que crees el espacio.",
     "label": "¿Para qué es esta reunión?",
     "hint": "Quién, qué hay que decidir y qué límites importan. Los importes, plazos y nombres se toman de tus palabras.",
     "placeholder": "¿Renovamos Acme por 2 años a 120 mil al año o cambiamos a Globex? Bob y Carol deben opinar. Legal tiene que dar su visto bueno.",
     "go": "Crear borrador",
     "live": "Mejor en persona.",
-    "unmatched": "No se encontraron en tu organización: {{names}}. Puedes invitarlos como invitados desde la página del espacio de Extensyv.",
+    "unmatched": "No se encontraron en tu organización: {{names}}. Puedes invitarlos como invitados desde la página del espacio.",
     "suggested": "Límites que mencionaste",
     "suggestedHint": "Son sugerencias. Solo se aplican las que marques, y aún puedes cambiarlas en el formulario.",
     "youWrote": "Escribiste: «{{quote}}»",
@@ -177,8 +177,8 @@
   },
   "repeat": {
     "title": "Repetir",
-    "intro": "Para una reunión que vuelve. Cada vez es un espacio de Extensyv nuevo con las mismas personas y la misma agenda.",
-    "label": "Repetir este espacio de Extensyv",
+    "intro": "Para una reunión que vuelve. Cada vez es un espacio nuevo con las mismas personas y la misma agenda.",
+    "label": "Repetir este espacio",
     "description": "El siguiente se crea con antelación para que la gente pueda prepararse.",
     "freq": "Con qué frecuencia",
     "freqs": {
@@ -203,7 +203,7 @@
     "dayOfMonth": "Día del mes",
     "next": "Próximas:",
     "fresh": "Los mandatos nunca se copian. Cada persona fija y bloquea el suyo de nuevo en cada ocasión.",
-    "failed": "El Extensyv se creó, pero no se pudo configurar para repetirse. Puedes intentarlo de nuevo desde la página de configuración.",
+    "failed": "El espacio se creó, pero no se pudo configurar para repetirse. Puedes intentarlo de nuevo desde la página de configuración.",
     "error": {
       "interval": "Cada: un número entero de 1 a 52.",
       "time": "Hora: usa horas y minutos, como 10:00.",
@@ -215,19 +215,19 @@
   "createRepeating": "Crear y repetir",
   "saved": {
     "title": "Recurrentes y guardados",
-    "lead": "Tus espacios de Extensyv recurrentes y las plantillas desde las que puedes empezar."
+    "lead": "Tus espacios recurrentes y las plantillas desde las que puedes empezar."
   },
   "series": {
     "paused": "En pausa",
     "failing": "El último intento falló",
     "next": "El siguiente se crea {{hours}} horas antes del {{when}}.",
     "pausedHint": "En pausa. No se crea nada hasta que lo reanudes.",
-    "latest": "Último Extensyv",
+    "latest": "Último espacio",
     "pause": "Pausar",
     "resume": "Reanudar",
     "skip": "Saltar el siguiente",
     "remove": "Dejar de repetir",
-    "confirmRemove": "Dejar de repetir. Los espacios de Extensyv existentes se quedan."
+    "confirmRemove": "Dejar de repetir. Los espacios existentes se quedan."
   },
   "shadow": {
     "title": "Ejecución en la sombra",
@@ -262,7 +262,7 @@
     }
   },
   "review": {
-    "alone": "Por ahora solo estás tú en este espacio de Extensyv.",
+    "alone": "Por ahora solo estás tú en este espacio.",
     "invite": "Invitar personas",
     "next": "Los invitados escriben los mandatos de sus agentes antes del {{when}}, cuando los mandatos se bloquean."
   }

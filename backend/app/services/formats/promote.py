@@ -61,7 +61,7 @@ async def promote(rt: "Runtime", extensyv_id: str, actor_id: str, *, target: str
             "decision_type": decision_type, "options": opts, "decider_id": decider_id or owner_id}
     if target == "same":
         if status not in ("running", "closed"):
-            raise Conflict("Start the Extensyv before promoting its outcome")
+            raise Conflict("Start the space before promoting its outcome")
         with session_scope() as s:
             extensyv = decisions.get_extensyv(s, extensyv_id)
             if extensyv.status == "closed":  # reopen: the promoted decision is deliberated here

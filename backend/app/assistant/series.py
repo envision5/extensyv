@@ -49,7 +49,7 @@ def create(s: Session, org_id: str, owner_id: str, *, draft: dict[str, Any], rul
     lead_hours = _check_lead(lead_hours)
     mine = s.exec(select(ExtensyvSeries).where(ExtensyvSeries.org_id == org_id, ExtensyvSeries.owner_id == owner_id)).all()
     if len(mine) >= MAX_SERIES_PER_PERSON:
-        raise Invalid(f"You can keep up to {MAX_SERIES_PER_PERSON} recurring Extensyvs")
+        raise Invalid(f"You can keep up to {MAX_SERIES_PER_PERSON} recurring spaces")
     template = templates.normalize(s, org_id, owner_id, draft)
     row = ExtensyvSeries(org_id=org_id, owner_id=owner_id, title=template["title"], template=template, rule=rule, lead_hours=lead_hours,
                        next_start=recurrence.first_after(rule, to_utc(after or utcnow())), source=source or {})
@@ -76,11 +76,11 @@ def draft_of_extensyv(s: Session, extensyv: Extensyv) -> dict[str, Any]:
 def create_from_extensyv(s: Session, org_id: str, owner_id: str, extensyv_id: str, *, rule: dict[str, Any], lead_hours: int = 24) -> dict[str, Any]:
     m = s.get(Extensyv, extensyv_id)
     if m is None or m.org_id != org_id:
-        raise NotFound("Extensyv not found")
+        raise NotFound("Space not found")
     if m.owner_id != owner_id:
-        raise NotFound("Extensyv not found")  # only the owner can make an Extensyv recur
+        raise NotFound("Space not found")  # only the owner can make a space recur
     if m.shadow:
-        raise Invalid("A shadow Extensyv is compared with one real meeting and does not repeat")
+        raise Invalid("A shadow space is compared with one real meeting and does not repeat")
     after = max(to_utc(m.start_time), to_utc(utcnow()))
     return create(s, org_id, owner_id, draft=draft_of_extensyv(s, m), rule=rule, lead_hours=lead_hours,
                   source={"extensyv_id": m.id}, after=after)

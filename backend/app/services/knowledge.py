@@ -352,9 +352,9 @@ def ingest(s: Session, *, org_id: str, extensyv_id: str | None, owner_id: str, f
         m = s.get(Extensyv, extensyv_id)
         if not m or m.org_id != org_id or s.exec(select(Mandate.id).where(
                 Mandate.extensyv_id == extensyv_id, Mandate.user_id == owner_id)).first() is None:
-            raise NotFound("Extensyv not found")
+            raise NotFound("Space not found")
         if m.status == "closed":
-            raise Conflict("The Extensyv is closed")
+            raise Conflict("The space is closed")
     kind, mime = detect(filename, content, mime)
     pieces = chunk_text(extract_text(kind, content))
     doc = Document(org_id=org_id, extensyv_id=extensyv_id, owner_id=owner_id, filename=filename, mime=mime, kind=kind,

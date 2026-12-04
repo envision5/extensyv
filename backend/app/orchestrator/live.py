@@ -115,9 +115,9 @@ async def request_by_person(rt: "Runtime", extensyv_id: str, decision_id: str | 
         extensyv = s.get(Extensyv, extensyv_id)
         mandates = list(s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id)).all()) if extensyv else []
         if extensyv is None or user_id not in {m.user_id for m in mandates}:
-            raise NotFound("Extensyv not found")
+            raise NotFound("Space not found")
         if extensyv.status == "closed":
-            raise Conflict("This Extensyv is closed. Start a new one, or arrange the conversation yourselves.")
+            raise Conflict("This space is closed. Start a new one, or arrange the conversation yourselves.")
         decision = s.get(Decision, decision_id) if decision_id else None
         if decision_id and (decision is None or decision.extensyv_id != extensyv_id):
             raise NotFound("Decision not found")

@@ -1,10 +1,10 @@
 {
-  "title": "espacios de Extensyv",
-  "count_one": "{{count}} Extensyv",
-  "count_other": "{{count}} espacios de Extensyv",
+  "title": "Espacios de Extensyv",
+  "count_one": "{{count}} espacio",
+  "count_other": "{{count}} espacios",
   "needYou_one": "{{count}} te necesita",
   "needYou_other": "{{count}} te necesitan",
-  "tabsLabel": "Filtrar espacios de Extensyv",
+  "tabsLabel": "Filtrar espacios",
   "tab": {
     "needs": "Para mí",
     "active": "Activos",
@@ -24,16 +24,16 @@
   "filter": "Filtrar por título",
   "filterPlaceholder": "Filtrar por título…",
   "clearFilter": "Quitar el filtro",
-  "noMatch": "Ningún Extensyv coincide con «{{q}}»",
+  "noMatch": "Ningún espacio coincide con «{{q}}»",
   "noMatchBody": "La búsqueda revisa títulos y objetivos.",
   "clearSearch": "Borrar la búsqueda",
   "needsEmpty": "Nada te espera. Disfruta de la calma.",
-  "needsEmptyBody": "Los espacios de Extensyv aparecen aquí cuando una tarjeta, un mandato o un inicio te necesitan.",
+  "needsEmptyBody": "Los espacios aparecen aquí cuando una tarjeta, un mandato o un inicio te necesitan.",
   "empty": {
-    "all": "Aún no hay espacios de Extensyv",
-    "active": "No hay espacios de Extensyv activos",
-    "setup": "No hay espacios de Extensyv en preparación",
-    "closed": "No hay espacios de Extensyv cerrados"
+    "all": "Aún no hay espacios",
+    "active": "No hay espacios activos",
+    "setup": "No hay espacios en preparación",
+    "closed": "No hay espacios cerrados"
   },
-  "emptyBody": "Cada Extensyv sustituye una reunión: los agentes defienden los mandatos y tú decides sobre una tarjeta."
+  "emptyBody": "Cada espacio sustituye una reunión: los agentes defienden los mandatos y tú decides sobre una tarjeta."
 }

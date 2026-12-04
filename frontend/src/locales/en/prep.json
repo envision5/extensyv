@@ -11,7 +11,7 @@
   "sources": {
     "title": "What the assistant read",
     "hint": "Only things you can already see. Untick anything you do not want it to use.",
-    "kind": { "extensyv": "This Extensyv space", "role": "Your role", "document": "Document", "past_decision": "An earlier decision", "own_mandate": "Your earlier mandate", "note": "Your notes", "mail": "E-mail", "calendar": "Calendar" },
+    "kind": { "extensyv": "This space", "role": "Your role", "document": "Document", "past_decision": "An earlier decision", "own_mandate": "Your earlier mandate", "note": "Your notes", "mail": "E-mail", "calendar": "Calendar" },
     "always": "always"
   },
   "question": { "of": "Question {{n}} of {{total}}", "optional": "You can skip this one.", "skip": "Skip", "nothingElse": "Nothing else", "next": "Next", "back": "Change an earlier answer", "answered": "Answered" },
@@ -60,10 +60,10 @@
   },
   "mail": {
     "title": "E-mail",
-    "toggle": "Let the assistant read e-mail about this Extensyv space",
+    "toggle": "Let the assistant read e-mail about this space",
     "hint": "Read-only. It looks at the sender, the subject and a short preview of a few messages about this topic. It does not open the messages, and nothing is kept outside your private session.",
     "connect": "Connect {{provider}} mail",
-    "connectHint": "Mail needs one more permission, read-only. You choose per Extensyv whether to use it.",
+    "connectHint": "Mail needs one more permission, read-only. You choose per space whether to use it.",
     "found": "{{count}} messages found"
   },
   "error": { "unavailable": "The assistant is not available right now. You can fill in the form yourself." }

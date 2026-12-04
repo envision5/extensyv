@@ -1,7 +1,7 @@
 {
   "lead": "Polls, courses and documents to sign. People do each one, and Extensyv records it in the ledger.",
   "empty": "No activities yet",
-  "emptyBody": "Once the Extensyv space has started you can ask the group to vote, take a course or sign a document.",
+  "emptyBody": "Once the space has started you can ask the group to vote, take a course or sign a document.",
   "emptyViewer": "Nobody has asked anything of the group yet.",
   "createdBy": "Asked by {{name}}",
   "create": {
@@ -155,7 +155,7 @@
     "rightAnswer": "right answer",
     "noAnswer": "No answer",
     "certificate": "Certificate",
-    "certificateHint": "A record that you completed this course. It carries a seal anyone with access to the Extensyv space can check.",
+    "certificateHint": "A record that you completed this course. It carries a seal anyone with access to the space can check.",
     "print": "Print",
     "certifies": "This certifies that",
     "completed": "completed",
@@ -296,7 +296,7 @@
     "sourceLabel": "What is signed",
     "source": {
       "text": "Text I write",
-      "minutes": "The minutes of this Extensyv space"
+      "minutes": "The minutes of this space"
     },
     "bodyLabel": "Text",
     "bodyHint": "Plain text. This is exactly what each person signs.",

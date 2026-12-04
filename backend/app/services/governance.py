@@ -56,7 +56,7 @@ def validate_spec(s: Session, extensyv: Extensyv, *, rule: str, threshold: float
         out = list(dict.fromkeys(x.strip() for x in raw or [] if isinstance(x, str) and x.strip()))
         unknown = [x for x in out if x not in mandates]
         if unknown:
-            raise Invalid(f"{field}: {', '.join(unknown)} not a participant of this Extensyv")
+            raise Invalid(f"{field}: {', '.join(unknown)} not a participant of this space")
         return out
 
     voters, approver_ids, veto_ids = ids("voters", voters), ids("approver_ids", approver_ids), ids("veto_ids", veto_ids)
@@ -81,7 +81,7 @@ def validate_spec(s: Session, extensyv: Extensyv, *, rule: str, threshold: float
         raise Invalid("approver_ids only apply to the approvers rule")
     informed = [u for u in voters if mandates[u].authority_level == "informed"]
     if informed:
-        raise Invalid(f"voters: {', '.join(informed)} only observe this Extensyv (informed)")
+        raise Invalid(f"voters: {', '.join(informed)} only observe this space (informed)")
     roll = _roll(voters, approver_ids, veto_ids, mandates)
     if not roll:
         raise Invalid("this decision has no eligible voters")

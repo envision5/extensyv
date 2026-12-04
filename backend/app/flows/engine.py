@@ -293,7 +293,7 @@ def _can_steer(s: Session, flow: Flow, user_id: str) -> bool:
     return user_id == m.owner_id or (d is not None and user_id == d.decider_id)
 def _require_steer(s: Session, flow: Flow, user_id: str, action: str) -> None:
     if not _can_steer(s, flow, user_id):
-        raise AuthorityError(user_id, action, "only the owner or the decider of this Extensyv can do that")
+        raise AuthorityError(user_id, action, "only the owner or the decider of this space can do that")
 def get_flow(s: Session, flow_id: str) -> Flow:
     f = s.get(Flow, flow_id)
     if f is None:

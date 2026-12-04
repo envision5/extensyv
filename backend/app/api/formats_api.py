@@ -44,12 +44,12 @@ def _writer(auth: Auth) -> None:
 
 def _format(m: Extensyv, *names: str) -> None:
     if m.format not in names:
-        raise Invalid(f"A {m.format} Extensyv does not take this input (only {', '.join(names)})")
+        raise Invalid(f"A {m.format} space does not take this input (only {', '.join(names)})")
 
 
 def _open(m: Extensyv) -> None:
     if m.status == "closed":
-        raise Conflict("This Extensyv is closed")
+        raise Conflict("This space is closed")
 
 
 def _state(s: Session, m: Extensyv) -> str:
@@ -109,7 +109,7 @@ async def rerun(extensyv_id: str, auth: Auth = Depends(auth_context), rt: Runtim
     if formats.uses_protocol(m.format):
         raise Invalid("Decision formats run per decision (resume the decision instead)")
     if m.status != "running":
-        raise Conflict("Start the Extensyv first" if m.status in ("setup", "locked") else "This Extensyv is closed")
+        raise Conflict("Start the space first" if m.status in ("setup", "locked") else "This space is closed")
     o = outcomes.get(s, extensyv_id)
     if o and o.status == "approved":
         raise Conflict("The outcome is already approved")
@@ -262,7 +262,7 @@ def _check_decision(s: Session, m: Extensyv, decision_id: str | None) -> None:
         return
     d = s.get(Decision, decision_id)
     if not d or d.extensyv_id != m.id:
-        raise Invalid("decision_id must be a decision of this Extensyv")
+        raise Invalid("decision_id must be a decision of this space")
 
 
 def _status_param(status: str | None) -> str | None:
@@ -334,7 +334,7 @@ def patch_action_item(item_id: str, body: ActionItemPatch, auth: Auth = Depends(
         raise Invalid("title cannot be empty")
     if auth.user.id != m.owner_id:
         if auth.user.id != item.owner_id:
-            raise Forbidden("Only the Extensyv owner or the assignee can change this action item")
+            raise Forbidden("Only the space owner or the assignee can change this action item")
         if set(changes) - {"status"}:
             raise Forbidden("The assignee can only change the status")
     if "owner_id" in changes:

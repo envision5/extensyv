@@ -227,7 +227,7 @@ def offline_draft(intent: str, members: list[dict[str, Any]], owner_id: str, def
     first = _sentences(intent)[0] if intent else ""
     title, options, yes_no = extract_options(intent)
     fmt = _detect_format(intent)
-    d = ExtensyvDraft(title=_short_title(title or first or "New Extensyv"), objective=first[:2000], format=fmt,
+    d = ExtensyvDraft(title=_short_title(title or first or "New space"), objective=first[:2000], format=fmt,
                     duration_minutes=_duration(intent, default_minutes))
     bullets = [re.sub(r"^[-*\d.)\s]+", "", ln).strip() for ln in intent.splitlines() if re.match(r"^\s*(?:[-*]|\d+[.)])\s+", ln)]
     d.agenda = bullets[:20]
@@ -330,7 +330,7 @@ def check(d: ExtensyvDraft, *, source: str, members: list[dict[str, Any]], owner
         notes.append(f"The {fmt} format could not be set up from your words ({e.message}), so this is a plain decision.")
         fmt, config = "decision", {}
         config = formats.validate_config("decision", {}, objective=d.objective, has_decisions=bool(decisions))
-    return {"title": d.title.strip() or "New Extensyv", "objective": d.objective, "agenda": [a.strip() for a in d.agenda if a.strip()],
+    return {"title": d.title.strip() or "New space", "objective": d.objective, "agenda": [a.strip() for a in d.agenda if a.strip()],
             "format": fmt, "format_config": config, "duration_minutes": d.duration_minutes, "start_time": None,
             "decisions": decisions, "invitees": invitees, "unmatched": unmatched[:60],
             "suggested_constraints": _keep_constraints(d.suggested_constraints, source, notes),
@@ -345,7 +345,7 @@ def members_of(s: Session, org_id: str) -> list[dict[str, Any]]:
 def merge_calendar(draft: dict[str, Any], cal: dict[str, Any]) -> dict[str, Any]:
     """Facts from the calendar event (time, length, attendees) win; the owner's words decide the decisions and limits."""
     out = dict(draft)
-    out["title"] = draft["title"] if draft["title"] != "New Extensyv" else cal.get("title", draft["title"])
+    out["title"] = draft["title"] if draft["title"] != "New space" else cal.get("title", draft["title"])
     out["start_time"] = cal.get("start_time")
     out["duration_minutes"] = cal.get("duration_minutes") or draft["duration_minutes"]
     out["source"] = {**draft.get("source", {}), "calendar": cal.get("source", {})}

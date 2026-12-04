@@ -1,7 +1,7 @@
 {
   "title": "Integraciones",
   "connections": "Conexiones",
-  "connectionsHint": "Los gestores de tareas reflejan las tareas. Los calendarios reservan conversaciones y sugieren espacios de Extensyv. El chat entrega tarjetas. Los archivos se importan a la biblioteca.",
+  "connectionsHint": "Los gestores de tareas reflejan las tareas. Los calendarios reservan conversaciones y sugieren espacios. El chat entrega tarjetas. Los archivos se importan a la biblioteca.",
   "missing": "Las integraciones no están disponibles en este servidor",
   "connect": "Conectar",
   "reconnect": "Volver a conectar",

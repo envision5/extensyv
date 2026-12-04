@@ -57,6 +57,16 @@ describe('agent trace on a message', () => {
     expect(screen.queryByTestId('agent-trace')).not.toBeInTheDocument()
   })
 
+  it('keeps a runtime stack trace out of the fallback line and puts it in the tooltip', () => {
+    const reason = 'harness runtime failed to start: DeepSeek Harness runtime stdout closed exit code: 1 stderr tail: '
+      + 'dash: fatal uncaught exception: Error: dsh: host preparation failed: No usable native binding found'
+    render(<ChannelMessage m={msg({ agent: { engine: 'llm', fallback_reason: reason } })} />)
+    const note = screen.getByTestId('agent-fallback')
+    expect(note.textContent!.length).toBeLessThan(200)
+    expect(note.textContent).not.toContain('native binding')
+    expect(note).toHaveAttribute('title', reason)
+  })
+
   it('shows nothing extra for the classic engine', () => {
     render(<ChannelMessage m={msg({})} />)
     expect(screen.queryByTestId('agent-trace')).not.toBeInTheDocument()

@@ -247,7 +247,7 @@ def close(poll_id: str, actor_id: str, reason: str) -> Poll | None:
         m = s.get(Extensyv, extensyv_id)
         followups.tell(s, m, [owner], f"Poll closed: {title}", f"The poll \"{title}\" has closed.")
     from . import webhooks
-    webhooks.emit(org_id, "poll_closed", "Poll closed", "A poll in your Extensyv has closed.", f"/extensyvs/{extensyv_id}/followups",
+    webhooks.emit(org_id, "poll_closed", "Poll closed", "A poll in your space has closed.", f"/extensyvs/{extensyv_id}/followups",
                   {"extensyv_id": extensyv_id, "poll_id": poll_id, "outcome": result["outcome"]})
     followups.changed("poll", poll_id, extensyv_id, step_id, event="closed")
     return p

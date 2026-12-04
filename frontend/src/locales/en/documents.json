@@ -1,6 +1,6 @@
 {
   "visibility": {
-    "extensyv": "This Extensyv space",
+    "extensyv": "This space",
     "private": "Only me",
     "org": "Organization"
   },
@@ -59,7 +59,7 @@
     "button": "Search",
     "none": "Nothing matches “{{q}}”.",
     "passage": "passage {{n}}",
-    "extensyvHint": "This Extensyv space's documents and the organization library, with the matching passage.",
+    "extensyvHint": "This space's documents and the organization library, with the matching passage.",
     "libraryHint": "Every document you can read, with the matching passage."
   },
   "import": {
@@ -75,9 +75,9 @@
   },
   "extensyv": {
     "uploadTitle": "Add documents",
-    "uploadBody": "Shared with this Extensyv space's agents, or kept to your own agent.",
-    "closed": "This Extensyv space is closed, so nothing can be added to it. The documents it used are still here.",
-    "emptyClosed": "Nothing was added to this Extensyv space while it was open.",
+    "uploadBody": "Shared with this space's agents, or kept to your own agent.",
+    "closed": "This space is closed, so nothing can be added to it. The documents it used are still here.",
+    "emptyClosed": "Nothing was added to this space while it was open.",
     "listTitle_one": "{{count}} document",
     "listTitle_other": "{{count}} documents"
   },

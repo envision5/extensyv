@@ -28,19 +28,19 @@ def text_hash(text: str) -> str:
 def get_extensyv(s: Session, extensyv_id: str) -> Extensyv:
     m = s.get(Extensyv, extensyv_id)
     if m is None:
-        raise NotFound("Extensyv not found")
+        raise NotFound("Space not found")
     return m
 def require_actionable(m: Extensyv) -> None:
     """Follow-ups belong to an Extensyv that has started. A shadow Extensyv is never acted on."""
     if m.shadow:
-        raise Conflict("A shadow Extensyv is never acted on, so it takes no follow-ups")
+        raise Conflict("A shadow space is never acted on, so it takes no follow-ups")
     if m.status not in ("running", "closed"):
-        raise Conflict("Start the Extensyv before adding follow-ups")
+        raise Conflict("Start the space before adding follow-ups")
 def for_owner(s: Session, extensyv_id: str, actor_id: str, action: str) -> Extensyv:
     """The Extensyv, when `actor_id` is its owner and it can take follow-ups."""
     m = get_extensyv(s, extensyv_id)
     if actor_id != m.owner_id:
-        raise AuthorityError(actor_id, action, "only the owner of this Extensyv can do that")
+        raise AuthorityError(actor_id, action, "only the owner of this space can do that")
     require_actionable(m)
     return m
 def participants(s: Session, extensyv_id: str) -> list[str]:
@@ -65,7 +65,7 @@ def people(s: Session, m: Extensyv, refs: Iterable[str] | None, *, default: str 
         elif ref in members:
             out.append(ref)
         else:
-            raise Invalid(f"{ref} does not take part in this Extensyv")
+            raise Invalid(f"{ref} does not take part in this space")
     out = list(dict.fromkeys(out))
     if len(out) > MAX_PEOPLE:
         raise Invalid(f"At most {MAX_PEOPLE} people")

@@ -166,9 +166,9 @@ async def rate_limit(request: Request, bucket: str, limit: int) -> None:
 def extensyv_in_org(s: Session, extensyv_id: str, auth: Auth) -> Extensyv:
     m = s.get(Extensyv, extensyv_id)
     if not m or m.org_id != auth.org.id:
-        raise NotFound("Extensyv not found")
+        raise NotFound("Space not found")
     if auth.guest_extensyvs is not None and extensyv_id not in auth.guest_extensyvs:  # a guest: only granted Extensyvs
-        raise NotFound("Extensyv not found")
+        raise NotFound("Space not found")
     return m
 
 
@@ -177,7 +177,7 @@ def require_participant(s: Session, extensyv_id: str, auth: Auth) -> tuple[Exten
     m = extensyv_in_org(s, extensyv_id, auth)
     mandate = extensyv_svc.get_mandate_or_none(s, extensyv_id, auth.user.id)
     if mandate is None:
-        raise NotFound("Extensyv not found")
+        raise NotFound("Space not found")
     return m, mandate
 
 
@@ -186,4 +186,4 @@ def require_reader(s: Session, extensyv_id: str, auth: Auth) -> Extensyv:
     m = extensyv_in_org(s, extensyv_id, auth)
     if auth.can_audit or extensyv_svc.get_mandate_or_none(s, extensyv_id, auth.user.id) is not None:
         return m
-    raise NotFound("Extensyv not found")
+    raise NotFound("Space not found")

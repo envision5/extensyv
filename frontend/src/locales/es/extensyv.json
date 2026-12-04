@@ -1,6 +1,6 @@
 {
-  "fallbackTitle": "Extensyv",
-  "loadFailed": "Este espacio de Extensyv no se ha cargado",
+  "fallbackTitle": "Espacio",
+  "loadFailed": "Este espacio no se ha cargado",
   "ghost": {
     "setup": "Nadie tiene que sentarse en una sala para esto. Los agentes esperan los mandatos.",
     "setupEmpty": "Todavía no hay nada en el orden del día. Añade una decisión: una reunión sin nada que decidir no se puede bloquear ni iniciar.",
@@ -8,7 +8,7 @@
     "running": "Los agentes lo discuten. Solo te necesitan cuando hay algo que decidir.",
     "closed": "Resuelto. El registro queda en el libro de decisiones y puedes revisarlo cuando quieras."
   },
-  "tabsLabel": "Extensyv",
+  "tabsLabel": "Espacio",
   "tab": {
     "overview": "Resumen",
     "outcome": "Resultado",
@@ -92,7 +92,7 @@
   "objective": "Objetivo",
   "decisionsClosed": "Decisiones · {{closed}} de {{total}} cerradas",
   "noDecisions": "Aún no hay decisiones",
-  "noDecisionsBody": "Un espacio de Extensyv que existe para decidir necesita al menos una decisión para empezar.",
+  "noDecisionsBody": "Un espacio que existe para decidir necesita al menos una decisión para empezar.",
   "participants_one": "Participantes · {{count}} persona",
   "participants_other": "Participantes · {{count}} personas",
   "lockedOf": "{{locked}}/{{total}} bloqueados",

@@ -1,7 +1,7 @@
 {
   "title": "Seguimiento",
-  "lead": "Lo que ocurre después del espacio de Extensyv: los pasos, quién los hace y quién espera a quién.",
-  "empty": "Todavía no hay seguimiento para este espacio de Extensyv.",
+  "lead": "Lo que ocurre después del espacio: los pasos, quién los hace y quién espera a quién.",
+  "empty": "Todavía no hay seguimiento para este espacio.",
   "emptyBody": "El seguimiento aparece cuando se toma una decisión o se aprueba un resultado.",
   "authorizedBy": "Autorizado por {{event}} {{hash}}",
   "progress": "{{done}} de {{total}} pasos",
@@ -47,7 +47,7 @@
     "publish_minutes": "Acta",
     "wait": "Espera",
     "webhook": "Llamada",
-    "spawn_extensyv": "Extensyv de seguimiento",
+    "spawn_extensyv": "Espacio de seguimiento",
     "poll": "Votación",
     "course": "Curso",
     "signature": "Firma"
@@ -75,7 +75,7 @@
   "waitingOnMe": "Esperan por ti",
   "waitingOnMeHint": "Pasos de un seguimiento que solo tú puedes mover.",
   "iAmWaitingOn": "Estás esperando",
-  "iAmWaitingOnHint": "Pasos de tus espacios de Extensyv que tienen que hacer otras personas.",
+  "iAmWaitingOnHint": "Pasos de tus espacios que tienen que hacer otras personas.",
   "nothingWaiting": "Nada espera por ti.",
   "insights": {
     "title": "Seguimiento",

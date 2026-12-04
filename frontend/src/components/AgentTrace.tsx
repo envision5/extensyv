@@ -66,9 +66,13 @@ export default function AgentTrace({ run }: { run: AgentRun }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   if (run.engine === 'llm') {
+    // The reason can carry a whole runtime stack trace. Keep the line readable and put the detail in the tooltip:
+    // a person needs to know the full agent did not run, not which native binding failed.
+    const reason = run.fallback_reason || t('common.unknown').toLowerCase()
+    const brief = reason.length > 90 ? `${reason.slice(0, 87).trimEnd()}…` : reason
     return (
-      <p className="mt-2 text-xs text-muted" data-testid="agent-fallback">
-        {t('agent.fallback', { reason: run.fallback_reason || t('common.unknown').toLowerCase() })}
+      <p className="mt-2 text-xs text-muted" data-testid="agent-fallback" title={reason}>
+        {t('agent.fallback', { reason: brief })}
       </p>
     )
   }

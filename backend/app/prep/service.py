@@ -47,7 +47,7 @@ def get(s: Session, extensyv_id: str, user_id: str) -> PrepSession | None:
 def require(s: Session, extensyv_id: str, user_id: str) -> PrepSession:
     p = get(s, extensyv_id, user_id)
     if p is None:
-        raise NotFound("You have not started preparing for this Extensyv")
+        raise NotFound("You have not started preparing for this space")
     return p
 def _plan(p: PrepSession) -> QuestionPlan:
     return QuestionPlan.model_validate(unseal(p.plan_sealed, {"questions": []}))
@@ -63,7 +63,7 @@ def _note_sources(p: PrepSession) -> list[dict[str, Any]]:
 def _extensyv(s: Session, extensyv_id: str) -> Extensyv:
     m = s.get(Extensyv, extensyv_id)
     if m is None:
-        raise NotFound("Extensyv not found")
+        raise NotFound("Space not found")
     return m
 def _briefing(s: Session, p: PrepSession) -> dict[str, Any]:
     return context.gather(s, _extensyv(s, p.extensyv_id), p.user_id, set(p.excluded or []), _note_sources(p))
@@ -106,7 +106,7 @@ def _check_open(s: Session, extensyv_id: str, user_id: str) -> None:
     m = _extensyv(s, extensyv_id)
     mandate = s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id, Mandate.user_id == user_id)).first()
     if mandate is None:
-        raise NotFound("Extensyv not found")
+        raise NotFound("Space not found")
     if mandate.locked or m.status != "setup":
         raise Conflict("Your mandate is locked, so there is nothing left to prepare")
 def _mode(mode: str) -> str:

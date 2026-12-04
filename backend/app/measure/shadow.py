@@ -27,12 +27,12 @@ def is_shadow(extensyv_id: str | None) -> bool:
 def _decision(s: Session, extensyv: Extensyv, decision_id: str) -> Decision:
     d = s.get(Decision, decision_id)
     if d is None or d.extensyv_id != extensyv.id:
-        raise NotFound("Decision not found in this Extensyv")
+        raise NotFound("Decision not found in this space")
     return d
 def record(s: Session, extensyv: Extensyv, actor_id: str, decision_id: str, real_option_id: str | None) -> dict[str, Any]:
     """What the real meeting decided: one of the decision's options, or None for none of them. Written once."""
     if not extensyv.shadow:
-        raise Conflict("Only a shadow Extensyv compares itself with a real meeting")
+        raise Conflict("Only a shadow space compares itself with a real meeting")
     d = _decision(s, extensyv, decision_id)
     if actor_id not in (extensyv.owner_id, d.decider_id):
         raise AuthorityError(actor_id, "record_shadow_outcome", "only the owner or the decider can say what the real meeting decided")

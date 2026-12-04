@@ -59,7 +59,7 @@ def revoke_guest(extensyv_id: str, user_id: str, request: Request, auth: Auth = 
 def resend_link(extensyv_id: str, user_id: str, auth: Auth = Depends(auth_context), s: Session = Depends(get_session)):
     extensyv, _ = require_participant(s, extensyv_id, auth)
     if auth.is_guest or not (auth.user.id == extensyv.owner_id or auth.is_admin):
-        raise Forbidden("Only the Extensyv's owner or an organization admin can send guest links")
+        raise Forbidden("Only the space's owner or an organization admin can send guest links")
     g = guests.live_grant(s, extensyv_id, user_id)
     if g is None:
         from ..services.errors import NotFound

@@ -119,14 +119,14 @@
   },
   "promote": {
     "target": "Decidirlo en",
-    "targetNew": "Un espacio de Extensyv nuevo para una decisión",
-    "targetSame": "Este espacio de Extensyv",
+    "targetNew": "Un espacio nuevo para una decisión",
+    "targetSame": "Este espacio",
     "button_one": "Convertir en decisión",
     "button_other": "Convertir {{count}} opciones en una decisión",
     "needTwo": "Una decisión necesita al menos dos opciones.",
     "hint": "Las mismas personas y mandatos la deliberan; quien decide recibe la tarjeta.",
     "started": "Convertida. Los agentes están deliberando la decisión.",
-    "doneNew": "Convertida en un espacio de Extensyv nuevo",
+    "doneNew": "Convertida en un nuevo espacio",
     "doneSame": "Convertida en una decisión aquí",
     "toDecision": "Convertir en decisión",
     "promoted": "Convertida"
@@ -214,7 +214,7 @@
     "itemsCreated_other": "{{count}} tareas",
     "ownerRecords": "El propietario registra aquí las notas después de la conversación.",
     "notes": "Notas",
-    "notesHint": "Lo acordado. Todos en el espacio de Extensyv pueden leerlo.",
+    "notesHint": "Lo acordado. Todos en el espacio pueden leerlo.",
     "actionItems": "Tareas",
     "itemTitle": "Tarea {{n}}",
     "itemOwner": "Responsable de la tarea {{n}}",
@@ -259,7 +259,7 @@
   "approve": {
     "button": "Aprobar el resultado",
     "title": "Aprobar el resultado",
-    "body": "La aprobación queda en el registro. El Extensyv se cierra cuando no queda ninguna decisión derivada abierta.",
+    "body": "La aprobación queda en el registro. El espacio se cierra cuando no queda ninguna decisión derivada abierta.",
     "note": "Nota",
     "noteHint": "Se sella en el registro con tu aprobación.",
     "done": "Resultado aprobado."
@@ -271,7 +271,7 @@
   "actionItems_one": "{{count}} tarea",
   "actionItems_other": "{{count}} tareas",
   "empty": {
-    "waiting": "El formato se ejecuta cuando empieza el espacio de Extensyv",
+    "waiting": "El formato se ejecuta cuando empieza el espacio",
     "waitingBody": "Primero los participantes escriben sus mandatos. Después los agentes hacen las rondas y el resultado aparece aquí.",
     "running": "Los agentes están trabajando",
     "runningBody_one": "{{count}} aportación hasta ahora. El resultado aparece aquí al terminar la última ronda.",
@@ -284,7 +284,7 @@
   "noOutcomeForDecisionBody": "Cada decisión tiene su propia tarjeta en la Bandeja.",
   "unknownKind": "Este servidor envió un resultado de tipo {{kind}}, que esta versión no puede mostrar.",
   "learning": {
-    "noCourse": "No se creó ningún curso para este espacio de Extensyv.",
+    "noCourse": "No se creó ningún curso para este espacio.",
     "draft": "El curso es un borrador: {{questions}} preguntas y {{suggested}} redactadas por un agente esperan por ti. Publícalo para empezar.",
     "finished": "Todos terminaron. Puedes aprobar los resultados.",
     "running": "{{done}} de {{total}} participantes han terminado.",

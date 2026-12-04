@@ -49,7 +49,7 @@
   "locks": "locks",
   "saveDraft": "Save draft",
   "lock": "Lock mandate",
-  "back": "Back to the Extensyv space",
+  "back": "Back to the space",
   "frozen": "Your agent is frozen. It does not speak until it is unfrozen.",
   "priorities": "Priorities",
   "prioritiesHint": "What your agent optimizes for, most important first.",
@@ -75,7 +75,7 @@
   "whoSees": "Who sees this",
   "onlyYou": "Only you and your agent.",
   "nobodyElse": "Nobody else sees what you write here.",
-  "limits": "Your agent argues inside these limits and cannot exceed your authority or the Extensyv space's constraints.",
+  "limits": "Your agent argues inside these limits and cannot exceed your authority or the space's constraints.",
   "sealing": "Locking seals it: it cannot change during the deliberation. At the start time, unlocked mandates lock as they are.",
   "ready": "Locked. Your agent is ready."
 }

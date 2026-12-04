@@ -194,7 +194,7 @@ async def run_publish_minutes(h: Handle) -> Outcome:
     from ..services import minutes
     visibility = h.params.get("visibility", "extensyv")
     if visibility not in ("extensyv", "org"):
-        return Outcome("failed", error="Minutes can be filed for the Extensyv or the organization")
+        return Outcome("failed", error="Minutes can be filed for the space or the organization")
     with session_scope() as s:
         m = s.get(Extensyv, h.extensyv_id)
         body, _mime = minutes.render_minutes(s, m, "html")
@@ -256,7 +256,7 @@ def _refs(h: Handle, key: str, default: list[str]) -> list[str]:
         raise Invalid(f"{key} must be a list")
     users, outside = resolve_people((h.extensyv_id, h.extensyv_owner_id, h.decision_id), [str(r) for r in refs])
     if outside:
-        raise Invalid(f"{key} may name only people of this Extensyv")
+        raise Invalid(f"{key} may name only people of this space")
     return users
 def _days(h: Handle, key: str = "closes_in_days") -> datetime:
     v = h.params.get(key)
@@ -334,7 +334,7 @@ KINDS: dict[str, Kind] = {k.name: k for k in [
     Kind("publish_minutes", run_publish_minutes, "flow.step.publish_minutes", summary="File the minutes"),
     Kind("wait", run_wait, "flow.step.wait", summary="Wait for a time"),
     Kind("webhook", run_webhook, "flow.step.webhook", summary="Call another system"),
-    Kind("spawn_extensyv", run_spawn_extensyv, "flow.step.spawn_extensyv", summary="Open a follow-up Extensyv"),
+    Kind("spawn_extensyv", run_spawn_extensyv, "flow.step.spawn_extensyv", summary="Open a follow-up space"),
 ]}
 BUILTIN_KINDS = frozenset(k.name for k in KINDS.values() if k.builtin)
 NOTIFY_EXTERNAL = "flow.step.notify_external"

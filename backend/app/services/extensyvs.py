@@ -25,7 +25,7 @@ AUTHORITY_LEVELS = {"decider", "consulted", "informed"}
 def get_mandate(s: Session, extensyv_id: str, user_id: str) -> Mandate:
     m = s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id, Mandate.user_id == user_id)).first()
     if not m:
-        raise NotFound("You are not a participant of this Extensyv")
+        raise NotFound("You are not a participant of this space")
     return m
 
 
@@ -84,7 +84,7 @@ def create_extensyv(s: Session, org_id: str, owner_id: str, *, title: str, objec
         s.add(Mandate(extensyv_id=extensyv.id, user_id=uid, authority_level=level))
         seen.add(uid)
     if config.get("decider_id") is not None and config["decider_id"] not in seen:
-        raise Invalid("format_config.decider_id must be a participant of this Extensyv")
+        raise Invalid("format_config.decider_id must be a participant of this space")
     s.commit()
     ledger.record(extensyv.id, "extensyv_created", owner_id,
                   {"title": extensyv.title, "objective": extensyv.objective, "constraints": cons,
@@ -226,9 +226,9 @@ def amend_mandate(s: Session, extensyv: Extensyv, mandate: Mandate, actor_id: st
     round reloads mandates (orchestrator/context.load_context), so classic stations see the change on their next
     turn; harness agents re-read it with get_my_mandate. The ledger records that it changed, not how."""
     if extensyv.status == "closed":
-        raise Conflict("The Extensyv is closed")
+        raise Conflict("The space is closed")
     if mandate is None or mandate.user_id != actor_id:  # only the principal amends their own mandate
-        raise NotFound("You are not a participant of this Extensyv")
+        raise NotFound("You are not a participant of this space")
     notes = (notes_append or "").strip()
     red_lines = [r.strip()[:300] for r in red_lines_add or [] if r.strip()]
     prios = [p.strip()[:100] for p in priorities or [] if p.strip()] if priorities is not None else None
@@ -315,7 +315,7 @@ def require_agenda(s: Session, extensyv: Extensyv) -> None:
     immediately with an empty outcome. So the check happens at lock time, while the owner can still add a decision.
     """
     if not has_agenda(s, extensyv):
-        raise Conflict("Add at least one decision first. Locking now would freeze an empty agenda, and the Extensyv "
+        raise Conflict("Add at least one decision first. Locking now would freeze an empty agenda, and the space "
                        "could not be started or edited afterwards.")
 
 
@@ -356,7 +356,7 @@ async def start(rt: "Runtime", extensyv_id: str, actor_id: str) -> Extensyv:
     with session_scope() as s:
         extensyv = decisions.get_extensyv(s, extensyv_id)
         if actor_id not in ("system", extensyv.owner_id):
-            raise AuthorityError(actor_id, "start", "only the owner can start the Extensyv")
+            raise AuthorityError(actor_id, "start", "only the owner can start the space")
         status = extensyv.status
         # Checked again here, not only at lock time: an Extensyv locked before this rule existed is still out there,
         # and starting it would close it on the spot with nothing decided.
@@ -364,7 +364,7 @@ async def start(rt: "Runtime", extensyv_id: str, actor_id: str) -> Extensyv:
     if status == "setup":
         await _lock_extensyv(rt, extensyv_id, actor_id, autostart=False)
     elif status != "locked":
-        raise Conflict(f"Cannot start an Extensyv that is {status}")
+        raise Conflict(f"Cannot start a space that is {status}")
     await rt.orchestrator.start_extensyv(extensyv_id, actor_id)
     with session_scope() as s:
         return decisions.get_extensyv(s, extensyv_id)

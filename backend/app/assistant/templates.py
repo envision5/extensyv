@@ -28,7 +28,7 @@ def normalize(s: Session, org_id: str, owner_id: str, raw: dict[str, Any]) -> di
     try:
         body = TemplateBody.model_validate({k: v for k, v in raw.items() if k in TemplateBody.model_fields})
     except ValueError as e:
-        raise Invalid(f"The draft is not a valid Extensyv: {str(e)[:300]}") from e
+        raise Invalid(f"The draft is not a valid space: {str(e)[:300]}") from e
     if body.format not in formats.FORMATS:
         raise Invalid(f"format must be one of {list(formats.FORMATS)}")
     config = formats.validate_config(body.format, body.format_config, objective=body.objective, has_decisions=bool(body.decisions))

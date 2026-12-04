@@ -329,7 +329,7 @@ class Orchestrator:
         with session_scope() as s:
             extensyv = decisions.get_extensyv(s, extensyv_id)
             if extensyv.status != "locked":
-                raise Conflict(f"Cannot start an Extensyv that is {extensyv.status}")
+                raise Conflict(f"Cannot start a space that is {extensyv.status}")
             parts = [m.user_id for m in s.exec(select(Mandate).where(Mandate.extensyv_id == extensyv_id)).all()]
             title = extensyv.title
         actors = ["system"] + parts + [f"agent:{u}" for u in parts]

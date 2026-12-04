@@ -1,6 +1,6 @@
 {
   "title": "Shadow run",
-  "lead": "This Extensyv space runs next to a real meeting or a past decision. Nothing it produces is acted on: no follow-through, no notification to other systems, and no time counted as returned. It is compared with what the real meeting decided.",
+  "lead": "This space runs next to a real meeting or a past decision. Nothing it produces is acted on: no follow-through, no notification to other systems, and no time counted as returned. It is compared with what the real meeting decided.",
   "state": { "unrecorded": "Real outcome not recorded", "waiting": "Waiting for the card", "no_advice": "Split card, nothing to match", "matched": "The card matched", "differed": "The card differed" },
   "pick": "What did the real meeting decide?",
   "pickLabel": "What the real meeting decided for {{title}}",

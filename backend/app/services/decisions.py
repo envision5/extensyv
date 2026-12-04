@@ -34,7 +34,7 @@ def get_decision(s: Session, decision_id: str) -> Decision:
 def get_extensyv(s: Session, extensyv_id: str) -> Extensyv:
     m = s.get(Extensyv, extensyv_id)
     if not m:
-        raise NotFound("Extensyv not found")
+        raise NotFound("Space not found")
     return m
 
 
@@ -74,12 +74,12 @@ def create_decision(s: Session, extensyv: Extensyv, actor_id: str, *, title: str
     if actor_id != extensyv.owner_id:
         raise AuthorityError(actor_id, "create_decision", "only the owner can add decisions")
     if extensyv.status == "closed":
-        raise Conflict("This Extensyv is closed")
+        raise Conflict("This space is closed")
     if decision_type not in DECISION_TYPES:
         raise Invalid(f"decision_type must be one of {sorted(DECISION_TYPES)}")
     decider_id = decider_id or extensyv.owner_id
     if decider_id not in participants(s, extensyv.id):
-        raise Invalid(f"Decider {decider_id} is not a participant of this Extensyv")
+        raise Invalid(f"Decider {decider_id} is not a participant of this space")
     options = _normalise_options(options)
     cons = constraints.parse(extensyv.constraints)
     violations = [v for o in options for v in constraints.check_option(cons, o)]
@@ -318,7 +318,7 @@ async def resume(rt: "Runtime", decision_id: str, user_id: str) -> Decision:
         if d.phase == "running":
             raise Conflict("Deliberation is already running")
         if extensyv.status != "running":
-            raise Conflict("The Extensyv is not running")
+            raise Conflict("The space is not running")
         if d.iteration >= rt.settings.max_iterations:
             raise Conflict("Maximum deliberation iterations reached; decide directly")
         d.takeover_by = None

@@ -91,7 +91,7 @@ def invite_guest(s: Session, auth: "Auth", extensyv: Extensyv, *, email: str, na
     from .orgs import ensure_user, get_membership, norm_email
     st = get_settings()
     if not _may_manage(auth, extensyv):
-        raise Forbidden("Only the Extensyv's owner or an organization admin can invite guests")
+        raise Forbidden("Only the space's owner or an organization admin can invite guests")
     if authority_level not in GUEST_LEVELS:
         raise Invalid(f"authority_level must be one of {list(GUEST_LEVELS)} (a guest is never a decider)")
     days = st.guest_default_days if expires_in_days is None else expires_in_days
@@ -145,7 +145,7 @@ def revoke_guest(s: Session, auth: "Auth", extensyv: Extensyv, user_id: str, ip:
     if grant is None:
         raise NotFound("Guest not found")
     if not (_may_manage(auth, extensyv) or (not is_guest(auth.membership) and grant.invited_by == auth.user.id)):
-        raise Forbidden("Only the Extensyv's owner, the inviter or an organization admin can revoke a guest")
+        raise Forbidden("Only the space's owner, the inviter or an organization admin can revoke a guest")
     if grant.revoked_at is None:
         grant.revoked_at, grant.revoked_by = utcnow(), auth.user.id
         s.add(grant)
@@ -271,7 +271,7 @@ def enforce_request(s: Session, auth: "Auth", method: str, path: str) -> None:
     m = _EXTENSYV.match(path)
     if m:
         if m.group(1) not in allowed:
-            raise NotFound("Extensyv not found")
+            raise NotFound("Space not found")
         return
     m = _DECISION.match(path)
     if m:
@@ -280,10 +280,10 @@ def enforce_request(s: Session, auth: "Auth", method: str, path: str) -> None:
             raise NotFound("Decision not found")
         return
     if path == "/api/extensyvs" and method != "GET":
-        raise Forbidden("Guests cannot create Extensyvs")
+        raise Forbidden("Guests cannot create spaces")
     if any(p.match(path) for p in _GUEST_PATHS):
         return
-    raise Forbidden("Guests can only open the Extensyv they were invited to")
+    raise Forbidden("Guests can only open the space they were invited to")
 
 
 def enforce_body(s: Session, auth: "Auth", method: str, path: str, body: Any) -> None:

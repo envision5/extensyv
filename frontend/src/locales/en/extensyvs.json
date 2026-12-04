@@ -1,10 +1,10 @@
 {
   "title": "Extensyv spaces",
-  "count_one": "{{count}} Extensyv",
-  "count_other": "{{count}} Extensyv spaces",
+  "count_one": "{{count}} space",
+  "count_other": "{{count}} spaces",
   "needYou_one": "{{count}} needs you",
   "needYou_other": "{{count}} need you",
-  "tabsLabel": "Filter Extensyv spaces",
+  "tabsLabel": "Filter spaces",
   "tab": {
     "needs": "Needs me",
     "active": "Active",
@@ -24,16 +24,16 @@
   "filter": "Filter by title",
   "filterPlaceholder": "Filter by title…",
   "clearFilter": "Clear filter",
-  "noMatch": "No Extensyv matches “{{q}}”",
+  "noMatch": "No space matches “{{q}}”",
   "noMatchBody": "Search looks at titles and objectives.",
   "clearSearch": "Clear the search",
   "needsEmpty": "Nothing waits on you. Enjoy the quiet.",
-  "needsEmptyBody": "Extensyv spaces appear here when a card, a mandate or a start needs you.",
+  "needsEmptyBody": "Spaces appear here when a card, a mandate or a start needs you.",
   "empty": {
-    "all": "No Extensyv spaces yet",
-    "active": "No active Extensyv spaces",
-    "setup": "No Extensyv spaces in setup",
-    "closed": "No closed Extensyv spaces"
+    "all": "No spaces yet",
+    "active": "No active spaces",
+    "setup": "No spaces in setup",
+    "closed": "No closed spaces"
   },
-  "emptyBody": "Each Extensyv space replaces a meeting: agents argue the mandates, you decide on one card."
+  "emptyBody": "Each space replaces a meeting: agents argue the mandates, you decide on one card."
 }

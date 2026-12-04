@@ -150,7 +150,7 @@ def _learning_config(config: dict, objective: str) -> None:
     from ..courses import norm_modules
     from ...models import REVEAL_MODES
     if "questions" in config:
-        raise Invalid("format_config.questions is not accepted: add quiz questions to the course after the Extensyv starts, "
+        raise Invalid("format_config.questions is not accepted: add quiz questions to the course after the space starts, "
                       "so they stay out of the agents' view")
     material = _text(config, "material", 40_000)
     modules = config.get("modules")
@@ -159,7 +159,7 @@ def _learning_config(config: dict, objective: str) -> None:
     config.pop("material", None)
     config["modules"] = norm_modules(modules or [])
     if not config["modules"]:
-        raise Invalid("format_config.modules (or material) is required for a learning Extensyv")
+        raise Invalid("format_config.modules (or material) is required for a learning space")
     config["pass_percent"] = _int(config, "pass_percent", 1, 100, 70)
     config["max_attempts"] = _int(config, "max_attempts", 0, 20, 3)
     config["quiz_size"] = _int(config, "quiz_size", 1, 10, 5)

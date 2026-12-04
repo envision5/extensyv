@@ -1,12 +1,12 @@
 {
-  "title": "New Extensyv space",
+  "title": "New space",
   "lead": "Set it up like a meeting. Invitees write their agents' mandates before it starts.",
   "fromCalendar": "Prefilled from your calendar: {{title}}.",
   "formatReason": "Suggested {{format}}: {{reason}}.",
   "formatsMissing": "This server offers the decision format only.",
   "section": {
     "format": "Format",
-    "formatHint": "What the Extensyv space produces. Decision formats end in a card; the others end in an outcome you approve.",
+    "formatHint": "What the space produces. Decision formats end in a card; the others end in an outcome you approve.",
     "basics": "Basics",
     "basicsHint": "What the meeting would have been called, and what it is for.",
     "inputs": "{{format}} inputs",
@@ -15,12 +15,12 @@
     "people": "People",
     "peopleHint": "You are the owner. Each invitee gets an advocate agent and writes its mandate before the start.",
     "decisions": "Decisions",
-    "decisionsHint": "What the Extensyv space must decide. Each decision gets its own deliberation and its own card.",
+    "decisionsHint": "What the space must decide. Each decision gets its own deliberation and its own card.",
     "decisionsHintGov": "Each decision is put to a vote under its rule after the agents deliberate.",
     "options": "Options",
-    "optionsHint": "Everything here is optional. The defaults suit most Extensyv spaces.",
+    "optionsHint": "Everything here is optional. The defaults suit most spaces.",
     "review": "Review and create",
-    "reviewHint": "Check the summary, then create the Extensyv space."
+    "reviewHint": "Check the summary, then create the space."
   },
   "inputsHint": {
     "brainstorm": "The problem the agents brainstorm about.",
@@ -134,7 +134,7 @@
   "notInvited": "Not invited",
   "informedOnly": "Informed only",
   "unmatched": "Attendees from outside the organization",
-  "unmatchedHint": "Checked addresses are invited as guests (consulted) right after the Extensyv space is created.",
+  "unmatchedHint": "Checked addresses are invited as guests (consulted) right after the space is created.",
   "summary": "Summary",
   "sectionsNav": "Sections",
   "done": "Done",
@@ -143,17 +143,17 @@
   "guestsN_one": "{{count}} guest",
   "guestsN_other": "{{count}} guests",
   "noneYet": "None yet",
-  "create": "Create Extensyv",
+  "create": "Create space",
   "guestsFailed": "Created, but these guests could not be invited: {{emails}}",
   "describe": {
     "title": "Describe the meeting",
-    "lead": "Write it the way you would tell a colleague. You get a draft to read. Nothing is created, and nobody is invited, until you create the Extensyv space.",
+    "lead": "Write it the way you would tell a colleague. You get a draft to read. Nothing is created, and nobody is invited, until you create the space.",
     "label": "What is this meeting for?",
     "hint": "Who, what has to be decided, and any limit that matters. Amounts, terms and names are picked up from your words.",
     "placeholder": "Should we renew Acme for 2 years at $120k a year or switch to Globex? Bob and Carol should weigh in. Legal must sign off.",
     "go": "Draft it",
     "live": "Better held live.",
-    "unmatched": "Not found in your organization: {{names}}. You can invite them as guests from the Extensyv space page.",
+    "unmatched": "Not found in your organization: {{names}}. You can invite them as guests from the space page.",
     "suggested": "Limits you mentioned",
     "suggestedHint": "These are suggestions. Only the ones you tick are applied, and you can still change them in the form.",
     "youWrote": "You wrote: \"{{quote}}\"",
@@ -177,8 +177,8 @@
   },
   "repeat": {
     "title": "Repeat",
-    "intro": "For a meeting that comes back. Each time is a new Extensyv space with the same people and agenda.",
-    "label": "Repeat this Extensyv space",
+    "intro": "For a meeting that comes back. Each time is a new space with the same people and agenda.",
+    "label": "Repeat this space",
     "description": "The next one is created ahead of time so people can prepare.",
     "freq": "How often",
     "freqs": {
@@ -203,7 +203,7 @@
     "dayOfMonth": "Day of the month",
     "next": "Next:",
     "fresh": "Mandates are never copied. Everyone sets and locks their own again for every occurrence.",
-    "failed": "The Extensyv was created, but it could not be set to repeat. You can try again from the setup page.",
+    "failed": "The space was created, but it could not be set to repeat. You can try again from the setup page.",
     "error": {
       "interval": "Every: a whole number from 1 to 52.",
       "time": "Time: use hours and minutes, like 10:00.",
@@ -215,19 +215,19 @@
   "createRepeating": "Create and repeat",
   "saved": {
     "title": "Recurring and saved",
-    "lead": "Your recurring Extensyv spaces, and the templates you can start from."
+    "lead": "Your recurring spaces, and the templates you can start from."
   },
   "series": {
     "paused": "Paused",
     "failing": "Last attempt failed",
     "next": "Next one is created {{hours}} hours before {{when}}.",
     "pausedHint": "Paused. Nothing is created until you resume.",
-    "latest": "Latest Extensyv",
+    "latest": "Latest space",
     "pause": "Pause",
     "resume": "Resume",
     "skip": "Skip the next one",
     "remove": "Stop repeating",
-    "confirmRemove": "Stop repeating. Existing Extensyv spaces stay."
+    "confirmRemove": "Stop repeating. Existing spaces stay."
   },
   "shadow": {
     "title": "Shadow run",
@@ -262,7 +262,7 @@
     }
   },
   "review": {
-    "alone": "Only you are in this Extensyv space so far.",
+    "alone": "Only you are in this space so far.",
     "invite": "Invite people",
     "next": "Invitees write their agents’ mandates before {{when}}, when mandates lock."
   }

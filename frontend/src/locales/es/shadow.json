@@ -1,6 +1,6 @@
 {
   "title": "Ejecución en la sombra",
-  "lead": "Este espacio de Extensyv corre junto a una reunión real o una decisión pasada. Nada de lo que produce se ejecuta: ni seguimiento, ni avisos a otros sistemas, ni tiempo devuelto. Se compara con lo que decidió la reunión real.",
+  "lead": "Este espacio corre junto a una reunión real o una decisión pasada. Nada de lo que produce se ejecuta: ni seguimiento, ni avisos a otros sistemas, ni tiempo devuelto. Se compara con lo que decidió la reunión real.",
   "state": { "unrecorded": "Resultado real sin anotar", "waiting": "Esperando la tarjeta", "no_advice": "Tarjeta dividida, nada que comparar", "matched": "La tarjeta coincidió", "differed": "La tarjeta difirió" },
   "pick": "¿Qué decidió la reunión real?",
   "pickLabel": "Lo que decidió la reunión real sobre {{title}}",

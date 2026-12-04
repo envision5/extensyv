@@ -4,7 +4,7 @@ inclusion: always
 
 # Extensyv: product
 
-Extensyv replaces decision meetings with asynchronous deliberation. An **Extensyv** is created like a meeting (objective,
+Extensyv replaces decision meetings with asynchronous deliberation. An **Extensyv space** is created like a meeting (objective,
 agenda, owner constraints, invitees). Each invitee configures an advocate agent (their **mandate**) and locks it. At
 the start time the agents deliberate under a fixed protocol while people watch. A person is asked for input with one
 **card**, only when a decision needs them. Every decision lands in an append-only, hash-chained **ledger** together
@@ -12,13 +12,13 @@ with the exact card the decider saw.
 
 ## Words to use
 
-- **Extensyv**: the meeting-like container. **Decision**: one question inside it, with options.
+- **Space** (an Extensyv space): the meeting-like container. Say "space" on screen, and "Extensyv" for the product. **Decision**: one question inside it, with options.
 - **Mandate**: a person's private instructions to their agent. Others see authority and lock status only.
 - **Decider**: the one person whose response closes a decision. **Consulted** agents argue but cannot amend.
   **Informed** agents stay silent.
 - **Card**: `recommendation` (agents converged) or `disagreement` (they did not). Never call a split card a
   recommendation.
-- **Ledger**: the decision record, per Extensyv. **Audit log**: the security record, per organization.
+- **Ledger**: the decision record, per space. **Audit log**: the security record, per organization.
 
 ## What the product promises
 

@@ -154,7 +154,7 @@ def can_grade(s: Session, c: Course, user_id: str) -> bool:
     return user_id == _owner_of(s, c) or user_id in c.graders
 def _require_owner(s: Session, c: Course, actor_id: str, action: str) -> None:
     if actor_id != _owner_of(s, c):
-        raise AuthorityError(actor_id, action, "only the owner of this Extensyv can do that")
+        raise AuthorityError(actor_id, action, "only the owner of this space can do that")
 # ----------------------------------------------------------------------------------------------- authoring
 def create(s: Session, *, extensyv_id: str, actor_id: str, title: str, summary: str = "", modules: list | None = None,
            questions: list | None = None, pass_percent: int = 70, max_attempts: int = 3, require_modules: bool = True,

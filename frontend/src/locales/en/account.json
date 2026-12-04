@@ -10,7 +10,7 @@
   "language": "Language",
   "languageHint": "Stored in this browser. Names and what people write are not translated.",
   "integrations": "Your calendar and files",
-  "integrationsHint": "Connect your own account to see which meetings could be an Extensyv space and to import documents.",
+  "integrationsHint": "Connect your own account to see which meetings could be a space and to import documents.",
   "sessions": "Active sessions",
   "sessionsHint": "Every browser where you are signed in.",
   "signOutOthers": "Sign out other sessions",

@@ -41,7 +41,7 @@ def create(s: Session, *, extensyv_id: str, title: str, created_by: str, detail:
     """Create an item. `proposed` items (usually from agents) wait for a human to accept them."""
     extensyv = s.get(Extensyv, extensyv_id)
     if extensyv is None:
-        raise NotFound("Extensyv not found")
+        raise NotFound("Space not found")
     title = title.strip()
     if not title:
         raise Invalid("An action item needs a title")
